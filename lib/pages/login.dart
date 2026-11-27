@@ -8,7 +8,7 @@ import '../services/citizen_auth_service.dart';
 import '../services/app_auth_service.dart';
 import 'package:first_project/l10n/app_language.dart';
 
-const Color _primary = Color(0xFF2196F3);
+const Color _primary = Color(0xFF03A9F4);
 
 class Login extends StatefulWidget {
   const Login({super.key});
@@ -62,14 +62,14 @@ class _LoginState extends State<Login> {
       backgroundColor: Colors.white,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsetsDirectional.fromSTEB(22, 12, 22, 30),
+          padding: const EdgeInsets.fromLTRB(22, 12, 22, 30),
           child: Form(
             key: _key,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Align(
-                  alignment: AlignmentDirectional.centerStart,
+                  alignment: Alignment.centerLeft,
                   child: IconButton(
                     onPressed: _busy
                         ? null
@@ -88,14 +88,14 @@ class _LoginState extends State<Login> {
                 ),
                 Center(
                   child: SvgPicture.asset(
-                    'assets\images\logo.svg',
+                    'assets/images/logo.svg',
                     width: 84,
                     height: 84,
                   ),
                 ),
                 const SizedBox(height: 10),
-                Text(
-                  tr('Signin'),
+                const Text(
+                  'Signin',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: _primary,
@@ -136,7 +136,7 @@ class _LoginState extends State<Login> {
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(
-                    tr(_error!),
+                    _error!,
                     style: const TextStyle(color: Colors.redAccent),
                   ),
                 ],
@@ -162,7 +162,7 @@ class _LoginState extends State<Login> {
                               color: Colors.white,
                             ),
                           )
-                        : Text(tr('Signin'), style: TextStyle(fontSize: 18)),
+                        : const Text('Signin', style: TextStyle(fontSize: 18)),
                   ),
                 ),
                 const SizedBox(height: 15),
@@ -177,13 +177,13 @@ class _LoginState extends State<Login> {
                               builder: (_) => const DemoRecoveryScreen(),
                             ),
                           ),
-                    child: Text(tr('Forgot Password?')),
+                    child: const Text('Forgot Password?'),
                   ),
                 ),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(tr("Don’t have an account?")),
+                    const Text("Don’t have an account?"),
                     TextButton(
                       onPressed: _busy
                           ? null
@@ -191,7 +191,7 @@ class _LoginState extends State<Login> {
                               context,
                               'signup',
                             ),
-                      child: Text(tr('SignUp')),
+                      child: const Text('SignUp'),
                     ),
                   ],
                 ),
@@ -202,7 +202,7 @@ class _LoginState extends State<Login> {
                           context,
                           'employee_login_screen',
                         ),
-                  child: Text(tr('Employee account')),
+                  child: const Text('Employee account'),
                 ),
               ],
             ),
@@ -213,7 +213,7 @@ class _LoginState extends State<Login> {
   }
 
   InputDecoration _decoration(String hint, IconData icon) => InputDecoration(
-    hintText: trOpt(hint),
+    hintText: hint,
     hintStyle: const TextStyle(color: _primary),
     suffixIcon: Icon(icon, color: _primary),
     filled: true,

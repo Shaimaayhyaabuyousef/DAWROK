@@ -17,7 +17,7 @@ object IdCardReader {
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         require(bounds.outWidth > 0 && bounds.outHeight > 0)
         val options = BitmapFactory.Options()
-        while (maxOf(bounds.outWidth, bounds.outHeight) / options.inSampleSize.coerceAtLeast(1) > 2000) {
+        while (maxOf(bounds.outWidth, bounds.outHeight) / options.inSampleSize.coerceAtLeast(1) > 3200) {
             options.inSampleSize = options.inSampleSize.coerceAtLeast(1) * 2
         }
         val decoded = requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options))
@@ -29,11 +29,23 @@ object IdCardReader {
             decoded.width, decoded.height, Matrix().apply { postRotate(degrees) }, true)
         if (image !== decoded) decoded.recycle()
         val api = TessBaseAPI()
+        val scaled = run {
+            val side = maxOf(image.width, image.height)
+            if (side <= 1600) image else {
+                val k = 1600f / side
+                Bitmap.createScaledBitmap(image, (image.width * k).toInt(), (image.height * k).toInt(), true)
+                    .also { image.recycle() }
+            }
+        }
+        return read(context, api, scaled)
+    }
+
+    private fun read(context: Context, api: TessBaseAPI, image: Bitmap): Map<String, Any> {
         try {
             // Cache language models only. The document bitmap stays in memory.
             val root = File(context.noBackupFilesDir, "id-ocr-v2")
             val data = File(root, "tessdata").apply { mkdirs() }
-            for (language in listOf("ara", "heb", "eng")) {
+            for (language in listOf("ara", "eng")) {
                 val file = File(data, "$language.traineddata")
                 if (!file.exists()) {
                     val temp = File(data, "$language.tmp")
@@ -43,7 +55,9 @@ object IdCardReader {
                     check(temp.renameTo(file))
                 }
             }
-            check(api.init(root.absolutePath + "/", "ara+heb+eng"))
+            // Arabic only: ML Kit reads the number, and the Arabic wording is
+            // what shows this is a Palestinian ID card. One model is faster.
+            check(api.init(root.absolutePath + "/", "ara"))
             api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_SPARSE_TEXT)
             api.setImage(image)
             api.getUTF8Text()
@@ -65,7 +79,8 @@ object IdCardReader {
             // Sparse segmentation can drop short Arabic headings. Read tightly
             // bounded printed rows independently, excluding the portrait margin.
             api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_RAW_LINE)
-            for (rect in printedRows(image)) {
+            // Only the heading rows (top half) need this extra pass.
+            for (rect in printedRows(image).filter { it.top < image.height / 2 }.take(8)) {
                 api.setRectangle(rect.left, rect.top, rect.width(), rect.height())
                 val text = api.getUTF8Text()?.trim().orEmpty()
                 if (text.isNotEmpty() && api.meanConfidence() >= 45) {
@@ -81,7 +96,7 @@ object IdCardReader {
                     digits.setVariable(TessBaseAPI.VAR_CHAR_WHITELIST, "0123456789 ")
                     digits.setPageSegMode(TessBaseAPI.PageSegMode.PSM_RAW_LINE)
                     digits.setImage(image)
-                    for (rect in printedRows(image)) {
+                    for (rect in printedRows(image).take(14)) {
                         digits.setRectangle(rect.left, rect.top, rect.width(), rect.height())
                         val text = digits.getUTF8Text()?.trim().orEmpty()
                         if (text.count { it.isDigit() } >= 9 && digits.meanConfidence() >= 60) {

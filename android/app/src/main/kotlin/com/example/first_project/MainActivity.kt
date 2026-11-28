@@ -115,7 +115,7 @@ class MainActivity : FlutterActivity() {
         }
         try {
             check(bindService(Intent(this, OcrService::class.java), connection, Context.BIND_AUTO_CREATE))
-            done.await(90, TimeUnit.SECONDS)
+            done.await(45, TimeUnit.SECONDS)
         } finally {
             runCatching { unbindService(connection) }
             replies.quitSafely()

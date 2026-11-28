@@ -1,18 +1,30 @@
+import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image/image.dart' as img;
 import 'package:first_project/l10n/app_language.dart';
 
-/// Takes a photo of the ID card inside the app, with a card-shaped frame.
+import '../services/card_number_reader.dart';
+
+/// The result of the camera screen: the card cropped to the frame (JPEG) and
+/// the ID number Google ML Kit read on it, when it read exactly one.
+typedef IdCardShot = ({Uint8List image, String? number});
+
+/// Photographs the ID card inside the app, with a card-shaped frame.
 ///
-/// The card used to be scanned with Google's document scanner, which opens
-/// a separate app. While it was open Android could close DAWROK to free
-/// memory, and the user came back to the login screen. Staying in the app
-/// avoids that. Pops with the card cropped to the frame (JPEG), or null.
+/// While the card is held in the frame, Google ML Kit (on the device) reads
+/// the camera picture a few times per second. It guides the user and takes
+/// the photo by itself once it has read the same nine-digit number twice in
+/// a row. The button still takes the photo by hand.
+///
+/// Staying inside the app matters: Google's document scanner opened another
+/// app, and Android could close DAWROK meanwhile.
 class IdCardCameraScreen extends StatefulWidget {
   const IdCardCameraScreen({super.key});
 
@@ -24,12 +36,22 @@ class IdCardCameraScreen extends StatefulWidget {
 const double idCardAspect = 85.6 / 54;
 const double _frameWidth = 0.9; // of the preview width
 
+enum _Hint { place, closer, steady, reading }
+
 class _IdCardCameraScreenState extends State<IdCardCameraScreen>
     with WidgetsBindingObserver {
   CameraController? _camera;
+  Future<void>? _opening;
   String? _error;
   bool _capturing = false;
   bool _torch = false;
+
+  final _recognizer = TextRecognizer(script: TextRecognitionScript.latin);
+  bool _analysing = false;
+  bool _streaming = false;
+  DateTime _lastAnalysis = DateTime.fromMillisecondsSinceEpoch(0);
+  String? _candidate;
+  _Hint _hint = _Hint.place;
 
   @override
   void initState() {
@@ -39,56 +61,149 @@ class _IdCardCameraScreenState extends State<IdCardCameraScreen>
     _open();
   }
 
-  Future<void> _open() async {
+  Future<void> _open() => _opening ??= _openCamera().whenComplete(() => _opening = null);
+
+  Future<void> _openCamera() async {
+    if (_camera != null) return;
+    if (mounted) setState(() => _error = null);
+    CameraController? camera;
     try {
-      final cameras = await availableCameras();
-      if (cameras.isEmpty) throw CameraException('none', 'No camera');
+      final cameras = await availableCameras().timeout(const Duration(seconds: 8));
+      if (cameras.isEmpty) throw StateError('no camera');
       final back = cameras.firstWhere(
         (c) => c.lensDirection == CameraLensDirection.back,
         orElse: () => cameras.first,
       );
-      final camera = CameraController(
+      camera = CameraController(
         back,
         ResolutionPreset.veryHigh,
         enableAudio: false,
-        imageFormatGroup: ImageFormatGroup.jpeg,
+        imageFormatGroup:
+            Platform.isAndroid ? ImageFormatGroup.nv21 : ImageFormatGroup.bgra8888,
       );
-      await camera.initialize();
-      await camera.lockCaptureOrientation(DeviceOrientation.portraitUp);
-      try {
-        await camera.setFlashMode(FlashMode.off);
-        await camera.setFocusMode(FocusMode.auto);
-      } catch (_) {}
+      await camera.initialize().timeout(const Duration(seconds: 12));
+      for (final step in <Future<void> Function()>[
+        () => camera!.lockCaptureOrientation(DeviceOrientation.portraitUp),
+        () => camera!.setFlashMode(FlashMode.off),
+        () => camera!.setFocusMode(FocusMode.auto),
+      ]) {
+        try {
+          await step();
+        } catch (e) {
+          debugPrint('[ID camera] optional setting skipped: $e');
+        }
+      }
       if (!mounted) {
         await camera.dispose();
         return;
       }
       setState(() {
         _camera = camera;
-        _error = null;
         _torch = false;
+        _candidate = null;
+        _hint = _Hint.place;
       });
-    } on CameraException catch (e) {
-      if (mounted) {
-        setState(() => _error = e.code == 'CameraAccessDenied' ||
-                e.code == 'CameraAccessDeniedWithoutPrompt'
-            ? 'Allow camera access in the phone settings, then try again.'
-            : 'The camera could not be opened. Please try again.');
-      }
+      await _startStream();
+    } catch (e) {
+      debugPrint('[ID camera] open failed: $e');
+      await camera?.dispose();
+      if (!mounted) return;
+      final denied = e is CameraException &&
+          (e.code == 'CameraAccessDenied' ||
+              e.code == 'CameraAccessDeniedWithoutPrompt' ||
+              e.code == 'CameraAccessRestricted');
+      setState(() => _error = denied
+          ? 'Allow camera access in the phone settings, then try again.'
+          : 'The camera could not be opened. Please try again.');
     }
+  }
+
+  Future<void> _startStream() async {
+    final camera = _camera;
+    if (camera == null || _streaming) return;
+    try {
+      await camera.startImageStream(_onFrame);
+      _streaming = true;
+    } catch (e) {
+      // Live reading is a help, not a requirement: the button still works.
+      debugPrint('[ID camera] live reading unavailable: $e');
+    }
+  }
+
+  Future<void> _stopStream() async {
+    final camera = _camera;
+    if (camera == null || !_streaming) return;
+    _streaming = false;
+    try {
+      await camera.stopImageStream();
+    } catch (_) {}
+  }
+
+  Future<void> _onFrame(CameraImage frame) async {
+    final now = DateTime.now();
+    if (_analysing || _capturing || now.difference(_lastAnalysis) < const Duration(milliseconds: 450)) {
+      return;
+    }
+    final camera = _camera;
+    final input = camera == null ? null : _inputImage(frame, camera.description);
+    if (input == null) return;
+    _analysing = true;
+    _lastAnalysis = now;
+    try {
+      final text = await _recognizer.processImage(input);
+      if (!mounted || _capturing) return;
+      final lines = recognizedLines(text).toList();
+      final numbers = nineDigitNumbers(lines);
+      if (numbers.length == 1) {
+        final number = numbers.single;
+        if (number == _candidate) {
+          _candidate = null;
+          setState(() => _hint = _Hint.reading);
+          unawaited(_capture(autoNumber: number));
+          return;
+        }
+        _candidate = number;
+        setState(() => _hint = _Hint.steady);
+      } else {
+        _candidate = null;
+        final hint = lines.isEmpty ? _Hint.place : _Hint.closer;
+        if (hint != _hint) setState(() => _hint = hint);
+      }
+    } catch (e) {
+      debugPrint('[ID camera] live reading failed: $e');
+    } finally {
+      _analysing = false;
+    }
+  }
+
+  /// Camera frame → ML Kit input (Android NV21 / iOS BGRA, one plane).
+  InputImage? _inputImage(CameraImage frame, CameraDescription description) {
+    final rotation = InputImageRotationValue.fromRawValue(description.sensorOrientation);
+    final format = InputImageFormatValue.fromRawValue(frame.format.raw);
+    if (rotation == null || format == null || frame.planes.length != 1) return null;
+    final plane = frame.planes.first;
+    return InputImage.fromBytes(
+      bytes: plane.bytes,
+      metadata: InputImageMetadata(
+        size: Size(frame.width.toDouble(), frame.height.toDouble()),
+        rotation: rotation,
+        format: format,
+        bytesPerRow: plane.bytesPerRow,
+      ),
+    );
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final camera = _camera;
-    if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.paused) {
-      if (camera != null) {
+    if (state == AppLifecycleState.paused) {
+      final camera = _camera;
+      if (camera != null && !_capturing) {
         _camera = null;
+        _streaming = false;
         camera.dispose();
         if (mounted) setState(() {});
       }
-    } else if (state == AppLifecycleState.resumed && camera == null) {
+    } else if (state == AppLifecycleState.resumed && _camera == null && !_capturing) {
       _open();
     }
   }
@@ -97,6 +212,7 @@ class _IdCardCameraScreenState extends State<IdCardCameraScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _camera?.dispose();
+    _recognizer.close();
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     super.dispose();
   }
@@ -110,37 +226,51 @@ class _IdCardCameraScreenState extends State<IdCardCameraScreen>
     } catch (_) {}
   }
 
-  Future<void> _capture() async {
+  Future<void> _capture({String? autoNumber}) async {
     final camera = _camera;
     if (camera == null || _capturing || !camera.value.isInitialized) return;
     setState(() => _capturing = true);
     try {
-      if (_torch) {
-        // Keep the light steady instead of a separate flash.
-        await camera.setFlashMode(FlashMode.torch);
-      }
-      final shot = await camera.takePicture();
+      await _stopStream();
+      final shot = await camera.takePicture().timeout(const Duration(seconds: 12));
       final bytes = await shot.readAsBytes();
-      final card = await compute(
-        cropToCardFrame,
-        (bytes: bytes, previewAspect: 1 / camera.value.aspectRatio),
-      );
+      final previewAspect = 1 / camera.value.aspectRatio;
+      final results = await Future.wait<Object?>([
+        compute(cropToCardFrame, (bytes: bytes, previewAspect: previewAspect))
+            .timeout(const Duration(seconds: 20)),
+        // Read the number again on the full-resolution photo.
+        readCardNumberFromFile(shot.path),
+      ]);
       if (!mounted) return;
-      Navigator.of(context).pop(card);
+      final card = results[0] as Uint8List;
+      final number = (results[1] as String?) ?? autoNumber;
+      Navigator.of(context).pop<IdCardShot>((image: card, number: number));
     } catch (e) {
-      debugPrint('ID card capture failed: $e');
-      if (mounted) {
-        setState(() => _capturing = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Could not take the photo. Please try again.'))),
-        );
-      }
+      debugPrint('[ID camera] capture failed: $e');
+      if (!mounted) return;
+      setState(() {
+        _capturing = false;
+        _hint = _Hint.place;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Could not take the photo. Please try again.'))),
+      );
+      await _startStream();
     }
   }
+
+  String get _hintText => switch (_hint) {
+    _Hint.place => 'Place the front of the card inside the frame, in good light and without glare.',
+    _Hint.closer => 'Move the card closer so the ID number is clear.',
+    _Hint.steady => 'Hold steady…',
+    _Hint.reading => 'Number read. Taking the photo…',
+  };
 
   @override
   Widget build(BuildContext context) {
     final camera = _camera;
+    final ready = camera != null && camera.value.isInitialized;
+    final good = _hint == _Hint.steady || _hint == _Hint.reading;
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
@@ -167,7 +297,7 @@ class _IdCardCameraScreenState extends State<IdCardCameraScreen>
                     ),
                   ),
                   IconButton(
-                    onPressed: camera == null ? null : _toggleTorch,
+                    onPressed: ready ? _toggleTorch : null,
                     icon: Icon(
                       _torch ? Icons.flash_on_rounded : Icons.flash_off_rounded,
                       color: Colors.white,
@@ -179,7 +309,7 @@ class _IdCardCameraScreenState extends State<IdCardCameraScreen>
             ),
             Expanded(
               child: Center(
-                child: camera == null || !camera.value.isInitialized
+                child: !ready
                     ? Padding(
                         padding: const EdgeInsets.all(28),
                         child: _error == null
@@ -210,7 +340,7 @@ class _IdCardCameraScreenState extends State<IdCardCameraScreen>
                           fit: StackFit.expand,
                           children: [
                             CameraPreview(camera),
-                            const CustomPaint(painter: _CardFramePainter()),
+                            CustomPaint(painter: _CardFramePainter(good: good)),
                             if (_capturing)
                               const ColoredBox(
                                 color: Colors.black45,
@@ -225,30 +355,41 @@ class _IdCardCameraScreenState extends State<IdCardCameraScreen>
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 10, 24, 6),
-              child: Text(
-                tr('Place the front of the card inside the frame, in good light and without glare.'),
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.5),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                child: Text(
+                  tr(_hintText),
+                  key: ValueKey(_hint),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: good ? const Color(0xFF81C784) : Colors.white,
+                    fontSize: 14.5,
+                    height: 1.5,
+                    fontWeight: good ? FontWeight.w700 : FontWeight.w400,
+                  ),
+                ),
               ),
             ),
             Padding(
               padding: const EdgeInsets.only(top: 8, bottom: 18),
-              child: GestureDetector(
-                onTap: _capture,
-                child: Container(
-                  width: 76,
-                  height: 76,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 4),
-                  ),
-                  padding: const EdgeInsets.all(5),
-                  child: DecoratedBox(
+              child: Semantics(
+                button: true,
+                label: tr('Take photo'),
+                child: GestureDetector(
+                  onTap: ready ? () => _capture() : null,
+                  child: Container(
+                    width: 76,
+                    height: 76,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: camera == null || _capturing
-                          ? Colors.white38
-                          : Colors.white,
+                      border: Border.all(color: Colors.white, width: 4),
+                    ),
+                    padding: const EdgeInsets.all(5),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: !ready || _capturing ? Colors.white38 : Colors.white,
+                      ),
                     ),
                   ),
                 ),
@@ -261,7 +402,7 @@ class _IdCardCameraScreenState extends State<IdCardCameraScreen>
   }
 }
 
-/// The card frame as a fraction of the preview box.
+/// The card frame inside a preview box of [box] size.
 Rect cardFrame(Size box) {
   final w = box.width * _frameWidth;
   final h = w / idCardAspect;
@@ -269,7 +410,8 @@ Rect cardFrame(Size box) {
 }
 
 class _CardFramePainter extends CustomPainter {
-  const _CardFramePainter();
+  const _CardFramePainter({required this.good});
+  final bool good;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -287,13 +429,13 @@ class _CardFramePainter extends CustomPainter {
       hole,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..color = const Color(0xFF64B5F6),
+        ..strokeWidth = good ? 4 : 3
+        ..color = good ? const Color(0xFF43A047) : const Color(0xFF64B5F6),
     );
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _CardFramePainter old) => old.good != good;
 }
 
 /// Crops a photo to the card frame shown on the preview. Runs in an isolate.
@@ -323,6 +465,8 @@ Uint8List cropToCardFrame(({Uint8List bytes, double previewAspect}) input) {
   final y = (vy + frame.top).round().clamp(0, photo.height - 1);
   final w = frame.width.round().clamp(1, photo.width - x);
   final h = frame.height.round().clamp(1, photo.height - y);
-  final card = img.copyCrop(photo, x: x, y: y, width: w, height: h);
+  var card = img.copyCrop(photo, x: x, y: y, width: w, height: h);
+  // The on-device reader needs no more than this; smaller is faster.
+  if (card.width > 1400) card = img.copyResize(card, width: 1400);
   return Uint8List.fromList(img.encodeJpg(card, quality: 92));
 }

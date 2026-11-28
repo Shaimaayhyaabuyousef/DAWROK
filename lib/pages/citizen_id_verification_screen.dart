@@ -38,13 +38,17 @@ class _CitizenIdVerificationScreenState
   // external document scanner opened another app, and Android could close
   // DAWROK meanwhile, which sent the citizen back to the login screen.
   Future<XFile?> _takeCardPhoto() async {
-    final bytes = await Navigator.of(context).push<Uint8List>(
+    final shot = await Navigator.of(context).push<IdCardShot>(
       MaterialPageRoute(builder: (_) => const IdCardCameraScreen()),
     );
-    return bytes == null
+    _mlNumber = shot?.number;
+    return shot == null
         ? null
-        : XFile.fromData(bytes, name: 'id-card.jpg', mimeType: 'image/jpeg');
+        : XFile.fromData(shot.image, name: 'id-card.jpg', mimeType: 'image/jpeg');
   }
+
+  /// The ID number Google ML Kit read on the last photo, if any.
+  String? _mlNumber;
 
   @override
   void initState() {
@@ -73,7 +77,7 @@ class _CitizenIdVerificationScreenState
     final expected =
         widget.draft?.nationalId ??
         await CitizenIdentityService.instance.savedNationalId();
-    final result = await readLocalCard(bytes, expected);
+    final result = await readLocalCard(bytes, expected, mlNumber: _mlNumber);
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     setState(() => _result = result);
     if (result == CardCheck.match) {
@@ -93,6 +97,7 @@ class _CitizenIdVerificationScreenState
       _error = null;
       _preview = null;
     });
+    _mlNumber = null;
     try {
       final card = await (widget.scanCard ?? _takeCardPhoto)();
       if (card != null && mounted) await _checkFile(card);

@@ -2,6 +2,10 @@
 // ignore_for_file: lines_longer_than_80_chars
 
 const Map<String, String> arabicStrings = {
+  'Move the card closer so the ID number is clear.': 'قرّب البطاقة حتى يظهر رقم الهوية بوضوح.',
+  'Hold steady…': 'ثبّت الجوال…',
+  'Number read. Taking the photo…': 'تمت قراءة الرقم، جارٍ التقاط الصورة…',
+  'Take photo': 'التقاط صورة',
   'Photograph the front of your card inside the frame on the camera screen.': 'صوّر وجه بطاقتك داخل الإطار في شاشة الكاميرا.',
   'Photograph the front of your Palestinian ID inside the frame. Keep the title, number and field labels clear and free of glare.': 'صوّر وجه بطاقة هويتك الفلسطينية داخل الإطار، واحرص أن يكون العنوان والرقم وأسماء الحقول واضحة ودون انعكاس.',
   'Scan ID card': 'تصوير بطاقة الهوية',

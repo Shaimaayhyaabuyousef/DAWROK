@@ -194,6 +194,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Send'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400)); // dialog closes
     expect(repo.attempts, 1);
     expect(
       tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,

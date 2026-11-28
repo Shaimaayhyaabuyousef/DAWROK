@@ -2,6 +2,9 @@
 // ignore_for_file: lines_longer_than_80_chars
 
 const Map<String, String> arabicStrings = {
+  'Save to Gallery': 'حفظ في المعرض',
+  'Ticket saved to your gallery': 'حُفظت التذكرة في معرض الصور',
+  'mins': 'دقيقة',
   '+5 commitment points added': 'أُضيفت 5 نقاط التزام',
   '100 points are returned if you cancel before being called or the facility cancels service.': 'تُعاد 100 نقطة إذا ألغيت قبل أن يُنادى عليك أو ألغت المنشأة الخدمة.',
   '5 commitment points deducted': 'خُصمت 5 نقاط التزام',
@@ -362,6 +365,14 @@ const Map<String, String> arabicStrings = {
   'Offline': 'غير متصل',
   'On-device visual check': 'فحص بصري على الجهاز',
   'Online': 'متصل',
+  'QR_Facility': 'رمز المنشأة',
+  'Window opens soon': 'يفتح الشباك قريبًا',
+  'beneficiaries': 'مستفيدين',
+  'waiting': 'بالانتظار',
+  'called': 'تم النداء',
+  'served': 'تمت الخدمة',
+  'absent': 'غائب',
+  'cancelled': 'ملغى',
   'Only a few people are ahead of you. Make your way to the facility.': 'بقي عدد قليل قبلك. توجّه إلى المنشأة.',
   'Only a stored full ID can be copied.': 'يمكن نسخ رقم الهوية الكامل المحفوظ فقط.',
   'Only citizens can complete registration.': 'يمكن للمواطنين فقط إكمال التسجيل.',
@@ -708,6 +719,11 @@ const Map<String, String> arabicStrings = {
 /// final English text; \$1, \$2 receive the captured (translated) values.
 /// Ticket IDs are wrapped in left-to-right isolates so '#' stays attached.
 const Map<String, String> arabicPatterns = {
+  r'(\d+)m': '\$1 د',
+  r'Access check failed: (.+)': 'تعذّر التحقق من الصلاحية: \$1',
+  r'Cannot load staff membership: (.+)': 'تعذّر تحميل بيانات الموظف: \$1',
+  r'Logs error: (.+)': 'خطأ في السجل: \$1',
+  r'Queue saved, but the list did not refresh: (.+)': 'حُفظ الطابور، لكن القائمة لم تتحدّث: \$1',
   r'\s*(\d+) Beneficiaries in queue': '  \$1 مستفيد في الطابور',
   r'(\s*)ID: #(.*)': '\$1الهوية: \u2066#\$2\u2069',
   r'(\s*)~(\d+) mins': '\$1~\$2 دقيقة',
@@ -755,6 +771,7 @@ const Map<String, String> arabicPatterns = {
   r'ID: (.*)': 'الهوية: \$1',
   r'Page (\d) of 3': 'الصفحة \$1 من 3',
   r'Queue #(\d+)': 'طابور \u2066#\$1\u2069',
+  r'Queue (\S+) • Window (\d+)': 'طابور \$1 • الشباك \$2',
   r'Queue (\S+) • (.+)': 'طابور \$1 • \$2',
   r'Quota Capacity \((\d+)/(\d+) claimed\)': 'السعة (\$1/\$2 محجوز)',
   r'Reference: (.+)': 'المرجع: \$1',

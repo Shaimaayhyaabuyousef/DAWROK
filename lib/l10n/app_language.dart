@@ -1,3 +1,6 @@
+import 'dart:ui' show PlatformDispatcher;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -20,7 +23,12 @@ class AppLanguage {
     try {
       final prefs = await SharedPreferences.getInstance();
       final code = prefs.getString(_key);
-      if (code == 'ar' || code == 'en') locale.value = Locale(code!);
+      if (code == 'ar' || code == 'en') {
+        locale.value = Locale(code!);
+      } else if (PlatformDispatcher.instance.locale.languageCode == 'ar') {
+        // First run: follow the phone's language until the user picks one.
+        locale.value = const Locale('ar');
+      }
     } catch (_) {
       // Keep English if local preferences are unavailable.
     }
@@ -37,6 +45,7 @@ class AppLanguage {
 }
 
 final Map<String, String> _cache = {};
+final Set<String> _reported = {};
 final List<(RegExp, String)> _patterns = [
   for (final e in arabicPatterns.entries) (RegExp('^${e.key}\$'), e.value),
 ];
@@ -58,11 +67,19 @@ String tr(String text) {
     if (m == null) continue;
     result = template.replaceAllMapped(RegExp(r'\$(\d)'), (g) {
       final value = m.group(int.parse(g[1]!)) ?? '';
-      return arabicStrings[value] ?? value;
+      // A captured part may itself be a translatable phrase.
+      return value.isEmpty ? value : tr(value);
     });
     break;
   }
   if (_cache.length < 2000) _cache[text] = result;
+  // While testing (flutter run), list any English text still shown in Arabic.
+  if (kDebugMode &&
+      identical(result, text) &&
+      RegExp('[A-Za-z]{3}').hasMatch(text) &&
+      _reported.add(text)) {
+    debugPrint('[AR missing] $text');
+  }
   return result;
 }
 

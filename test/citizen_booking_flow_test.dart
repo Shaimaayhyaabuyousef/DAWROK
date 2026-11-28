@@ -95,13 +95,13 @@ void main() {
       ),
     );
     expect(find.text('•••••6789'), findsOneWidget);
-    await tester.ensureVisible(find.text('Save Ticket'));
+    await tester.ensureVisible(find.text('Save to Gallery'));
     await tester.pumpAndSettle();
     await tester.runAsync(() async {
       final save =
           tester
                   .widget<OutlinedButton>(
-                    find.widgetWithText(OutlinedButton, 'Save Ticket'),
+                    find.widgetWithText(OutlinedButton, 'Save to Gallery'),
                   )
                   .onPressed!
               as Future<void> Function();

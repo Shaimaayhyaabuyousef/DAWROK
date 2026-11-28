@@ -1,6 +1,7 @@
 import '../services/phone_login.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../services/employee_access_service.dart';
 import 'package:first_project/l10n/app_language.dart';
@@ -109,10 +110,12 @@ class _EmployeeLoginScreenState extends State<EmployeeLoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 43),
-                  const CircleAvatar(
-                    radius: 41,
-                    backgroundColor: Color(0xFFE8F7FF),
-                    child: Icon(Icons.badge_outlined, color: _blue, size: 43),
+                  Center(
+                    child: SvgPicture.asset(
+                      'assets/images/logo.svg',
+                      width: 84,
+                      height: 84,
+                    ),
                   ),
                   const SizedBox(height: 20),
                   Text(tr('Employee Sign In'),

@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'action_dialogs.dart';
 
 import '../services/citizen_preferences.dart';
 import 'package:first_project/l10n/app_language.dart';
@@ -42,23 +43,13 @@ class _CitizenSettingsScreenState extends State<CitizenSettingsScreen> {
   Future<void> _logout() async {
     if (_busy || _confirmingLogout) return;
     _confirmingLogout = true;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(tr('Log out?')),
-        content: Text(tr('You will need to sign in again to use your account.')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(tr('Cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(tr('Log out'),
-              style: TextStyle(color: Color(0xFFF04438))),
-          ),
-        ],
-      ),
+    final confirmed = await confirmAction(
+      context,
+      title: 'Log out?',
+      message: 'You will need to sign in again to use your account.',
+      confirmLabel: 'Log out',
+      icon: Icons.logout_rounded,
+      destructive: true,
     );
     _confirmingLogout = false;
     if (confirmed != true || !mounted) return;

@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'action_dialogs.dart';
 
 import '../services/employee_access_service.dart';
 import '../services/staff_pairing_service.dart';
@@ -84,23 +85,13 @@ class _EmployeeRegisterScreenState extends State<EmployeeRegisterScreen> {
 
   Future<bool> _confirmFacility(String name) async {
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return false;
-    return await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(tr('Confirm facility')),
-        content: Text(tr('Send your join request to $name?')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(tr('Cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(tr('Send request')),
-          ),
-        ],
-      ),
-    ) ?? false;
+    return confirmAction(
+      context,
+      title: 'Confirm facility',
+      message: 'Send your join request to $name?',
+      confirmLabel: 'Send request',
+      icon: Icons.apartment_rounded,
+    );
   }
 
   InputDecoration _decoration(String label, IconData icon) => InputDecoration(

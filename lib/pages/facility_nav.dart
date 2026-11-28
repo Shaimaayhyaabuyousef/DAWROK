@@ -1,6 +1,7 @@
 import 'workspace_style.dart';
 
 import 'package:flutter/material.dart';
+import 'action_dialogs.dart';
 import 'package:first_project/l10n/app_language.dart';
 
 const facilityBlue = Color(0xFF4FAAF4);
@@ -71,22 +72,9 @@ class FacilityBottomNav extends StatelessWidget {
 Future<bool> confirmFacilityAction(
   BuildContext context,
   String message,
-) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(tr('Confirm action')),
-        content: Text(tr(message)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: Text(tr('Cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(tr('Confirm')),
-          ),
-        ],
-      ),
-    ) ??
-    false;
+) =>
+    confirmAction(
+      context,
+      title: message,
+      destructive: RegExp(r'^(Delete|Remove|Cancel)').hasMatch(message),
+    );

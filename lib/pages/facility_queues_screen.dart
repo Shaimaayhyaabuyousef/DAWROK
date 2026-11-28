@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'facility_add_queue_sheet.dart';
 import 'facility_queue_store.dart';
 import 'facility_nav.dart';
+import 'action_dialogs.dart';
 import 'package:first_project/l10n/app_language.dart';
 
 const _primary = Color(0xFF4FAAF3);
@@ -52,56 +53,59 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
   Future<void> _openAdd(BuildContext context) async {
     final draft = await showFacilityAddQueueSheet(context);
     if (draft == null || !context.mounted) return;
+    if (!await confirmAction(context,
+        title: 'Create this queue?',
+        message: 'Citizens will be able to book in it right away.',
+        icon: Icons.playlist_add_rounded)) {
+      return;
+    }
+    if (!context.mounted) return;
     try { await FacilityQueueStore.instance.create(draft); } catch (e) {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('$e'))));
       return;
     }
     if (!context.mounted) return;
     final warning = FacilityQueueStore.instance.error;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(tr(warning == null
-          ? 'Queue created and verified in Firestore.'
-          : 'Queue saved, but the list did not refresh: $warning'))),
-    );
+    if (warning == null) {
+      await showSuccess(context, 'Queue created successfully');
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Queue saved, but the list did not refresh: $warning'))),
+      );
+    }
   }
 
   Future<void> _edit(BuildContext context, FacilityQueue queue) async {
     final draft = await showFacilityAddQueueSheet(context, editing: queue);
     if (draft == null || !context.mounted) return;
+    if (!await confirmAction(context,
+        title: 'Save changes to this queue?',
+        icon: Icons.edit_note_rounded)) {
+      return;
+    }
+    if (!context.mounted) return;
     try { await FacilityQueueStore.instance.update(queue.windowNumber, draft); } catch (e) {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('$e'))));
       return;
     }
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(tr('Queue updated'))),
-    );
+    await showSuccess(context, 'Queue updated successfully');
   }
 
   Future<void> _delete(BuildContext context, FacilityQueue queue) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(tr('Delete queue?')),
-        content: Text(tr('Remove Queue #${queue.windowNumber.toString().padLeft(2, '0')}? This cannot be undone.')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(tr('Cancel'))),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(tr('Delete'), style: TextStyle(color: Color(0xFFE72B50))),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !context.mounted) return;
+    final confirmed = await confirmAction(context,
+        title: 'Delete queue?',
+        message: 'Remove Queue #${queue.windowNumber.toString().padLeft(2, '0')}? This cannot be undone.',
+        confirmLabel: 'Delete',
+        icon: Icons.delete_outline_rounded,
+        destructive: true);
+    if (!confirmed || !context.mounted) return;
     try { await FacilityQueueStore.instance.delete(queue.windowNumber); } catch (e) {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('$e'))));
       return;
     }
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(tr('Queue deleted'))),
-    );
+    await showSuccess(context, 'Queue deleted successfully');
   }
 
   void _tab(BuildContext context, int index) {
@@ -214,15 +218,17 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
   }
 
   Future<void> _cancelToday(BuildContext context, FacilityQueue queue) async {
-            final yes = await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
-              title:Text(tr('Cancel service for today?')),
-              content:Text(tr('Waiting and called tickets will be cancelled. Citizens will be notified and reward points returned.')),
-              actions:[TextButton(onPressed:()=>Navigator.pop(c),child:Text(tr('Keep service'))),
-                TextButton(onPressed:()=>Navigator.pop(c,true),child:Text(tr('Cancel today’s service')))]));
-            if (yes != true) return;
+            final yes = await confirmAction(context,
+                title: 'Cancel service for today?',
+                message: 'Waiting and called tickets will be cancelled. Citizens will be notified and reward points returned.',
+                confirmLabel: 'Cancel today’s service',
+                cancelLabel: 'Keep service',
+                icon: Icons.event_busy_rounded,
+                destructive: true);
+            if (!yes) return;
             try {
               await BookingCancellation.stopDay('window_${queue.windowNumber}');
-              if(context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Service cancelled and affected tickets updated.'))));
+              if(context.mounted) await showSuccess(context, 'Service cancelled for today', detail: 'Service cancelled and affected tickets updated.');
             } catch(e) {
               if(context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Could not finish. Retry to continue: $e'))));
             }

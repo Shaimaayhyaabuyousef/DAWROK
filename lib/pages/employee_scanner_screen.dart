@@ -9,6 +9,7 @@ import 'absence_button.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'action_dialogs.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../services/employee_work_service.dart';
@@ -50,8 +51,18 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
     super.dispose();
   }
 
-  Future<void> _run(Future<String> Function() action) async {
+  Future<void> _run(Future<String> Function() action, {
+    String? ask, String? askDetail, String confirmLabel = 'Confirm',
+    bool destructive = false, IconData icon = Icons.help_outline_rounded, String? done,
+  }) async {
     if (_busy) return;
+    if (ask != null) {
+      if (!await confirmAction(context, title: ask, message: askDetail,
+          confirmLabel: confirmLabel, destructive: destructive, icon: icon)) {
+        return;
+      }
+      if (!mounted) return;
+    }
     setState(() {
       _busy = true;
       _match = null;
@@ -60,8 +71,12 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
     try {
       final message = await action();
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(tr(message))));
+        if (done != null) {
+          await showSuccess(context, done, detail: message);
+        } else {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(tr(message))));
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -337,16 +352,19 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
                     Expanded(
                       child: _action(
                         'Next',
-                        () => _run(
-                          () => current != null
-                              ? Future.value('Finish the current ticket first.')
-                              : waiting.isEmpty
-                              ? Future.value('No waiting tickets.')
-                              : _operator.callNext(
+                        () => current != null
+                            ? _run(() => Future.value('Finish the current ticket first.'))
+                            : waiting.isEmpty
+                            ? _run(() => Future.value('No waiting tickets.'))
+                            : _run(
+                                () => _operator.callNext(
                                   widget.queueId,
                                   widget.windowNumber,
                                 ),
-                        ),
+                                ask: 'Call the next ticket?',
+                                icon: Icons.campaign_outlined,
+                                done: 'Next ticket called',
+                              ),
                         primary: true,
                       ),
                     ),
@@ -368,6 +386,11 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
                                   widget.queueId,
                                   widget.windowNumber,
                                 ),
+                                ask: 'Mark this ticket as absent?',
+                                confirmLabel: 'Absent',
+                                destructive: true,
+                                icon: Icons.person_off_outlined,
+                                done: 'Ticket marked absent',
                               ),
                       ),
                     ),
@@ -384,6 +407,9 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
                                   widget.queueId,
                                   widget.windowNumber,
                                 ),
+                                ask: 'Postpone this ticket?',
+                                icon: Icons.update_rounded,
+                                done: 'Ticket postponed',
                               ),
                       ),
                     ),
@@ -401,6 +427,9 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
                               widget.queueId,
                               widget.windowNumber,
                             ),
+                            ask: 'Complete this service?',
+                            icon: Icons.task_alt_rounded,
+                            done: 'Service completed successfully',
                           ),
                     child: Text(tr('Complete service')),
                   ),

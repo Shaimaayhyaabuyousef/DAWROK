@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'action_dialogs.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -209,6 +210,14 @@ class _ReportScreenState extends State<ReportScreen> {
       _showError('Please enter at least 10 characters.');
       return;
     }
+    if (!await confirmAction(context,
+        title: 'Send this report?',
+        message: 'Administration will review your report.',
+        confirmLabel: 'Send',
+        icon: Icons.outgoing_mail)) {
+      return;
+    }
+    if (!mounted) return;
     setState(() {
       _busy = true;
       _error = null;

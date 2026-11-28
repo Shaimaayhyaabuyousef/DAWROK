@@ -1,5 +1,6 @@
 import 'workspace_style.dart';
 import 'package:flutter/material.dart';
+import 'action_dialogs.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'facility_nav.dart';
@@ -36,6 +37,14 @@ class _FacilityAddStaffScreenState extends State<FacilityAddStaffScreen> {
       setState(() => _saveError = 'Complete all required fields first.');
       return;
     }
+    final editing = widget.editing != null;
+    if (!await confirmAction(context,
+        title: editing ? 'Save employee changes?' : 'Add this employee?',
+        message: editing ? null : 'A link code will be created for the employee to join your facility.',
+        icon: Icons.person_add_alt_1_outlined)) {
+      return;
+    }
+    if (!mounted) return;
     setState(() { _working = true; _saveError = null; });
     try {
       final currentMember = widget.editing;
@@ -61,6 +70,9 @@ class _FacilityAddStaffScreenState extends State<FacilityAddStaffScreen> {
       }
       if (!mounted) return;
       if (issued != null) {
+        await showSuccess(context, editing ? 'Employee details saved' : 'Employee added successfully',
+            detail: 'Share the link code with the employee.');
+        if (!mounted) return;
         setState(() => _issued = issued);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           final result = _resultKey.currentContext;
@@ -68,9 +80,7 @@ class _FacilityAddStaffScreenState extends State<FacilityAddStaffScreen> {
         });
         return;
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Employee details saved.'))),
-        );
+        await showSuccess(context, 'Employee details saved');
       }
       // Return to the existing Staff cards; the new code is read from
       // the owner-only Firestore staff document by the real-time listener.

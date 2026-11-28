@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'save_ticket_button.dart';
+import 'action_dialogs.dart';
 import 'package:first_project/l10n/app_language.dart';
 
 const Color _ticketPrimary = Color(0xFF0EA5FF);
@@ -136,14 +137,17 @@ class QueueTicketScreen extends StatelessWidget {
                         child: SaveTicketButton(cardKey: cardKey, ticketNumber: ticketNumber),
                       ),
                     if (!isDemo && liveTicket && status == 'waiting') TextButton(onPressed: () async {
-                          final confirmed = await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
-                            title:Text(tr('Cancel this booking?')),
-                            content:Text(tr(paid ? 'Your place will be released and 100 points returned.' : 'Your place will be released. No points will be deducted.')),
-                            actions:[TextButton(onPressed:()=>Navigator.pop(c),child:Text(tr('Keep ticket'))),
-                              TextButton(onPressed:()=>Navigator.pop(c,true),child:Text(tr('Cancel booking')))]));
-                          if(confirmed != true) return;
+                          final confirmed = await confirmAction(context,
+                            title: 'Cancel this booking?',
+                            message: paid ? 'Your place will be released and 100 points returned.' : 'Your place will be released. No points will be deducted.',
+                            confirmLabel: 'Cancel booking',
+                            cancelLabel: 'Keep ticket',
+                            icon: Icons.event_busy_rounded,
+                            destructive: true);
+                          if(!confirmed || !context.mounted) return;
                           try {
                             await BookingCancellation.cancel(ticketNumber);
+                            if(context.mounted) await showSuccess(context, 'Booking cancelled successfully');
                             if(context.mounted) Navigator.maybePop(context);
                           } catch(e) {
                             if(context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('$e'))));

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'action_dialogs.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/facility_context.dart';
 import 'package:flutter/services.dart';
@@ -61,6 +62,10 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
         SnackBar(content: Text(tr('Please complete all required fields'))));
       return;
     }
+    if (!await confirmAction(context, title: 'Save changes?',
+        icon: Icons.save_outlined)) {
+      return;
+    }
     try {
       final fid = await FacilityContext.instance.requireFacilityId();
       await FirebaseFirestore.instance.collection('facilities').doc(fid).update({
@@ -68,8 +73,7 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
         'phone': phone.text.trim(),
         'address': address.text.trim(),
       });
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('Facility updated in Firebase.'))));
+      if (mounted) await showSuccess(context, 'Changes saved successfully');
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(tr(e.toString()))));

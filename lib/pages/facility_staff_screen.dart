@@ -1,5 +1,6 @@
 import 'facility_empty_state.dart';
 import 'package:flutter/material.dart';
+import 'action_dialogs.dart';
 import 'package:flutter/services.dart';
 import 'facility_nav.dart';
 import 'facility_staff_store.dart';
@@ -68,8 +69,18 @@ class _FacilityStaffScreenState extends State<FacilityStaffScreen> {
     style: ElevatedButton.styleFrom(backgroundColor: facilityBlue, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
     icon: const Icon(Icons.add_circle_outline, size: 24), label: Text(tr('Add Staff Member'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600))));
 
-  Future<void> _write(BuildContext context, Future<void> Function() action) async {
-    try { await action(); }
+  Future<void> _write(BuildContext context, Future<void> Function() action, {
+    String? ask, String? askDetail, String confirmLabel = 'Confirm',
+    bool destructive = false, IconData icon = Icons.help_outline_rounded, String? done,
+  }) async {
+    if (ask != null && !await confirmAction(context, title: ask, message: askDetail,
+        confirmLabel: confirmLabel, destructive: destructive, icon: icon)) {
+      return;
+    }
+    try {
+      await action();
+      if (done != null && context.mounted) await showSuccess(context, done);
+    }
     catch (e) {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(tr(e.toString()))));
@@ -176,11 +187,15 @@ class _FacilityStaffScreenState extends State<FacilityStaffScreen> {
             Row(mainAxisAlignment: MainAxisAlignment.end, children: [
               _action('Reject', Icons.cancel_outlined,
                 const Color(0xFFEB2856), const Color(0xFFFFF1F3),
-                () => _write(context, () => FacilityStaffStore.instance.reject(s))),
+                () => _write(context, () => FacilityStaffStore.instance.reject(s),
+                  ask: 'Reject this join request?', confirmLabel: 'Reject', destructive: true,
+                  icon: Icons.person_off_outlined, done: 'Request rejected')),
               const SizedBox(width: 8),
               _action('Accept', Icons.check_circle_outline,
                 const Color(0xFF6FAE34), const Color(0xFFE8F4D9),
-                () => _write(context, () => FacilityStaffStore.instance.approve(s))),
+                () => _write(context, () => FacilityStaffStore.instance.approve(s),
+                  ask: 'Accept this employee?', askDetail: s.name, confirmLabel: 'Accept',
+                  icon: Icons.how_to_reg_outlined, done: 'Employee accepted successfully')),
             ]),
           ] else ...[
             Text(tr('Waiting for the employee to enter their invitation code.'),
@@ -195,14 +210,20 @@ class _FacilityStaffScreenState extends State<FacilityStaffScreen> {
         else ...[
           Row(mainAxisAlignment: MainAxisAlignment.end, children: [
             _action('Delete', Icons.delete_outline, const Color(0xFFEB2856), const Color(0xFFFFF1F3), () async {
-              if (await confirmFacilityAction(context, 'Delete ${s.name}?') && context.mounted) await _write(context, () => FacilityStaffStore.instance.remove(s));
+              await _write(context, () => FacilityStaffStore.instance.remove(s),
+                ask: 'Delete ${s.name}?', askDetail: 'This cannot be undone.', confirmLabel: 'Delete',
+                destructive: true, icon: Icons.delete_outline_rounded, done: 'Employee deleted successfully');
             }), const SizedBox(width: 8),
             _action('Edit', Icons.edit_note_outlined, const Color(0xFF34455E), const Color(0xFFF2F5F9), () => Navigator.push(context, MaterialPageRoute(builder: (_) => FacilityAddStaffScreen(editing: s)))),
           ]),
           const SizedBox(height: 8),
           SizedBox(width: double.infinity, height: 38, child: OutlinedButton.icon(
             onPressed: () => s.joinStatus == 'approved'
-              ? _write(context, () => FacilityStaffStore.instance.changeState(s, active ? StaffState.suspended : StaffState.active))
+              ? _write(context, () => FacilityStaffStore.instance.changeState(s, active ? StaffState.suspended : StaffState.active),
+                  ask: active ? 'Suspend this employee?' : 'Restore this employee?',
+                  askDetail: s.name, destructive: active,
+                  icon: active ? Icons.block : Icons.check_circle_outline,
+                  done: active ? 'Employee suspended' : 'Employee restored')
               : _reissue(context, s),
             style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFC86B00), backgroundColor: const Color(0xFFFFFBEB), side: const BorderSide(color: Color(0xFFF7D86E)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
             icon: Icon(active ? Icons.block : Icons.check_circle_outline, size: 16), label: Text(tr(s.joinStatus == 'approved'

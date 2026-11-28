@@ -6,6 +6,7 @@ import 'facility_qr.dart';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'action_dialogs.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -76,9 +77,19 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
 
   Future<void> _setOnline(bool online) async {
     if (_facilityId.isEmpty) return;
+    if (!await confirmAction(context,
+        title: online ? 'Resume work?' : 'Stop work?',
+        message: online
+            ? 'Citizens will be able to book in your queues again.'
+            : 'Citizens will not be able to book until you resume work.',
+        icon: online ? Icons.play_arrow_rounded : Icons.pause_rounded,
+        destructive: !online)) {
+      return;
+    }
     try {
       await FirebaseFirestore.instance.collection('facilities').doc(_facilityId)
           .update({'isOnline': online});
+      if (mounted) await showSuccess(context, online ? 'Work resumed' : 'Work stopped');
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(tr(e.toString()))));

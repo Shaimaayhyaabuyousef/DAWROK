@@ -8,6 +8,7 @@ import 'workspace_style.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'action_dialogs.dart';
 import 'package:flutter/services.dart';
 
 import '../services/employee_access_service.dart';
@@ -122,6 +123,11 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
     if (_saving || !_form.currentState!.validate()) return;
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
+    if (!await confirmAction(context, title: 'Save changes?',
+        icon: Icons.save_outlined)) {
+      return;
+    }
+    if (!mounted) return;
     setState(() => _saving = true);
     try {
       final ref = FirebaseFirestore.instance
@@ -149,8 +155,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
           .currentDestination();
       if (!mounted) return;
       if (widget.embedded && destination == 'employee_home_screen') {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(tr('Changes saved.'))));
+        await showSuccess(context, 'Changes saved successfully');
         return;
       }
       Navigator.pushNamedAndRemoveUntil(context, destination, (_) => false);

@@ -2,6 +2,7 @@ import 'dart:async';
 import '../services/server_clock.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'action_dialogs.dart';
 
 import '../services/queue_schedule.dart';
 import '../services/booking_service.dart';
@@ -262,6 +263,14 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
   Future<void> _confirmBooking(String queueId) async {
     final fid = widget.facilityId;
     if (_busy.value || fid == null) return;
+    final sure = await confirmAction(
+      context,
+      title: 'Confirm booking?',
+      message: 'Do you want to book a turn at ${widget.name}?',
+      confirmLabel: 'Confirm',
+      icon: Icons.event_available_rounded,
+    );
+    if (!sure || !mounted) return;
     _busy.value = true;
     _requestQueue = queueId;
     try {
@@ -269,6 +278,9 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
         facilityId: fid, queueId: queueId, reward: reward,
       );
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      await showSuccess(context, 'Booking confirmed successfully',
+          detail: 'Your ticket is ready.');
+      if (!mounted) return;
       final now = DateTime.now();
       final page = Navigator.push<void>(context, MaterialPageRoute(
         builder: (_) => QueueTicketScreen(

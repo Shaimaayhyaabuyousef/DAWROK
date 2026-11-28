@@ -68,6 +68,11 @@ void main() {
     );
     await tester.tap(find.text('Send Report'));
     await tester.pumpAndSettle();
+    // Valid reports ask for confirmation first.
+    if (find.text('Send this report?').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+    }
   }
 
   testWidgets('citizen selects a real facility and sends the linked report', (
@@ -186,6 +191,8 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.tap(find.text('Send Report'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send'));
     await tester.pump();
     expect(repo.attempts, 1);
     expect(

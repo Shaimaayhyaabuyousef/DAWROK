@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:ui' show Size;
 
 import 'package:first_project/pages/id_card_camera_screen.dart';
 import 'package:flutter_test/flutter_test.dart';

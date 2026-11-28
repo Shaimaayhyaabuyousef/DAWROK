@@ -323,7 +323,8 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
     String? message,
   }) {
     final title = facility?['name'] as String? ?? widget.name;
-    final location = facility?['address'] as String? ?? widget.address;
+    final rawLocation = facility?['address'] as String? ?? widget.address;
+    final location = rawLocation.trim().isEmpty ? 'Address not added yet' : rawLocation;
     final open = facility?['isOnline'] == true;
     final starts =
         queues
@@ -724,11 +725,19 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                         ListenableBuilder(
                           listenable: Listenable.merge([_busy, _selection]),
                           builder: (_, _) => CitizenBookingControls(
-                            queues: {
+                            services: [
+                              if (!loading)
                               for (final q in queues)
-                                if (canBook && open && (eligible?.contains(q.id) ?? false))
-                                  q.id: q.data()['service'] as String? ?? q.id,
-                            },
+                                (
+                                  id: q.id,
+                                  name: q.data()['service'] as String? ?? q.id,
+                                  hours: '${_clock((q.data()['startsAtMinutes'] as num?)?.toInt() ?? 0)} – ${_clock((q.data()['endsAtMinutes'] as num?)?.toInt() ?? 0)}',
+                                  waiting: (q.data()['waitingMinutes'] as num?) == null
+                                      ? null
+                                      : '~${(q.data()['waitingMinutes'] as num).toInt()} mins',
+                                  available: canBook && open && (eligible?.contains(q.id) ?? false),
+                                ),
+                            ],
                             selected: _selection.value,
                             busy: _busy.value,
                             reward: reward,

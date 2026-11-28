@@ -2,6 +2,15 @@
 // ignore_for_file: lines_longer_than_80_chars
 
 const Map<String, String> arabicStrings = {
+  'Photograph the front of your card inside the frame on the camera screen.': 'صوّر وجه بطاقتك داخل الإطار في شاشة الكاميرا.',
+  'Photograph the front of your Palestinian ID inside the frame. Keep the title, number and field labels clear and free of glare.': 'صوّر وجه بطاقة هويتك الفلسطينية داخل الإطار، واحرص أن يكون العنوان والرقم وأسماء الحقول واضحة ودون انعكاس.',
+  'Scan ID card': 'تصوير بطاقة الهوية',
+  'Light': 'الإضاءة',
+  'Could not take the photo. Please try again.': 'تعذّر التقاط الصورة. حاول مجددًا.',
+  'Allow camera access in the phone settings, then try again.': 'اسمح للتطبيق باستخدام الكاميرا من إعدادات الجوال، ثم حاول مجددًا.',
+  'The camera could not be opened. Please try again.': 'تعذّر فتح الكاميرا. حاول مجددًا.',
+  'Try again': 'حاول مجددًا',
+  'Place the front of the card inside the frame, in good light and without glare.': 'ضع وجه البطاقة داخل الإطار، في إضاءة جيدة ودون انعكاس.',
   'Confirm booking?': 'تأكيد الحجز؟',
   'Booking confirmed successfully': 'تم الحجز بنجاح',
   'Your ticket is ready.': 'تذكرتك جاهزة.',

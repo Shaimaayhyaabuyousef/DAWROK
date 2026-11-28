@@ -5,7 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show PlatformException;
-import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
+import 'id_card_camera_screen.dart';
+import '../services/pending_signup.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
 
 import '../models/citizen_registration_draft.dart';
@@ -33,36 +34,31 @@ class CitizenIdVerificationScreen extends StatefulWidget {
 
 class _CitizenIdVerificationScreenState
     extends State<CitizenIdVerificationScreen> {
-  // ML Kit document scanner: finds the card edges, crops and straightens it
-  // on the device (Google Play services). Gallery import goes through the
-  // same crop step, so the reader always receives the card alone.
-  DocumentScanner? _scanner;
-
-  Future<XFile?> _scanWithMlKit() async {
-    final scanner = _scanner ??= DocumentScanner(
-      options: DocumentScannerOptions(
-        documentFormats: const {DocumentFormat.jpeg},
-        mode: ScannerMode.base,
-        pageLimit: 1,
-        isGalleryImport: true,
-      ),
+  // The card is photographed inside the app (IdCardCameraScreen). The
+  // external document scanner opened another app, and Android could close
+  // DAWROK meanwhile, which sent the citizen back to the login screen.
+  Future<XFile?> _takeCardPhoto() async {
+    final bytes = await Navigator.of(context).push<Uint8List>(
+      MaterialPageRoute(builder: (_) => const IdCardCameraScreen()),
     );
-    final result = await scanner.scanDocument();
-    final List<String> paths = [...?result.images];
-    return paths.isEmpty ? null : XFile(paths.first);
+    return bytes == null
+        ? null
+        : XFile.fromData(bytes, name: 'id-card.jpg', mimeType: 'image/jpeg');
   }
+
+  @override
+  void initState() {
+    super.initState();
+    final draft = widget.draft;
+    if (draft != null) PendingSignup.instance.save(draft);
+  }
+
   Uint8List? _preview;
   String? _error;
   bool _busy = false;
   bool get _supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   CardCheck? _result;
-
-  @override
-  void dispose() {
-    _scanner?.close();
-    super.dispose();
-  }
 
   Future<void> _checkFile(XFile file) async {
     final length = await file.length();
@@ -98,14 +94,13 @@ class _CitizenIdVerificationScreenState
       _preview = null;
     });
     try {
-      final card = await (widget.scanCard ?? _scanWithMlKit)();
+      final card = await (widget.scanCard ?? _takeCardPhoto)();
       if (card != null && mounted) await _checkFile(card);
     } on PlatformException catch (e) {
-      // Cancelling the scanner is not an error.
-      if (mounted && !(e.message ?? '').toLowerCase().contains('cancel'))
+      debugPrint('ID card photo failed: ${e.code}');
+      if (mounted)
         setState(
-          () => _error =
-              'The scanner is not available. Update Google Play services and try again.',
+          () => _error = 'Could not complete the local check. Please try again.',
         );
     } catch (_) {
       if (mounted)
@@ -129,11 +124,13 @@ class _CitizenIdVerificationScreenState
       CardCheck.layout => 'Could not recognize the card layout. Photograph the full front upright, filling the frame.',
       CardCheck.unreadable => 'Could not read one clear nine-digit ID. Retake the photo without glare.',
       CardCheck.match => 'Card layout and ID number matched.',
-      null => 'Scan the front of your card. The scanner finds its edges and crops it for you.',
+      null => 'Photograph the front of your card inside the frame on the camera screen.',
     };
   }
 
   Future<void> _back() async {
+    await PendingSignup.instance.clear();
+    if (!mounted) return;
     if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     } else {
@@ -316,7 +313,7 @@ class _CitizenIdVerificationScreenState
             ),
             const SizedBox(height: 9),
             Text(
-              tr('Scan the front of your Palestinian ID. The scanner finds the card edges, then crops and straightens it. Keep the title, number and field labels free of glare.'),
+              tr('Photograph the front of your Palestinian ID inside the frame. Keep the title, number and field labels clear and free of glare.'),
               style: TextStyle(color: _ink, fontSize: 15, height: 1.45),
             ),
             const SizedBox(height: 22),

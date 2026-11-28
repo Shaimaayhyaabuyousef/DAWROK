@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../models/citizen_registration_draft.dart';
+import '../services/pending_signup.dart';
 import '../services/citizen_signup_service.dart';
 import 'package:first_project/l10n/app_language.dart';
 
@@ -58,6 +59,7 @@ class _CitizenPinSetupScreenState extends State<CitizenPinSetupScreen> {
         draft: widget.draft,
         pin: _digits,
       );
+      await PendingSignup.instance.clear();
       if (!mounted) return;
       Navigator.of(context).pushNamedAndRemoveUntil('home_screen', (_) => false);
     } on FirebaseAuthException catch (e) {

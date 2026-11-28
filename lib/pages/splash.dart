@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'dart:math' as math;
 
 import '../services/app_auth_service.dart';
+import '../services/pending_signup.dart';
+import 'citizen_id_verification_screen.dart';
 import 'package:first_project/l10n/app_language.dart';
 
 class Splash extends StatefulWidget {
@@ -24,6 +26,22 @@ class _SplashState extends State<Splash> {
     await Future<void>.delayed(const Duration(seconds: 2));
     final route = await AppAuthService.instance.destinationForCurrentSession();
     if (!mounted) return;
+    // Android may have closed the app while the citizen was on the ID card
+    // step of sign-up. Bring them back to that step, not to the login screen.
+    if (route == 'onboarding' || route == 'login') {
+      final pending = await PendingSignup.instance.load();
+      if (!mounted) return;
+      if (pending != null) {
+        Navigator.pushNamedAndRemoveUntil(context, 'login', (_) => false);
+        Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => CitizenIdVerificationScreen(draft: pending),
+          ),
+        );
+        return;
+      }
+    }
     Navigator.pushNamedAndRemoveUntil(context, route, (_) => false);
   }
 

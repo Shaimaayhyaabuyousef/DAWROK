@@ -1,5 +1,6 @@
 import 'dart:ui' show PlatformDispatcher;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -44,6 +45,7 @@ class AppLanguage {
 }
 
 final Map<String, String> _cache = {};
+final Set<String> _reported = {};
 final List<(RegExp, String)> _patterns = [
   for (final e in arabicPatterns.entries) (RegExp('^${e.key}\$'), e.value),
 ];
@@ -71,6 +73,13 @@ String tr(String text) {
     break;
   }
   if (_cache.length < 2000) _cache[text] = result;
+  // While testing (flutter run), list any English text still shown in Arabic.
+  if (kDebugMode &&
+      identical(result, text) &&
+      RegExp('[A-Za-z]{3}').hasMatch(text) &&
+      _reported.add(text)) {
+    debugPrint('[AR missing] $text');
+  }
   return result;
 }
 

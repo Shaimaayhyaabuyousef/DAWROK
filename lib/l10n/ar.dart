@@ -2,6 +2,9 @@
 // ignore_for_file: lines_longer_than_80_chars
 
 const Map<String, String> arabicStrings = {
+  'Save to Gallery': 'حفظ في المعرض',
+  'Ticket saved to your gallery': 'حُفظت التذكرة في معرض الصور',
+  'mins': 'دقيقة',
   '+5 commitment points added': 'أُضيفت 5 نقاط التزام',
   '100 points are returned if you cancel before being called or the facility cancels service.': 'تُعاد 100 نقطة إذا ألغيت قبل أن يُنادى عليك أو ألغت المنشأة الخدمة.',
   '5 commitment points deducted': 'خُصمت 5 نقاط التزام',
@@ -716,6 +719,11 @@ const Map<String, String> arabicStrings = {
 /// final English text; \$1, \$2 receive the captured (translated) values.
 /// Ticket IDs are wrapped in left-to-right isolates so '#' stays attached.
 const Map<String, String> arabicPatterns = {
+  r'(\d+)m': '\$1 د',
+  r'Access check failed: (.+)': 'تعذّر التحقق من الصلاحية: \$1',
+  r'Cannot load staff membership: (.+)': 'تعذّر تحميل بيانات الموظف: \$1',
+  r'Logs error: (.+)': 'خطأ في السجل: \$1',
+  r'Queue saved, but the list did not refresh: (.+)': 'حُفظ الطابور، لكن القائمة لم تتحدّث: \$1',
   r'\s*(\d+) Beneficiaries in queue': '  \$1 مستفيد في الطابور',
   r'(\s*)ID: #(.*)': '\$1الهوية: \u2066#\$2\u2069',
   r'(\s*)~(\d+) mins': '\$1~\$2 دقيقة',

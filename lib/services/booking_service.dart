@@ -101,11 +101,20 @@ class BookingService {
     final bookings = db.collection('bookings');
     final bookingRef = bookings.doc(pending);
     if (pending != null) {
-      final found = await bookings
-          .where('citizenId', isEqualTo: user.uid)
-          .where(FieldPath.documentId, isEqualTo: pending)
-          .get(const GetOptions(source: Source.server));
-      if (found.docs.isNotEmpty) {
+      // A ticket that was never created cannot be read: Firestore refuses a
+      // lookup of a missing document. That only means the earlier attempt
+      // did not go through, so book normally (with the same id).
+      QuerySnapshot<Map<String, dynamic>>? found;
+      try {
+        found = await bookings
+            .where('citizenId', isEqualTo: user.uid)
+            .where(FieldPath.documentId, isEqualTo: pending)
+            .get(const GetOptions(source: Source.server));
+      } on FirebaseException catch (e) {
+        if (e.code != 'permission-denied') rethrow;
+        debugPrint('[BOOK] earlier attempt $pending was never created; booking again');
+      }
+      if (found != null && found.docs.isNotEmpty) {
         final b = found.docs.single.data();
         final identity = await db.doc('citizen_identity/${user.uid}').get();
         if (!['waiting', 'called'].contains(b['status'])) {

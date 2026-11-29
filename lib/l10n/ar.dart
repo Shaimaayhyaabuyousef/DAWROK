@@ -2,6 +2,16 @@
 // ignore_for_file: lines_longer_than_80_chars
 
 const Map<String, String> arabicStrings = {
+  'to': 'إلى',
+  'from': 'من',
+  'Closed now': 'مغلق حاليًا',
+  'No services yet': 'لا توجد خدمات بعد',
+  'Address not added yet': 'لم يُضف العنوان بعد',
+  'Choose the service you need': 'اختر الخدمة التي تحتاجها',
+  'Each service has its own queue. Book the one that matches what you came for.': 'لكل خدمة طابورها الخاص. احجز في الخدمة التي جئت من أجلها.',
+  'Choose a service first': 'اختر الخدمة أولًا',
+  'Available': 'متاح',
+  'Unavailable today': 'غير متاح اليوم',
   'Move the card closer so the ID number is clear.': 'قرّب البطاقة حتى يظهر رقم الهوية بوضوح.',
   'Hold steady…': 'ثبّت الجوال…',
   'Number read. Taking the photo…': 'تمت قراءة الرقم، جارٍ التقاط الصورة…',
@@ -777,6 +787,7 @@ const Map<String, String> arabicStrings = {
 /// final English text; \$1, \$2 receive the captured (translated) values.
 /// Ticket IDs are wrapped in left-to-right isolates so '#' stays attached.
 const Map<String, String> arabicPatterns = {
+  r'\+(\d+) more': '+\$1 أخرى',
   r'Do you want to book a turn at (.+)\?': 'هل تريد حجز دور في \$1؟',
   r'(\d+)m': '\$1 د',
   r'Access check failed: (.+)': 'تعذّر التحقق من الصلاحية: \$1',

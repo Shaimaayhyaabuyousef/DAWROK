@@ -166,7 +166,9 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
   ) {
     final data = doc.data();
     final online = data['isOnline'] == true;
-    Widget card(String from, String to) => _facilityCard(
+    Widget card(String from, String to,
+            {List<String> services = const [], String state = 'Closed now', bool bookable = false}) =>
+        _facilityCard(
       context,
       facilityId: doc.id,
       icon: Icons.business_outlined,
@@ -174,9 +176,14 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
       verified: false,
       isOpen: online,
       rating: '—',
-      address: data['address'] as String? ?? '',
+      address: (data['address'] as String?)?.trim().isNotEmpty == true
+          ? data['address'] as String
+          : 'Address not added yet',
       from: from,
       to: to,
+      services: services,
+      bookingState: state,
+      bookable: bookable,
     );
     if (!online) return card('Closed', 'Closed');
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -186,10 +193,15 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
           .where('archived', isEqualTo: false)
           .snapshots(),
       builder: (context, snapshot) {
-        if (snapshot.hasError) return card('Unavailable', 'Unavailable');
-        if (!snapshot.hasData) return card('Loading…', 'Loading…');
+        if (snapshot.hasError) return card('Unavailable', 'Unavailable', state: 'Unavailable');
+        if (!snapshot.hasData) return card('Loading…', 'Loading…', state: 'Loading…');
         final queues = snapshot.data!.docs;
-        if (queues.isEmpty) return card('No queues', 'No queues');
+        if (queues.isEmpty) return card('—', '—', state: 'No services yet');
+        final names = <String>[
+          for (final q in queues)
+            if ((q.data()['service'] as String?)?.trim().isNotEmpty == true)
+              q.data()['service'] as String,
+        ].toSet().toList();
         final starts =
             queues
                 .map((q) => (q.data()['startsAtMinutes'] as num?)?.toInt())
@@ -205,6 +217,9 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
         return card(
           starts.isEmpty ? 'Not set' : QueueSchedule.clock(starts.first),
           ends.isEmpty ? 'Not set' : QueueSchedule.clock(ends.last),
+          services: names,
+          state: 'Booking available',
+          bookable: true,
         );
       },
     );
@@ -251,6 +266,9 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
     required String address,
     required String from,
     required String to,
+    List<String> services = const [],
+    String bookingState = 'Booking available',
+    bool bookable = true,
     int? claimed,
     int? capacity,
     int registeredCount = 48,
@@ -357,17 +375,26 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
                             tr(status),
                             style: TextStyle(color: Colors.grey[600]),
                           ),
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.star,
-                              color: Colors.orange,
-                              size: 14,
+                        if (services.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Row(
+                              children: [
+                                Icon(Icons.layers_outlined, color: Colors.grey[600], size: 15),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    services.length <= 2
+                                        ? services.map(tr).join(' · ')
+                                        : '${services.take(2).map(tr).join(' · ')} ${tr('+${services.length - 2} more')}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(color: Colors.grey[700], fontSize: 12.5),
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 4),
-                            Text(tr(rating)),
-                          ],
-                        ),
+                          ),
                       ],
                     ),
                   ),
@@ -410,11 +437,19 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        Flexible(
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: bookable ? const Color(0xFFE8F5E9) : const Color(0xFFF1F3F6),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
                           child: Text(
-                            tr('Booking available'),
-                            textAlign: TextAlign.end,
-                            style: TextStyle(color: Colors.grey, fontSize: 11),
+                            tr(bookingState),
+                            style: TextStyle(
+                              color: bookable ? const Color(0xFF2E7D32) : Colors.grey[700],
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],

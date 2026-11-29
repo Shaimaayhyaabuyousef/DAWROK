@@ -41,7 +41,11 @@ void main() {
         home: Scaffold(
           body: StatefulBuilder(
             builder: (_, update) => CitizenBookingControls(
-              queues: const {'first': 'Accounts', 'second': 'Transfers'},
+              services: const [
+                (id: 'first', name: 'Accounts', hours: '08:00 – 14:00', waiting: null, available: true),
+                (id: 'second', name: 'Transfers', hours: '08:00 – 14:00', waiting: '~10 mins', available: true),
+                (id: 'third', name: 'Loans', hours: '09:00 – 12:00', waiting: null, available: false),
+              ],
               selected: selected,
               busy: busy,
               reward: 'priority',
@@ -60,9 +64,12 @@ void main() {
       isNull,
     );
     expect(find.textContaining('100 points'), findsOneWidget);
-    await tester.tap(find.byType(DropdownButton<String>));
+    expect(find.text('Choose a service first'), findsOneWidget);
+    // An unavailable service cannot be chosen.
+    await tester.tap(find.text('Loans'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Transfers').last);
+    expect(find.text('Choose a service first'), findsOneWidget);
+    await tester.tap(find.text('Transfers'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Confirm Booking'));
     await tester.pump();

@@ -2,6 +2,8 @@
 // ignore_for_file: lines_longer_than_80_chars
 
 const Map<String, String> arabicStrings = {
+  '1 ticket': 'تذكرة واحدة',
+  '2 tickets': 'تذكرتان',
   'to': 'إلى',
   'from': 'من',
   'Closed now': 'مغلق حاليًا',

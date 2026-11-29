@@ -150,7 +150,7 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
                       borderRadius: BorderRadius.circular(24),
                     ),
                     child: Text(
-                      tr('${bookings.length} tickets'),
+                      tr(bookings.length == 1 ? '1 ticket' : '${bookings.length} tickets'),
                       style: const TextStyle(
                         color: Color(0xFF0789CE),
                         fontSize: 13,
@@ -313,7 +313,7 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
                             CrossAxisAlignment.start,
                         children: [
                           ticketNumberBadge(
-                            booking.ticketNumber,
+                            _shortNumber(booking),
                             dark: true,
                           ),
 
@@ -387,7 +387,7 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
           // Ticket number and scheduled time
           Row(
             children: [
-              ticketNumberBadge(booking.ticketNumber),
+              ticketNumberBadge(_shortNumber(booking)),
 
               const SizedBox(width: 6),
 
@@ -447,7 +447,7 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
 
           Row(
             children: [
-              ticketNumberBadge(booking.ticketNumber),
+              ticketNumberBadge(_shortNumber(booking)),
 
               const Spacer(),
 
@@ -487,6 +487,11 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
       ),
     );
   }
+
+  /// The number the citizen sees on the ticket (its place in the queue),
+  /// never the internal document id.
+  String _shortNumber(QueueBooking booking) =>
+      booking.queueNumber > 0 ? booking.queueNumber.toString().padLeft(2, '0') : '—';
 
   // Ticket number badge
   Widget ticketNumberBadge(

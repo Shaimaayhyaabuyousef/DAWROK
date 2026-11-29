@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show debugPrint;
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'facility_time.dart';
@@ -131,6 +133,9 @@ class BookingService {
     final citizenRef = db.collection('users').doc(user.uid);
 
     late BookingReceipt receipt;
+    // What the last attempt read and planned to write, printed if Firestore
+    // refuses it, so a refusal can be traced to the exact rule.
+    final trace = <String, Object?>{};
     DocumentReference<Map<String, dynamic>>? attemptedDaily;
     int? attemptedReserved;
     for (var attempt = 0; ; attempt++) {
@@ -201,9 +206,44 @@ class BookingService {
           }
           final slotKey = _slotKey(slot);
           final accountRef = CitizenAccountService.instance.account(user.uid);
-          final account = CitizenAccountService.policy(
-            (await tx.get(accountRef)).data(),
-          );
+          final accountSnap = await tx.get(accountRef);
+          final account = CitizenAccountService.policy(accountSnap.data());
+          trace
+            ..clear()
+            ..addAll({
+              'uid': user.uid,
+              'role': me.data()?['role'],
+              'displayName': me.data()?['displayName'],
+              'facility': facilityRef.path,
+              'facilityActive': facility.data()?['isActive'],
+              'facilityOnline': facility.data()?['isOnline'],
+              'queue': queueRef.path,
+              'queueFields': {
+                for (final k in ['service', 'serviceId', 'schemaVersion', 'capacity', 'rewardCapacity',
+                    'windowCount', 'startsAtMinutes', 'endsAtMinutes', 'isActive', 'archived'])
+                  k: q[k],
+              },
+              'now': now.toUtc().toIso8601String(),
+              'slotUtc': slot.toUtc().toIso8601String(),
+              'slotKey': slotKey,
+              'dayKey': dayKey,
+              'daily': daily.data(),
+              'guard': guard.data(),
+              'account': accountSnap.data(),
+              'reward': reward,
+              'paths': [
+                citizenRef.path,
+                'citizen_identity/${user.uid}',
+                facilityRef.path,
+                queueRef.path,
+                capacityRef.path,
+                queueRef.collection('closures').doc(dayKey).path,
+                guardRef.path,
+                accountRef.path,
+                if (q['serviceId'] is String && (q['serviceId'] as String).isNotEmpty)
+                  facilityRef.collection('services').doc(q['serviceId'] as String).path,
+              ],
+            });
           if (account.blocked(now))
             throw StateError(
               account.reviewRequired
@@ -395,6 +435,7 @@ class BookingService {
             'Checking your booking. Reconnect and retry to retrieve the same ticket.',
           );
         }
+        if (error.code == 'permission-denied') await _explainRefusal(trace);
         // Rules may observe a competing commit before the SDK's conflict check.
         // Retry only a proven counter race, never an arbitrary permission error.
         if (error.code != 'permission-denied' ||
@@ -407,6 +448,23 @@ class BookingService {
         );
         if ((latest.data()?['reserved'] as num?)?.toInt() == attemptedReserved)
           rethrow;
+      }
+    }
+  }
+
+  /// Prints what the refused booking read and planned, and which of those
+  /// documents this account may read, to the debug console as [BOOK] lines.
+  Future<void> _explainRefusal(Map<String, Object?> trace) async {
+    debugPrint('[BOOK] refused by Firestore rules. Attempt details:');
+    trace.forEach((k, v) {
+      if (k != 'paths') debugPrint('[BOOK] $k = $v');
+    });
+    for (final path in (trace['paths'] as List?) ?? const []) {
+      try {
+        final snap = await db.doc(path as String).get(const GetOptions(source: Source.server));
+        debugPrint('[BOOK] read ok  $path (exists: ${snap.exists})');
+      } on FirebaseException catch (e) {
+        debugPrint('[BOOK] read ${e.code}  $path');
       }
     }
   }

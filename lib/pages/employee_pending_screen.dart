@@ -30,19 +30,29 @@ class _EmployeePendingScreenState extends State<EmployeePendingScreen> {
       _routing = false;
     }
   }
+  bool _leaving = false;
+
+  /// Leave for the main sign-in screen first, then sign out. Signing out
+  /// first rebuilt this page with no user, which started a second
+  /// navigation at the same moment and left a black screen.
   Future<void> _logout() async {
+    if (_leaving) return;
+    _leaving = true;
+    final navigator = Navigator.of(context);
+    navigator.pushNamedAndRemoveUntil('login', (_) => false);
     await FirebaseAuth.instance.signOut();
-    if (mounted) Navigator.pushNamedAndRemoveUntil(
-      context, 'employee_login_screen', (_) => false);
   }
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) Navigator.pushNamedAndRemoveUntil(
-          context, 'employee_login_screen', (_) => false);
-      });
+      if (!_leaving) {
+        _leaving = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) Navigator.pushNamedAndRemoveUntil(
+            context, 'login', (_) => false);
+        });
+      }
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     return StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(

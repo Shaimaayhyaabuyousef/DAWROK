@@ -2,6 +2,8 @@ import 'dart:async';
 import '../services/queue_assignment_service.dart';
 import '../services/queue_catalog.dart';
 import '../services/queue_policy.dart';
+import '../services/booking_cancellation.dart';
+import '../services/server_clock.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../services/facility_context.dart';
@@ -126,6 +128,7 @@ class FacilityQueueStore extends ChangeNotifier {
   StreamSubscription<User?>? _authSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _watch, _bookingsSub;
   Map<int,int> _counts = {};
+  final Set<String> _expiryTried = {};
   String? _facilityId;
   String? error;
   bool hasLoadedQueues = false;
@@ -143,6 +146,13 @@ class FacilityQueueStore extends ChangeNotifier {
       _facilityId = id;
       _bookingsSub = _db.collection('bookings')
           .where('facilityId', isEqualTo: id).snapshots().listen((snap) {
+        // Tickets left when service hours end close without points lost.
+        final now = ServerClock.estimate;
+        final ended = snap.docs.where((d) =>
+            ['waiting', 'called'].contains(d.data()['status']) &&
+            BookingCancellation.shiftOver(d.data(), now) &&
+            _expiryTried.add(d.id)).toList();
+        if (ended.isNotEmpty) BookingCancellation.expireEnded(ended);
         final counts = <int,int>{};
         for (final doc in snap.docs) {
           final data = doc.data();

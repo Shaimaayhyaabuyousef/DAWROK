@@ -8,6 +8,7 @@ import 'package:first_project/pages/citizen_settings_screen.dart';
 import 'package:first_project/pages/citizen_signup_screen.dart';
 import 'package:first_project/pages/employee_login_screen.dart';
 import 'package:first_project/pages/facility_add_staff_screen.dart';
+import 'package:first_project/pages/facility_add_queue_sheet.dart';
 import 'package:first_project/pages/facility_queues_screen.dart';
 import 'package:first_project/pages/facility_scan_store.dart';
 import 'package:first_project/pages/facility_search_screen.dart';
@@ -113,6 +114,7 @@ void main() {
     ),
     'add_staff': () => const FacilityAddStaffScreen(),
     'who_we_are': () => const WhoWeAreScreen(),
+    'queue_sheet': () => const _OpenQueueSheet(),
     'facility_cards': () => Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
@@ -142,7 +144,8 @@ void main() {
     for (final dark in [false, true]) {
       final mode = dark ? 'dark' : 'light';
       testWidgets('${entry.key} draws in $mode', (tester) async {
-        tester.view.physicalSize = const Size(393, 852);
+        tester.view.physicalSize =
+            const Size(393, 852);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         AppTheme.dark = dark;
@@ -171,6 +174,13 @@ void main() {
         for (var i = 0; i < 6; i++) {
           await tester.pump(const Duration(milliseconds: 200));
         }
+        if (entry.key == 'queue_sheet') {
+          await tester.drag(
+            find.byType(SingleChildScrollView).last,
+            const Offset(0, -900),
+          );
+          await tester.pumpAndSettle();
+        }
         final problem = tester.takeException();
         if (problem != null && !write) {
           // Screens that need a signed-in account may fail here; the
@@ -190,4 +200,25 @@ void main() {
       });
     }
   }
+}
+
+
+/// Opens the add-queue sheet as soon as it is shown.
+class _OpenQueueSheet extends StatefulWidget {
+  const _OpenQueueSheet();
+  @override
+  State<_OpenQueueSheet> createState() => _OpenQueueSheetState();
+}
+
+class _OpenQueueSheetState extends State<_OpenQueueSheet> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => showFacilityAddQueueSheet(context),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold();
 }

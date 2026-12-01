@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'citizen_bottom_nav.dart';
+import '../services/profile_photo.dart';
 import '../services/booking_cancellation.dart';
 import '../services/facility_time.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -23,6 +26,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    ProfilePhoto.instance.loadMine();
     _welcome();
   }
 
@@ -194,7 +198,14 @@ class CitizenHomeView extends StatelessWidget {
                         ),
                         child: Row(
                           children: [
-                            CircleAvatar(
+                            ValueListenableBuilder<Uint8List?>(
+                              valueListenable: ProfilePhoto.instance.mine,
+                              builder: (context, photo, _) => photo != null
+                                  ? CircleAvatar(
+                                      radius: 14,
+                                      backgroundImage: MemoryImage(photo),
+                                    )
+                                  : CircleAvatar(
                               radius: 14,
                               backgroundColor: citizenBlue,
                               child: Text(
@@ -207,6 +218,7 @@ class CitizenHomeView extends StatelessWidget {
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
+                            ),
                             ),
                             const SizedBox(width: 8),
                             Expanded(

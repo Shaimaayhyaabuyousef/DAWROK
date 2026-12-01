@@ -9,6 +9,7 @@ import 'action_dialogs.dart';
 import 'package:first_project/l10n/app_language.dart';
 
 import 'package:first_project/theme/app_theme.dart';
+import 'photo_picker_sheet.dart';
 Color get _ticketPrimary => ac(Color(0xFF0EA5FF));
 Color get _ticketDark => fg(Color(0xFF1E2235));
 
@@ -54,6 +55,9 @@ class QueueTicketScreen extends StatelessWidget {
     final period = time.hour >= 12 ? 'PM' : 'AM';
     return '$hour:$minute $period';
   }
+
+  String? get _facilityId =>
+      RegExp(r'facility=([^|]+)').firstMatch(qrPayload)?.group(1);
 
   String get _maskedId {
     if (idNumber.length <= 4) return idNumber;
@@ -288,10 +292,15 @@ class QueueTicketScreen extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Icon(
-                      Icons.apartment_rounded,
-                      color: _ticketPrimary,
-                      size: 23,
+                    FacilityLogo(
+                      facilityId: _facilityId,
+                      size: 30,
+                      radius: 8,
+                      fallback: Icon(
+                        Icons.apartment_rounded,
+                        color: _ticketPrimary,
+                        size: 23,
+                      ),
                     ),
                     const SizedBox(width: 9),
                     Expanded(

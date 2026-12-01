@@ -7,6 +7,8 @@ import 'facility_nav.dart';
 import 'package:first_project/l10n/app_language.dart';
 
 import 'package:first_project/theme/app_theme.dart';
+import 'package:first_project/services/profile_photo.dart';
+import 'photo_picker_sheet.dart';
 class FacilityProfileScreen extends StatefulWidget {
   const FacilityProfileScreen({super.key});
 
@@ -25,6 +27,9 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
 
   bool loaded = false;
   String? facilityNumber;
+  String? _facilityId;
+  bool _logoBusy = false;
+  bool _hasLogo = false;
   @override
   void initState() {
     super.initState();
@@ -35,6 +40,10 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
     try {
       final doc = await FacilityContext.instance.requireFacility();
       if (!mounted) return;
+      _facilityId = doc.id;
+      ProfilePhoto.instance.facilityLogo(doc.id).then((b) {
+        if (mounted) setState(() => _hasLogo = b != null);
+      });
       setState(() {
         loaded = true;
         facilityNumber = doc.data()?['facilityNumber'] as String?;
@@ -88,10 +97,23 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
     );
   }
 
-  void _showComingSoon(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(tr(message))),
+  Future<void> _changeLogo() async {
+    final fid = _facilityId;
+    if (fid == null) return;
+    final changed = await changePhoto(
+      context,
+      title: 'Facility logo',
+      hasPhoto: _hasLogo,
+      save: (b) => ProfilePhoto.instance.saveFacilityLogo(fid, b),
+      remove: () => ProfilePhoto.instance.removeFacilityLogo(fid),
+      busy: (v) {
+        if (mounted) setState(() => _logoBusy = v);
+      },
     );
+    if (changed) {
+      final b = await ProfilePhoto.instance.facilityLogo(fid);
+      if (mounted) setState(() => _hasLogo = b != null);
+    }
   }
 
   @override
@@ -131,11 +153,20 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
                         width: 3,
                       ),
                     ),
-                    child: Icon(
-                      Icons.business_rounded,
-                      size: 66,
-                      color: fg(Color(0xFF88C9F3)),
-                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: _logoBusy
+                        ? Center(child: CircularProgressIndicator(
+                            color: fg(Color(0xFF00A7EB))))
+                        : FacilityLogo(
+                            facilityId: _facilityId,
+                            size: 136,
+                            radius: 68,
+                            fallback: Icon(
+                              Icons.business_rounded,
+                              size: 66,
+                              color: fg(Color(0xFF88C9F3)),
+                            ),
+                          ),
                   ),
                   PositionedDirectional(
                     end: -5,
@@ -146,9 +177,9 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
                       child: IconButton(
                         tooltip: tr('Change photo'),
                         padding: EdgeInsets.zero,
-                        onPressed: () => _showComingSoon(
-                          'Photo picker is not connected yet',
-                        ),
+                        onPressed: _logoBusy || _facilityId == null
+                            ? null
+                            : _changeLogo,
                         icon: Icon(
                           Icons.edit_outlined,
                           size: 18,

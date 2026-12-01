@@ -1,7 +1,9 @@
+import 'dart:typed_data';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:first_project/services/profile_photo.dart';
+import 'photo_picker_sheet.dart';
 
 import 'workspace_style.dart';
 
@@ -33,29 +35,31 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
   final _phone = TextEditingController();
   final _address = TextEditingController();
   final _emergencyPhone = TextEditingController();
-  Uint8List? _photo;
-  Future<void> _pickPhoto() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return;
-    try {
-      final photo = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 320,
-        maxHeight: 320,
-        imageQuality: 72,
+  bool _photoBusy = false;
+  Future<void> _pickPhoto() => changePhoto(
+        context,
+        hasPhoto: ProfilePhoto.instance.mine.value != null,
+        save: ProfilePhoto.instance.saveMine,
+        remove: ProfilePhoto.instance.removeMine,
+        busy: (v) {
+          if (mounted) setState(() => _photoBusy = v);
+        },
       );
-      if (photo == null) return;
-      final bytes = await photo.readAsBytes();
-      if (!mounted || FirebaseAuth.instance.currentUser?.uid != uid) return;
+
+  /// Earlier builds kept the photo on this phone only; move it to the account.
+  Future<void> _moveLocalPhoto(String uid) async {
+    try {
       final preferences = await SharedPreferences.getInstance();
-      await preferences.setString('staff.photo.$uid', base64Encode(bytes));
-      if (mounted) setState(() => _photo = bytes);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Unable to save photo on this device.'))),
-        );
+      final local = preferences.getString('staff.photo.$uid');
+      if (local == null) return;
+      await ProfilePhoto.instance.loadMine();
+      if (ProfilePhoto.instance.mine.value == null) {
+        await ProfilePhoto.instance
+            .saveMine(compressProfilePhoto(base64Decode(local)));
       }
+      await preferences.remove('staff.photo.$uid');
+    } catch (e) {
+      debugPrint('Local staff photo was not moved: $e');
     }
   }
 
@@ -71,10 +75,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
     try {
-      final photo = (await SharedPreferences.getInstance()).getString(
-        'staff.photo.$uid',
-      );
-      if (photo != null) _photo = base64Decode(photo);
+      ProfilePhoto.instance.loadMine().then((_) => _moveLocalPhoto(uid));
       final snap = await FirebaseFirestore.instance
           .collection('staff_profiles')
           .doc(uid)
@@ -308,22 +309,27 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                             alignment: Alignment.center,
                             child: Stack(
                               children: [
-                                CircleAvatar(
-                                  radius: 76,
-                                  backgroundColor: bg(Color(0xFFB3E8FD)),
-                                  child: CircleAvatar(
-                                    radius: 73,
-                                    backgroundColor: bg(Color(0xFFF0FAFF)),
-                                    backgroundImage: _photo == null
-                                        ? null
-                                        : MemoryImage(_photo!),
-                                    child: _photo != null
-                                        ? null
-                                        : Icon(
-                                            Icons.person_outline,
-                                            size: 81,
-                                            color: _blue,
-                                          ),
+                                ValueListenableBuilder<Uint8List?>(
+                                  valueListenable: ProfilePhoto.instance.mine,
+                                  builder: (context, photo, _) => CircleAvatar(
+                                    radius: 76,
+                                    backgroundColor: bg(Color(0xFFB3E8FD)),
+                                    child: CircleAvatar(
+                                      radius: 73,
+                                      backgroundColor: bg(Color(0xFFF0FAFF)),
+                                      backgroundImage: photo == null || _photoBusy
+                                          ? null
+                                          : MemoryImage(photo),
+                                      child: _photoBusy
+                                          ? CircularProgressIndicator(color: _blue)
+                                          : photo != null
+                                              ? null
+                                              : Icon(
+                                                  Icons.person_outline,
+                                                  size: 81,
+                                                  color: _blue,
+                                                ),
+                                    ),
                                   ),
                                 ),
                                 PositionedDirectional(
@@ -341,9 +347,9 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                                       ),
                                     ),
                                     child: IconButton(
-                                      tooltip: tr('Change photo on this device'),
+                                      tooltip: tr('Change photo'),
                                       padding: EdgeInsets.zero,
-                                      onPressed: _pickPhoto,
+                                      onPressed: _photoBusy ? null : _pickPhoto,
                                       icon: Icon(
                                         Icons.edit_outlined,
                                         color: fg(Colors.white),

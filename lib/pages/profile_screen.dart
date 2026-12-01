@@ -5,7 +5,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:first_project/services/profile_photo.dart';
+import 'photo_picker_sheet.dart';
 
 import '../services/citizen_preferences.dart';
 import 'package:first_project/l10n/app_language.dart';
@@ -30,7 +31,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _phone = TextEditingController();
   final _address = TextEditingController();
   final _idInput = TextEditingController();
-  final _picker = ImagePicker();
 
   bool _loading = true;
   bool _saving = false;
@@ -38,7 +38,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String? _uid;
   String? _originalId;
   String? _photoUrl;
-  Uint8List? _localPreview;
+  bool _photoBusy = false;
   String? _identityError;
 
   @override
@@ -76,6 +76,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _phone.text = (data['phone'] as String?) ?? user.phoneNumber ?? '';
       _address.text = (data['address'] as String?) ?? '';
       _photoUrl = (data['photoUrl'] as String?) ?? user.photoURL;
+      ProfilePhoto.instance.loadMine();
       // Older builds may have put an ID in users/{uid}. New builds keep it in
       // a separate, owner-readable citizen_identity/{uid} document.
       _originalId = (data['nationalId'] as String?) ??
@@ -115,22 +116,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Future<void> _pickAvatar() async {
-    try {
-      final image = await _picker.pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 720,
-        imageQuality: 72,
+  Future<void> _pickAvatar() => changePhoto(
+        context,
+        hasPhoto: ProfilePhoto.instance.mine.value != null,
+        save: ProfilePhoto.instance.saveMine,
+        remove: ProfilePhoto.instance.removeMine,
+        busy: (v) {
+          if (mounted) setState(() => _photoBusy = v);
+        },
       );
-      if (image == null) return;
-      final bytes = await image.readAsBytes();
-      if (!mounted) return;
-      setState(() => _localPreview = bytes);
-      _message('Photo preview only. Upload is not enabled on this demo plan.');
-    } catch (_) {
-      if (mounted) _message('Unable to select this image.');
-    }
-  }
 
   Future<void> _copyId() async {
     final id = _originalId?.trim();
@@ -203,9 +197,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         // Profile changes were already saved to Firestore successfully.
       }
       if (!mounted) return;
-      _message(_localPreview == null
-          ? 'Profile updated successfully.'
-          : 'Details saved. Profile photo is a local preview only.');
+      _message('Profile updated successfully.');
     } on FirebaseException catch (e) {
       if (!mounted) return;
       _message(e.code == 'permission-denied'
@@ -226,10 +218,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  Widget _avatar() {
+  Widget _avatar() => ValueListenableBuilder<Uint8List?>(
+        valueListenable: ProfilePhoto.instance.mine,
+        builder: (context, mine, _) => _avatarWith(mine),
+      );
+
+  Widget _avatarWith(Uint8List? mine) {
     Widget picture;
-    if (_localPreview != null) {
-      picture = Image.memory(_localPreview!, fit: BoxFit.cover);
+    if (_photoBusy) {
+      picture = ColoredBox(
+        color: bg(Color(0xFFE6F6FF)),
+        child: Center(child: CircularProgressIndicator(color: _primary)),
+      );
+    } else if (mine != null) {
+      picture = Image.memory(mine, fit: BoxFit.cover, gaplessPlayback: true);
     } else if (_photoUrl != null && _photoUrl!.startsWith('https://')) {
       picture = Image.network(
         _photoUrl!,
@@ -271,7 +273,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 elevation: 3,
                 child: InkWell(
-                  onTap: _pickAvatar,
+                  onTap: _photoBusy ? null : _pickAvatar,
                   customBorder: const CircleBorder(),
                   child: SizedBox(
                     width: 43,

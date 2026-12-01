@@ -12,6 +12,7 @@ import 'queue_ticket_screen.dart';
 import 'package:first_project/l10n/app_language.dart';
 
 import 'package:first_project/theme/app_theme.dart';
+import 'photo_picker_sheet.dart';
 Color get _blue => ac(Color(0xFF008DD2));
 Color get _ink => fg(Color(0xFF141C2F));
 Color get _muted => fg(Color(0xFF687B96));
@@ -454,13 +455,26 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                                       ],
                                     ),
                                     const SizedBox(height: 6),
-                                    Text(
-                                      tr(title),
-                                      style: TextStyle(
-                                        color: _ink,
-                                        fontSize: 21,
-                                        fontWeight: FontWeight.w700,
-                                      ),
+                                    Row(
+                                      children: [
+                                        FacilityLogo(
+                                          facilityId: widget.facilityId,
+                                          size: 52,
+                                          radius: 14,
+                                          gap: 12,
+                                          fallback: const SizedBox.shrink(),
+                                        ),
+                                        Expanded(
+                                          child: Text(
+                                            tr(title),
+                                            style: TextStyle(
+                                              color: _ink,
+                                              fontSize: 21,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                     Padding(
                                       padding: EdgeInsets.symmetric(

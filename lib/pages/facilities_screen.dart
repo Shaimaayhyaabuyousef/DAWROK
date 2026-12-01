@@ -8,6 +8,7 @@ import 'center_details_screen.dart';
 import 'package:first_project/l10n/app_language.dart';
 
 import 'package:first_project/theme/app_theme.dart';
+import 'photo_picker_sheet.dart';
 class FacilitiesScreen extends StatefulWidget {
   final String reward;
   const FacilitiesScreen({super.key, this.reward = 'none'});
@@ -317,14 +318,17 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
             children: [
               Row(
                 children: [
-                  Container(
-                    width: 50,
-                    height: 50,
-                    decoration: BoxDecoration(
-                      color: Colors.blue[50],
-                      borderRadius: BorderRadius.circular(12),
+                  FacilityLogo(
+                    facilityId: facilityId,
+                    fallback: Container(
+                      width: 50,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: Colors.blue[50],
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(icon, color: Colors.blue),
                     ),
-                    child: Icon(icon, color: Colors.blue),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

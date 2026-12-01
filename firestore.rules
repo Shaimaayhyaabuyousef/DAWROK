@@ -420,6 +420,12 @@ service cloud.firestore {
           && get(memberRef(request.auth.uid)).data.state == 'active'
           && get(memberRef(request.auth.uid)).data.facilityId == r.reporterFacilityId);
     }
+    // Profile photos and facility logos: one small JPEG kept with the account.
+    function validProfilePhoto(p) {
+      return p.keys().hasOnly(['bytes','contentType','updatedAt'])
+        && p.bytes is bytes && p.bytes.size() > 0 && p.bytes.size() <= 80000
+        && p.contentType == 'image/jpeg' && p.updatedAt == request.time;
+    }
     function validReportPhoto(p) {
       return p.keys().hasOnly(['bytes','contentType','createdAt'])
         && p.bytes is bytes && p.bytes.size() > 0 && p.bytes.size() <= 200000
@@ -497,6 +503,13 @@ service cloud.firestore {
         && request.resource.data.get('address','').size() <= 200;
       allow delete: if false;
 
+      // Only the owner sees or changes their profile photo.
+      match /profile_photo/{pid} {
+        allow get, delete: if isSelf(uid) && pid == 'photo';
+        allow list: if false;
+        allow create, update: if isSelf(uid) && pid == 'photo'
+          && validProfilePhoto(request.resource.data);
+      }
       match /notifications/{nid} {
         allow create: if adminNotification(uid,request.resource.data);
         allow read: if isSelf(uid);
@@ -600,6 +613,17 @@ service cloud.firestore {
           || request.resource.data.nextWindowNumber ==
             resource.data.get('nextWindowNumber',0) + 1
         );
+
+      // The facility logo is shown to citizens in search and on tickets.
+      match /logo/{pid} {
+        allow get: if signedIn() && pid == 'photo' && (
+          get(/databases/$(database)/documents/facilities/$(fid)).data.isActive == true
+          || facilityOwner(fid) || staffActive(fid));
+        allow list: if false;
+        allow create, update: if pid == 'photo' && facilityOwner(fid)
+          && validProfilePhoto(request.resource.data);
+        allow delete: if pid == 'photo' && facilityOwner(fid);
+      }
 
       match /services/{sid} {
         allow get, list: if facilityOwner(fid) || staffActive(fid) || admin()

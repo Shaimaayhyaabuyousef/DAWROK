@@ -36,7 +36,7 @@ class QueuePolicy {
             .where(allDays.contains)
             .toSet()
             .toList() ??
-        allDays;
+        [...allDays];
     days.sort();
     return QueuePolicy(
       arrivalMinutes: arrivalChoices.contains(arrival) ? arrival : 30,

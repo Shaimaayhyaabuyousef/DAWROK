@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'facility_context.dart';
 import 'queue_schedule.dart';
 import 'server_clock.dart';
+import 'queue_policy.dart';
+import 'facility_time.dart';
 
 class BookingCancellation {
   static final db = FirebaseFirestore.instance;
@@ -59,6 +62,47 @@ class BookingCancellation {
         : b['dayKey'] as String;
   }
 
+  /// Whether the service day of ticket [b] has ended: its day has passed,
+  /// or the service's closing time on that day has.
+  static bool shiftOver(Map<String, dynamic> b, DateTime now) {
+    final day = b['dayKey'] as String?;
+    if (day == null) return false;
+    final today = QueueSchedule.dayKey(now);
+    if (today.compareTo(day) > 0) return true;
+    final end = (b['endsAtMinutes'] as num?)?.toInt();
+    if (today != day || end == null) return false;
+    final wall = FacilityTime.wall(now);
+    return wall.hour * 60 + wall.minute >= end;
+  }
+
+  /// Cancelling this close to the arrival window costs commitment points.
+  static bool isLate(Map<String, dynamic> b, DateTime now) {
+    final slot = (b['slotStart'] as Timestamp?)?.toDate();
+    return slot != null && !now.isBefore(slot.subtract(QueuePolicy.lateCancel));
+  }
+
+  /// Closes tickets whose service hours ended before they were served.
+  /// Not the visitor's fault: no points are taken and paid points return.
+  static Future<int> expireEnded(
+    Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> tickets,
+  ) async {
+    final now = await ServerClock.now();
+    var closed = 0;
+    for (final row in tickets) {
+      final b = row.data();
+      if (!['waiting', 'called'].contains(b['status'])) continue;
+      if (!shiftOver(b, now)) continue;
+      try {
+        await cancel(row.id, shiftEnded: true);
+        closed++;
+      } catch (e) {
+        // The facility may have extended its hours; try again later.
+        debugPrint('Ticket ${row.id} not closed at end of service: $e');
+      }
+    }
+    return closed;
+  }
+
   static Future<void> settleCitizenClosures(String uid) async {
     final tickets = await db
         .collection('bookings')
@@ -74,23 +118,34 @@ class BookingCancellation {
         await cancel(row.id, byFacility: true);
       }
     }
+    await expireEnded(tickets.docs);
   }
 
-  static Future<void> cancel(String id, {bool byFacility = false}) async {
+  static Future<void> cancel(
+    String id, {
+    bool byFacility = false,
+    bool shiftEnded = false,
+  }) async {
     final ticket = db.collection('bookings').doc(id);
+    final now = await ServerClock.now();
     await db.runTransaction((tx) async {
       final b = (await tx.get(ticket)).data()!;
       if (b['status'] == 'cancelled') return;
       if (b['status'] != 'waiting' &&
-          !(byFacility && b['status'] == 'called')) {
+          !((byFacility || shiftEnded) && b['status'] == 'called')) {
         throw StateError('The ticket can no longer be cancelled.');
       }
+      final late = !byFacility && !shiftEnded && isLate(b, now);
+      final accountRefForLate = db.doc('citizen_accounts/${b['citizenId']}');
+      final accountBefore =
+          late ? (await tx.get(accountRefForLate)).data() : null;
       final fid = b['facilityId'], qid = b['queueId'], uid = b['citizenId'];
       final queue = db.doc('facilities/$fid/queues/$qid');
       final daily = queue.collection('days').doc(b['dayKey'] as String);
       final guard = db.doc('users/$uid/booking_days/${b['dayKey']}');
       final account = db.doc('citizen_accounts/$uid');
-      final refund = b['reward'] == 'extra' || b['reward'] == 'priority';
+      final refund =
+          !late && (b['reward'] == 'extra' || b['reward'] == 'priority');
       final stamp = FieldValue.serverTimestamp();
       if (b['status'] == 'waiting' &&
           b['offersPriority'] == true &&
@@ -99,7 +154,11 @@ class BookingCancellation {
       }
       tx.update(ticket, {
         'status': 'cancelled',
-        'cancelledBy': byFacility ? 'facility' : 'citizen',
+        'cancelledBy': shiftEnded
+            ? 'shift_ended'
+            : byFacility
+            ? 'facility'
+            : 'citizen',
         'closedAt': stamp,
       });
       tx.update(daily, {
@@ -137,10 +196,39 @@ class BookingCancellation {
           'createdAt': stamp,
         });
       }
+      if (late) {
+        final before = accountBefore ?? const <String, dynamic>{};
+        tx.set(account, {
+          'points': ((before['points'] as num?)?.toInt() ?? 0) -
+              QueuePolicy.lateCancelPoints,
+          'streak': (before['streak'] as num?)?.toInt() ?? 0,
+          'suspendedAt': before['suspendedAt'],
+          'reviewRequired': before['reviewRequired'] == true,
+          'lastBookingId': id,
+          'lastAction': 'late_cancel',
+          'updatedAt': stamp,
+        });
+        tx.set(account.collection('point_transactions').doc('late_$id'), {
+          'bookingId': id,
+          'points': -QueuePolicy.lateCancelPoints,
+          'reason': 'late_cancel',
+          'createdAt': stamp,
+        });
+      }
       tx.set(account.collection('events').doc('cancel_$id'), {
         'bookingId': id,
-        'type': byFacility ? 'service_cancelled' : 'cancelled',
-        'delta': refund ? 100 : 0,
+        'type': late
+            ? 'late_cancelled'
+            : shiftEnded
+            ? 'expired'
+            : byFacility
+            ? 'service_cancelled'
+            : 'cancelled',
+        'delta': late
+            ? -QueuePolicy.lateCancelPoints
+            : refund
+            ? 100
+            : 0,
         'read': false,
         'createdAt': stamp,
       });

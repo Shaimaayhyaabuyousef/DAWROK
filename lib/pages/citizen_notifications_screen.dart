@@ -67,7 +67,7 @@ class CitizenNotificationsScreen extends StatelessWidget {
                           final d = event.data();
                           final type = d['type'];
                           final positive = type == 'served';
-                          final absent = type == 'absent';
+                          final absent = type == 'absent' || type == 'late_cancelled';
                           final color = positive
                               ? ac(Color(0xFF08B990))
                               : absent
@@ -77,6 +77,8 @@ class CitizenNotificationsScreen extends StatelessWidget {
                             'welcome' => 'Welcome to DAWROK!',
                             'service_cancelled' => 'The facility cancelled service today',
                             'cancelled' => 'Booking cancelled',
+                            'expired' => 'Service hours ended before your turn',
+                            'late_cancelled' => '2 commitment points deducted',
                             'booking' => 'Your booking is confirmed',
                             'served' => '+5 commitment points added',
                             'absent' => '5 commitment points deducted',
@@ -89,6 +91,10 @@ class CitizenNotificationsScreen extends StatelessWidget {
                               d['delta'] == -100
                                   ? 'Your reward booking was confirmed. 100 points were redeemed.'
                                   : 'Your ticket is ready. View your booking details.',
+                            'expired' => d['delta'] == 100
+                                ? 'Your ticket was closed without penalty and 100 points were returned.'
+                                : 'Your ticket was closed without penalty. You can book again.',
+                            'late_cancelled' => 'You cancelled less than 15 minutes before your arrival time.',
                             'served' => 'Thank you for attending your turn. Your points balance has been updated.',
                             'absent' => 'Your turn was marked as missed. Check your points balance and booking eligibility.',
                             _ =>

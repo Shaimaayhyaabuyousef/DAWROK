@@ -123,10 +123,11 @@ service cloud.firestore {
 
     function validProgress(fid,qid,day,p) {
       let b = get(bookingPath(p.ticketId)).data;
-      return p.keys().hasOnly(['position','ticketId','updatedAt'])
+      return p.keys().hasOnly(['position','ticketId','updatedAt','avgServiceSeconds'])
         && p.updatedAt == request.time && p.position is int && p.ticketId is string
+        && p.get('avgServiceSeconds',0) is int && p.get('avgServiceSeconds',0) >= 0 && p.get('avgServiceSeconds',0) <= 7200
         && b.facilityId == fid && b.queueId == qid && b.dayKey == day
-        && b.status == 'called' && b.queuePosition == p.position
+        && b.status == 'called' && b.get('postponedTo',b.queuePosition) == p.position
         && laneOperator(b,b.windowNumber);
     }
     function lanePath(fid,qid,w) {
@@ -172,7 +173,10 @@ service cloud.firestore {
         || (next == '' && old != '' && b.status in ['waiting','served','absent','cancelled']
           && get(bookingPath(id)).data.status == 'called'
           && string(get(bookingPath(id)).data.windowNumber) == w
-          && (laneOperator(b,get(bookingPath(id)).data.windowNumber) || (b.status == 'cancelled' && isSelf(b.citizenId) && serviceCancelled(b))))
+          && (laneOperator(b,get(bookingPath(id)).data.windowNumber)
+            || (b.status == 'cancelled' && isSelf(b.citizenId) && serviceCancelled(b))
+            || (b.status == 'cancelled' && b.cancelledBy == 'shift_ended' && b.closedAt == request.time
+              && (isSelf(b.citizenId) || staffActive(fid)))))
       );
     }
     match /clock_samples/{uid} {
@@ -197,14 +201,18 @@ service cloud.firestore {
       return b.status in ['waiting','called'] && a.closedAt == request.time
         && a.diff(b).affectedKeys().hasOnly(['status','closedAt','cancelledBy'])
         && (a.cancelledBy == 'facility' ? (isSelf(b.citizenId) || facilityOwner(b.facilityId)) && serviceCancelled(b)
+          : a.cancelledBy == 'shift_ended' ? (isSelf(b.citizenId) || facilityOwner(b.facilityId) || staffActive(b.facilityId)) && shiftOver(b)
           : a.cancelledBy == 'citizen' && isSelf(b.citizenId) && b.status == 'waiting')
         && cap.lastCancelled == id && cap.updatedAt == request.time
         && guard.lastCancelled == id && guard.updatedAt == request.time
         && ev.createdAt == request.time
         && (!b.get('offersPriority',false) || !existsAfter(offerPath(b,id)))
         && (b.status != 'called' || releasedLane(b,id))
-        && (b.get('reward','none') == 'none' || getAfter(accountPath(b.citizenId)).data.lastAction == 'refund'
-          && getAfter(accountPath(b.citizenId)).data.lastBookingId == id && getAfter(accountPath(b.citizenId)).data.updatedAt == request.time);
+        && (a.cancelledBy == 'citizen' && lateCancel(b)
+          ? getAfter(accountPath(b.citizenId)).data.lastAction == 'late_cancel'
+            && getAfter(accountPath(b.citizenId)).data.lastBookingId == id && getAfter(accountPath(b.citizenId)).data.updatedAt == request.time
+          : (b.get('reward','none') == 'none' || getAfter(accountPath(b.citizenId)).data.lastAction == 'refund'
+            && getAfter(accountPath(b.citizenId)).data.lastBookingId == id && getAfter(accountPath(b.citizenId)).data.updatedAt == request.time));
     }
     function cancelGuard(uid,day,a,b) {
       let id = a.lastCancelled;
@@ -222,6 +230,7 @@ service cloud.firestore {
       let id = a.lastBookingId;
       let t = getAfter(bookingPath(id)).data;
       return t.citizenId == uid && cancelling(id) && t.reward in ['extra','priority']
+        && !(t.cancelledBy == 'citizen' && lateCancel(t))
         && a.diff(b).affectedKeys().hasOnly(['points','lastAction','lastBookingId','updatedAt'])
         && a.points == b.points + 100 && a.updatedAt == request.time
         && hasPointEntry(uid,id,'refund_',100,'refund');
@@ -263,14 +272,16 @@ service cloud.firestore {
         && getAfter(lane).data.ticketId == bid && getAfter(lane).data.updatedAt == request.time
       ) || (
         b.status == 'called' && a.status == 'waiting'
-        && changed.hasOnly(['status','postponements','postponedAt','windowNumber'])
+        && changed.hasOnly(['status','postponements','postponedAt','windowNumber','postponedTo'])
         && a.postponements == b.postponements + 1 && a.postponedAt == request.time && a.windowNumber == 0
+        && (!('postponedTo' in a) || (a.postponedTo is int && a.postponedTo > b.queuePosition
+          && a.postponedTo > b.get('postponedTo',0)))
         && (laneOperator(b,b.windowNumber) || (b.get('routingVersion',0) != 2 && assignedQueue(b.facilityId,b.queueId))) && releasedLane(b,bid)
       ) || (
         b.status == 'called' && a.status in ['served','absent']
         && changed.hasOnly(['status','closedAt']) && a.closedAt == request.time
         && (laneOperator(b,b.windowNumber) || (b.get('routingVersion',0) != 2 && assignedQueue(b.facilityId,b.queueId)))
-        && (a.status != 'absent' || b.checkedIn == false && b.calledAt + duration.value(10,'m') <= request.time)
+        && (a.status != 'absent' || b.checkedIn == false && graceOver(b))
         && releasedLane(b,bid) && scoredClose(bid)
         && (a.status != 'served' || b.checkedIn == true)
       ) || (
@@ -334,7 +345,44 @@ service cloud.firestore {
     function inServiceHours(q,b) {
       let wall = facilityWall(b.slotStart);
       let minute = wall.hours()*60 + wall.minutes();
-      return minute >= q.get('startsAtMinutes',0) && minute+30 <= q.get('endsAtMinutes',1440);
+      return minute >= q.get('startsAtMinutes',0) && minute+q.get('arrivalMinutes',30) <= q.get('endsAtMinutes',1440)
+        && wall.dayOfWeek() in q.get('openDays',[1,2,3,4,5,6,7]);
+    }
+    // Booking rules a facility chooses for each service.
+    function validQueuePolicy(q) {
+      return q.get('arrivalMinutes',30) in [15,30,45,60]
+        && q.get('graceMinutes',10) is int && q.get('graceMinutes',10) >= 0 && q.get('graceMinutes',10) <= 60
+        && q.get('bookAheadDays',0) is int && q.get('bookAheadDays',0) >= 0 && q.get('bookAheadDays',0) <= 7
+        && q.get('openDays',[1,2,3,4,5,6,7]) is list && q.get('openDays',[1,2,3,4,5,6,7]).size() >= 1
+        && q.get('openDays',[1,2,3,4,5,6,7]).hasOnly([1,2,3,4,5,6,7])
+        && q.endsAtMinutes - q.startsAtMinutes >= q.get('arrivalMinutes',30);
+    }
+    // The service day of this ticket has ended (its day passed, or its hours did).
+    function shiftOver(b) {
+      let q = get(queuePath(b.facilityId,b.queueId)).data;
+      let w = facilityWall(request.time);
+      return dayKey(w) > b.dayKey
+        || (dayKey(w) == b.dayKey && w.hours()*60 + w.minutes() >= q.get('endsAtMinutes',1440));
+    }
+    // A called visitor who has not arrived may be marked absent only after
+    // their arrival window and the grace minutes have both passed.
+    function graceOver(b) {
+      let q = get(queuePath(b.facilityId,b.queueId)).data;
+      let g = q.get('graceMinutes',10);
+      return b.calledAt + duration.value(g,'m') <= request.time
+        && b.slotStart + duration.value(q.get('arrivalMinutes',30) + g,'m') <= request.time;
+    }
+    function lateCancel(b) {
+      return request.time >= b.slotStart - duration.value(15,'m');
+    }
+    function lateCancelScore(uid,a) {
+      let old = accountData(uid);
+      let t = getAfter(bookingPath(a.lastBookingId)).data;
+      return isSelf(uid) && t.citizenId == uid && cancelling(a.lastBookingId)
+        && t.cancelledBy == 'citizen' && lateCancel(t) && a.lastAction == 'late_cancel'
+        && a.points == old.points - 2 && a.streak == old.streak
+        && a.suspendedAt == old.suspendedAt && a.reviewRequired == old.reviewRequired
+        && hasPointEntry(uid,a.lastBookingId,'late_',-2,'late_cancel');
     }
     function validCapacity(b) {
       let q = get(queuePath(b.facilityId,b.queueId)).data;
@@ -360,7 +408,8 @@ service cloud.firestore {
         ((exists(/databases/$(database)/documents/users/$(request.auth.uid)) && userDoc(request.auth.uid).role == 'facility' && userDoc(request.auth.uid).status == 'active')
         || (exists(memberRef(request.auth.uid)) && staffOperator(get(memberRef(request.auth.uid)).data.facilityId))));
       allow list, delete: if false;
-      allow create, update: if accountShape(request.resource.data) && (scoreResult(uid,request.resource.data) || redeemPoints(uid,request.resource.data));
+      allow create, update: if accountShape(request.resource.data) && (scoreResult(uid,request.resource.data) || redeemPoints(uid,request.resource.data)
+        || lateCancelScore(uid,request.resource.data));
       allow update: if request.resource.data.lastAction == 'refund' && refund(uid,request.resource.data,resource.data);
       allow update: if admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['streak','suspendedAt','reviewRequired','updatedAt'])
         && request.resource.data.streak == 0 && request.resource.data.suspendedAt == null && request.resource.data.reviewRequired == false && request.resource.data.updatedAt == request.time;
@@ -396,7 +445,9 @@ service cloud.firestore {
             && e.points == -100 && a.lastAction == 'redeem' && b.createdAt == request.time && b.reward in ['extra','priority'])
           || (pid == 'result_' + e.bookingId && (facilityOwner(b.facilityId) || staffOperator(b.facilityId))
             && b.closedAt == request.time && b.status in ['served','absent'] && a.lastAction == b.status
-            && e.reason == b.status && e.points == (b.status == 'served' ? 5 : -5)));
+            && e.reason == b.status && e.points == (b.status == 'served' ? 5 : -5))
+          || (pid == 'late_' + e.bookingId && isSelf(uid) && e.reason == 'late_cancel' && e.points == -2
+            && a.lastAction == 'late_cancel' && b.status == 'cancelled' && b.closedAt == request.time));
     }
 
     function validAccountEvent(uid,eid,e) {
@@ -404,8 +455,10 @@ service cloud.firestore {
       return b.citizenId == uid && ((eid == 'book_' + e.bookingId && isSelf(uid) && b.createdAt == request.time
           && e.type == 'booking' && e.delta == (b.get('reward','none') == 'none' ? 0 : -100))
         || (eid == 'cancel_'+e.bookingId && cancelling(e.bookingId)
-          && e.type == (b.cancelledBy == 'facility' ? 'service_cancelled' : 'cancelled')
-          && e.delta == (b.get('reward','none') == 'none' ? 0 : 100))
+          && (b.cancelledBy == 'citizen' && lateCancel(b)
+            ? e.type == 'late_cancelled' && e.delta == -2
+            : e.type == (b.cancelledBy == 'facility' ? 'service_cancelled' : b.cancelledBy == 'shift_ended' ? 'expired' : 'cancelled')
+              && e.delta == (b.get('reward','none') == 'none' ? 0 : 100)))
         || (eid == 'result_' + e.bookingId && (facilityOwner(b.facilityId) || staffOperator(b.facilityId))
           && b.closedAt == request.time && e.type == b.status && b.status in ['served','absent'] && e.delta == (b.status == 'served' ? 5 : -5)));
     }
@@ -653,9 +706,11 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly([
             'windowNumber','service','counter','capacity','waitingCount',
             'waitingMinutes','shift','startsAtMinutes','endsAtMinutes',
-            'isActive','archived','createdAt','rewardCapacity','windowCount','serviceId','schemaVersion'
+            'isActive','archived','createdAt','rewardCapacity','windowCount','serviceId','schemaVersion',
+            'arrivalMinutes','graceMinutes','bookAheadDays','openDays'
           ])
           && validQueueService(fid,request.resource.data)
+          && validQueuePolicy(request.resource.data)
           && qid == 'window_' + string(request.resource.data.windowNumber)
           && request.resource.data.windowNumber is int
           && request.resource.data['service'] is string
@@ -687,7 +742,8 @@ service cloud.firestore {
             && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['service','serviceId','windowCount'])))
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['service','capacity','rewardCapacity','waitingMinutes','shift','windowCount','serviceId','schemaVersion',
-              'startsAtMinutes','endsAtMinutes','isActive','archived'])
+              'startsAtMinutes','endsAtMinutes','isActive','archived','arrivalMinutes','graceMinutes','bookAheadDays','openDays'])
+          && validQueuePolicy(request.resource.data)
           && request.resource.data['service'] is string
           && request.resource.data['service'].size() > 0
           && request.resource.data.get('windowCount',1) is int
@@ -729,6 +785,17 @@ service cloud.firestore {
           allow create: if citizen() && validOffer(fid,qid,id,request.resource.data);
           allow delete: if signedIn() && (getAfter(bookingPath(id)).data.status in ['called','cancelled']
             || getAfter(bookingPath(id)).data.get('priorityBuyer','') != '');
+        }
+        // Citizens who want to hear when a place frees up on a full day.
+        match /waitlist/{entry} {
+          allow get, list: if citizen();
+          allow delete: if citizen() && entry == resource.data.dayKey + '_' + request.auth.uid;
+          allow update: if false;
+          allow create: if citizen() && facilityPublished(fid)
+            && request.resource.data.keys().hasOnly(['dayKey','createdAt'])
+            && request.resource.data.dayKey is string && request.resource.data.dayKey.matches('^[0-9]{8}$')
+            && entry == request.resource.data.dayKey + '_' + request.auth.uid
+            && request.resource.data.createdAt == request.time;
         }
         // Last called queue position of the day, for "people ahead".
         match /progress/{day} {
@@ -875,8 +942,11 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'citizenId','citizenName','facilityId','facilityName',
           'queueId','windowNumber','service','serviceId','dayKey','slot',
-          'slotStart','queuePosition','status','checkedIn','postponements','createdAt','reward','routingVersion','windowCount','priorityTarget','dispatchPosition','offersPriority'
+          'slotStart','queuePosition','status','checkedIn','postponements','createdAt','reward','routingVersion','windowCount','priorityTarget','dispatchPosition','offersPriority',
+          'arrivalMinutes','endsAtMinutes'
         ])
+        && request.resource.data.get('arrivalMinutes',30) == get(queuePath(request.resource.data.facilityId,request.resource.data.queueId)).data.get('arrivalMinutes',30)
+        && request.resource.data.get('endsAtMinutes',0) in [0, get(queuePath(request.resource.data.facilityId,request.resource.data.queueId)).data.get('endsAtMinutes',1440)]
         && request.resource.data.citizenId == request.auth.uid
         && request.resource.data.citizenName == userDoc(request.auth.uid).get('displayName','')
         && bookingServiceMatches(request.resource.data)
@@ -886,8 +956,9 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.slotStart is timestamp
         && request.resource.data.slotStart >= request.time
-        && request.resource.data.slotStart < request.time + duration.value(1,'d')
-        && request.resource.data.slotStart.minutes() % 30 == 0
+        && request.resource.data.slotStart < request.time + duration.value(
+          get(queuePath(request.resource.data.facilityId,request.resource.data.queueId)).data.get('bookAheadDays',0) + 1,'d')
+        && request.resource.data.slotStart.minutes() % 15 == 0
         && request.resource.data.slotStart.seconds() == 0
         && request.resource.data.dayKey == dayKey(facilityWall(request.resource.data.slotStart))
         && !closed(request.resource.data.facilityId,request.resource.data.queueId,request.resource.data.dayKey)

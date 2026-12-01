@@ -10,9 +10,32 @@ class AbsenceButton extends StatefulWidget {
     super.key,
     required this.calledAt,
     required this.onAbsent,
+    this.slotStart,
+    this.arrivalMinutes = 30,
+    this.graceMinutes = 10,
+    this.onGraceOver,
   });
   final DateTime? calledAt;
   final VoidCallback? onAbsent;
+
+  /// The visitor's arrival window; absence counts only after it and the
+  /// grace minutes have passed.
+  final DateTime? slotStart;
+  final int arrivalMinutes, graceMinutes;
+
+  /// Called once when the grace time ends without the visitor arriving.
+  final VoidCallback? onGraceOver;
+
+  /// When a called visitor who has not arrived may be marked absent.
+  static DateTime? dueAt(DateTime? calledAt, DateTime? slotStart,
+      int arrivalMinutes, int graceMinutes) {
+    if (calledAt == null) return null;
+    final afterCall = calledAt.add(Duration(minutes: graceMinutes));
+    if (slotStart == null) return afterCall;
+    final afterWindow =
+        slotStart.add(Duration(minutes: arrivalMinutes + graceMinutes));
+    return afterWindow.isAfter(afterCall) ? afterWindow : afterCall;
+  }
   @override
   State<AbsenceButton> createState() => _AbsenceButtonState();
 }
@@ -20,6 +43,7 @@ class AbsenceButton extends StatefulWidget {
 class _AbsenceButtonState extends State<AbsenceButton> {
   Timer? timer;
   bool synced = false;
+  DateTime? _firedFor;
   @override
   void initState() {
     super.initState();
@@ -49,10 +73,19 @@ class _AbsenceButtonState extends State<AbsenceButton> {
 
   @override
   Widget build(BuildContext context) {
-    final due = widget.calledAt?.add(const Duration(minutes: 10));
+    final due = AbsenceButton.dueAt(widget.calledAt, widget.slotStart,
+        widget.arrivalMinutes, widget.graceMinutes);
     final seconds = due == null
         ? 0
         : (due.difference(ServerClock.estimate).inMilliseconds / 1000).ceil();
+    // A couple of seconds past the deadline, so the server agrees.
+    if (due != null && synced && seconds <= -3 && widget.onAbsent != null &&
+        widget.onGraceOver != null && _firedFor != widget.calledAt) {
+      _firedFor = widget.calledAt;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onGraceOver!();
+      });
+    }
     return OutlinedButton(
       onPressed: due != null && synced && seconds <= 0 ? widget.onAbsent : null,
       child: Text(

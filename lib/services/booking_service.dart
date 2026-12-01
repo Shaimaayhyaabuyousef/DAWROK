@@ -9,6 +9,7 @@ import 'server_clock.dart';
 import 'citizen_account_service.dart';
 import 'reliability_policy.dart';
 import 'queue_schedule.dart';
+import 'queue_policy.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -18,7 +19,14 @@ class BookingReceipt {
   final String nationalId;
   final int windowNumber, queuePosition, windowCount;
   final DateTime slotStart;
+  final int arrivalMinutes;
+
+  /// The citizen already had a ticket in the first free window, so this one
+  /// was moved to their next free window.
+  final bool moved;
   const BookingReceipt({
+    this.arrivalMinutes = 30,
+    this.moved = false,
     required this.id,
     required this.facilityId,
     required this.facilityName,
@@ -31,6 +39,79 @@ class BookingReceipt {
     required this.slotStart,
     required this.nationalId,
   });
+}
+
+/// Where a new ticket would go, worked out from the queue, its day counter
+/// and the citizen's own tickets that day.
+class SlotPlan {
+  final DateTime slot;
+  final String dayKey;
+  final bool moved;
+  final QueuePolicy policy;
+  const SlotPlan(this.slot, this.dayKey, this.moved, this.policy);
+
+  /// Throws a [StateError] with a message for the citizen when there is no
+  /// place. [daily] may be null before reading the day counter: then only the
+  /// day is worked out.
+  static SlotPlan plan({
+    required Map<String, dynamic> queue,
+    required DateTime now,
+    required int dayOffset,
+    Map<String, dynamic>? daily,
+    Set<String> heldSlots = const {},
+    String Function(DateTime)? slotKey,
+  }) {
+    final policy = QueuePolicy.of(queue);
+    if (dayOffset < 0 || dayOffset > policy.bookAheadDays) {
+      throw StateError('Booking that day is not available for this service.');
+    }
+    final day = dayOffset == 0 ? null : QueueSchedule.dayFrom(now, dayOffset);
+    if (!policy.opensOn(QueueSchedule.weekday(day ?? now))) {
+      throw StateError('This service is closed on that day.');
+    }
+    final start = (queue['startsAtMinutes'] as num?)?.toInt() ?? 0;
+    final end = (queue['endsAtMinutes'] as num?)?.toInt() ?? 0;
+    final capacity = (queue['capacity'] as num?)?.toInt() ?? 0;
+    final arrival = policy.arrivalMinutes;
+    final none = dayOffset == 0
+        ? 'No available booking times today.'
+        : 'No available booking times on this day.';
+    final first = QueueSchedule.nextBooking(
+      start: start, end: end, capacity: capacity, reserved: 0,
+      now: now, arrival: arrival, day: day,
+    );
+    if (first == null) throw StateError(none);
+    final dayKey = QueueSchedule.dayKey(first);
+    if (daily == null) return SlotPlan(first, dayKey, false, policy);
+    final occupied = ((daily['reserved'] as num?)?.toInt() ?? 0) -
+        ((daily['cancelled'] as num?)?.toInt() ?? 0);
+    var slot = QueueSchedule.nextBooking(
+      start: start, end: end, capacity: capacity, reserved: occupied,
+      now: now, arrival: arrival, day: day,
+    )!;
+    final lastSlot = (daily['lastSlotStart'] as Timestamp?)?.toDate();
+    if (lastSlot != null && lastSlot.isAfter(slot)) slot = lastSlot;
+    // A citizen may hold several tickets in a day (different services or
+    // facilities) but never two in the same arrival window: move this ticket
+    // to the citizen's next free window instead, and say so.
+    var moved = false;
+    final key = slotKey ?? _utcKey;
+    while (heldSlots.contains(key(slot))) {
+      slot = slot.add(Duration(minutes: arrival));
+      moved = true;
+    }
+    final wall = FacilityTime.wall(slot);
+    if (QueueSchedule.dayKey(slot) != dayKey ||
+        wall.hour * 60 + wall.minute + arrival > end) {
+      throw StateError(none);
+    }
+    return SlotPlan(slot, dayKey, moved, policy);
+  }
+
+  static String _utcKey(DateTime slot) {
+    final utc = slot.toUtc();
+    return '${utc.hour.toString().padLeft(2, '0')}${utc.minute.toString().padLeft(2, '0')}';
+  }
 }
 
 /// Assigns an arrival window and a unique daily turn in one transaction.
@@ -63,8 +144,11 @@ class BookingService {
       for (final doc in snapshot.docs) {
         final b = doc.data();
         if (b['facilityId'] != facilityId || b['reward'] != reward) continue;
-        final key = '$prefix${b['queueId']}/$reward';
-        if (prefs.getString(key) == doc.id &&
+        final base = '$prefix${b['queueId']}/$reward';
+        final mine = prefs.getKeys().any(
+          (k) => (k == base || k.startsWith('$base/')) && prefs.getString(k) == doc.id,
+        );
+        if (mine &&
             ['waiting', 'called'].contains(b['status']))
           yield doc;
       }
@@ -79,14 +163,60 @@ class BookingService {
   ) async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     final prefs = await SharedPreferences.getInstance();
-    final key = 'pending-booking/$uid/$fid/$qid/$reward';
-    if (prefs.getString(key) == id) await prefs.remove(key);
+    final base = 'pending-booking/$uid/$fid/$qid/$reward';
+    for (final key in prefs.getKeys().toList()) {
+      if ((key == base || key.startsWith('$base/')) && prefs.getString(key) == id) {
+        await prefs.remove(key);
+      }
+    }
+  }
+
+  /// Where a ticket would most likely go, to show before the citizen
+  /// confirms. Others may book meanwhile, so the real ticket can differ.
+  Future<SlotPlan> preview({
+    required String facilityId,
+    required String queueId,
+    int dayOffset = 0,
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw StateError('Sign in as a citizen to book.');
+    final queueRef = db
+        .collection('facilities')
+        .doc(facilityId)
+        .collection('queues')
+        .doc(queueId);
+    final q = (await queueRef.get()).data();
+    if (q == null) throw StateError('This queue is not accepting tickets.');
+    final now = await ServerClock.now();
+    final day = SlotPlan.plan(queue: q, now: now, dayOffset: dayOffset);
+    final daily = await queueRef.collection('days').doc(day.dayKey).get();
+    Set<String> held = const {};
+    try {
+      final guard = await db
+          .collection('users')
+          .doc(user.uid)
+          .collection('booking_days')
+          .doc(day.dayKey)
+          .get();
+      held = ((guard.data()?['slots'] as Map?) ?? {}).keys
+          .map((k) => k.toString())
+          .toSet();
+    } catch (_) {}
+    return SlotPlan.plan(
+      queue: q,
+      now: now,
+      dayOffset: dayOffset,
+      daily: daily.data() ?? const {},
+      heldSlots: held,
+      slotKey: _slotKey,
+    );
   }
 
   Future<BookingReceipt> reserve({
     required String facilityId,
     required String queueId,
     String reward = 'none',
+    int dayOffset = 0,
   }) async {
     if (!['none', 'extra', 'priority'].contains(reward))
       throw ArgumentError.value(reward);
@@ -96,7 +226,8 @@ class BookingService {
     final facilityRef = db.collection('facilities').doc(facilityId);
     final queueRef = facilityRef.collection('queues').doc(queueId);
     final prefs = await SharedPreferences.getInstance();
-    final key = 'pending-booking/${user.uid}/$facilityId/$queueId/$reward';
+    final key = 'pending-booking/${user.uid}/$facilityId/$queueId/$reward'
+        '${dayOffset == 0 ? '' : '/+$dayOffset'}';
     final pending = prefs.getString(key);
     final bookings = db.collection('bookings');
     final bookingRef = bookings.doc(pending);
@@ -163,19 +294,9 @@ class BookingService {
           if (q == null || q['archived'] == true || q['isActive'] != true) {
             throw StateError('This queue is not accepting tickets.');
           }
-          final start = (q['startsAtMinutes'] as num?)?.toInt() ?? 0;
-          final end = (q['endsAtMinutes'] as num?)?.toInt() ?? 0;
           final capacity = (q['capacity'] as num?)?.toInt() ?? 0;
-          final first = QueueSchedule.nextBooking(
-            start: start,
-            end: end,
-            capacity: capacity,
-            reserved: 0,
-            now: now,
-          );
-          if (first == null)
-            throw StateError('No available booking times today.');
-          final dayKey = QueueSchedule.dayKey(first);
+          final day = SlotPlan.plan(queue: q, now: now, dayOffset: dayOffset);
+          final dayKey = day.dayKey;
           final capacityRef = queueRef.collection('days').doc(dayKey);
           final daily = await tx.get(capacityRef);
           attemptedDaily = capacityRef;
@@ -185,34 +306,21 @@ class BookingService {
               reserved - ((daily.data()?['cancelled'] as num?)?.toInt() ?? 0);
           if ((await tx.get(queueRef.collection('closures').doc(dayKey)))
               .exists) {
-            throw StateError('Service has been cancelled for today.');
+            throw StateError(dayOffset == 0
+                ? 'Service has been cancelled for today.'
+                : 'Service has been cancelled for this day.');
           }
-          var slot = QueueSchedule.nextBooking(
-            start: start,
-            end: end,
-            capacity: capacity,
-            reserved: occupied,
-            now: now,
-          )!;
-          final lastSlot = (daily.data()?['lastSlotStart'] as Timestamp?)
-              ?.toDate();
-          if (lastSlot != null && lastSlot.isAfter(slot)) slot = lastSlot;
-          // A citizen may hold several tickets in a day (different services
-          // or facilities) but never two in the same arrival window: move
-          // this ticket to the citizen's next free window instead.
           final guardRef = citizenRef.collection('booking_days').doc(dayKey);
           final guard = await tx.get(guardRef);
-          final heldSlots = ((guard.data()?['slots'] as Map?) ?? {}).keys.toSet();
-          while (heldSlots.contains(_slotKey(slot))) {
-            slot = slot.add(const Duration(minutes: 30));
-          }
-          if (QueueSchedule.dayKey(slot) != dayKey ||
-              FacilityTime.wall(slot).hour * 60 +
-                      FacilityTime.wall(slot).minute +
-                      30 >
-                  end) {
-            throw StateError('No available booking times today.');
-          }
+          final heldSlots = ((guard.data()?['slots'] as Map?) ?? {}).keys
+              .map((k) => k.toString()).toSet();
+          final plan = SlotPlan.plan(
+            queue: q, now: now, dayOffset: dayOffset,
+            daily: daily.data() ?? const {}, heldSlots: heldSlots,
+            slotKey: _slotKey,
+          );
+          final slot = plan.slot;
+          final end = (q['endsAtMinutes'] as num?)?.toInt() ?? 0;
           final slotKey = _slotKey(slot);
           final accountRef = CitizenAccountService.instance.account(user.uid);
           final accountSnap = await tx.get(accountRef);
@@ -371,6 +479,8 @@ class BookingService {
             'windowNumber': 0,
             'windowCount': (q['windowCount'] as num?)?.toInt() ?? 1,
             'routingVersion': 2,
+            'arrivalMinutes': plan.policy.arrivalMinutes,
+            'endsAtMinutes': end,
             'queuePosition': reserved + 1,
             'service': q['service'],
             'serviceId': q['serviceId'] ?? '',
@@ -430,6 +540,8 @@ class BookingService {
             slot: slotKey,
             slotStart: slot,
             nationalId: nationalId,
+            arrivalMinutes: plan.policy.arrivalMinutes,
+            moved: plan.moved,
           );
         });
         return receipt;

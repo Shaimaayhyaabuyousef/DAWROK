@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/booking_cancellation.dart';
 import '../services/facility_time.dart';
+import '../services/server_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -26,8 +27,12 @@ class QueueTicketScreen extends StatelessWidget {
   final String estimatedWaiting;
   final String qrPayload;
 
+  /// Length of the arrival window; shown as a time range when known.
+  final int? arrivalMinutes;
+
   const QueueTicketScreen({
     super.key,
+    this.arrivalMinutes,
     this.liveTicket = true,
     required this.ticketNumber,
     required this.queueNumber,
@@ -49,7 +54,15 @@ class QueueTicketScreen extends StatelessWidget {
   }
 
   String get _formattedTime {
-    final time = FacilityTime.wall(scheduledAt ?? createdAt);
+    final from = _clockOf(FacilityTime.wall(scheduledAt ?? createdAt));
+    final minutes = arrivalMinutes;
+    if (minutes == null || scheduledAt == null) return from;
+    final to = _clockOf(FacilityTime.wall(
+        scheduledAt!.add(Duration(minutes: minutes))));
+    return '$from – $to';
+  }
+
+  static String _clockOf(DateTime time) {
     final hour = time.hour % 12 == 0 ? 12 : time.hour % 12;
     final minute = time.minute.toString().padLeft(2, '0');
     final period = time.hour >= 12 ? 'PM' : 'AM';
@@ -144,7 +157,12 @@ class QueueTicketScreen extends StatelessWidget {
                     if (!isDemo && liveTicket && status == 'waiting') TextButton(onPressed: () async {
                           final confirmed = await confirmAction(context,
                             title: 'Cancel this booking?',
-                            message: paid ? 'Your place will be released and 100 points returned.' : 'Your place will be released. No points will be deducted.',
+                            message: scheduledAt != null &&
+                                    BookingCancellation.isLate({'slotStart': Timestamp.fromDate(scheduledAt!)}, ServerClock.estimate)
+                                ? (paid
+                                    ? 'Your arrival time is less than 15 minutes away. Cancelling now deducts 2 commitment points and the 100 reward points are not returned.'
+                                    : 'Your arrival time is less than 15 minutes away. Cancelling now deducts 2 commitment points.')
+                                : paid ? 'Your place will be released and 100 points returned.' : 'Your place will be released. No points will be deducted.',
                             confirmLabel: 'Cancel booking',
                             cancelLabel: 'Keep ticket',
                             icon: Icons.event_busy_rounded,

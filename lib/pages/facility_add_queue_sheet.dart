@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'facility_queue_store.dart';
+import '../services/queue_policy.dart';
 import 'package:first_project/l10n/app_language.dart';
 
 import 'package:first_project/theme/app_theme.dart';
@@ -69,6 +70,10 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
   TimeOfDay _to = const TimeOfDay(hour: 13, minute: 30);
   bool _saving = false;
   bool _showServiceError = false;
+  int _arrival = 30;
+  int _grace = 10;
+  int _ahead = 0;
+  Set<int> _days = {...QueuePolicy.allDays};
 
   @override
   void initState() {
@@ -83,6 +88,10 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
       _shift = queue.shift;
       _from = queue.startsAt;
       _to = queue.endsAt;
+      _arrival = queue.policy.arrivalMinutes;
+      _grace = queue.policy.graceMinutes;
+      _ahead = queue.policy.bookAheadDays;
+      _days = {...queue.policy.openDays};
     }
   }
 
@@ -131,8 +140,26 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
       );
       return;
     }
+    if (facilityTimeInMinutes(_to) - facilityTimeInMinutes(_from) < _arrival) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Working hours must fit at least one arrival window'))),
+      );
+      return;
+    }
+    if (_days.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Choose at least one working day'))),
+      );
+      return;
+    }
     setState(() => _saving = true);
     Navigator.of(context).pop(FacilityQueueDraft(
+      policy: QueuePolicy(
+        arrivalMinutes: _arrival,
+        graceMinutes: _grace,
+        bookAheadDays: _ahead,
+        openDays: (_days.toList()..sort()),
+      ),
       service: _service!,
       windowCount: _windowCount,
       capacity: _capacity,
@@ -218,6 +245,8 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
                     _waitingTimeCard(),
                     const SizedBox(height: 8),
                     _bookingWindowCard(),
+                    const SizedBox(height: 18),
+                    _policyCard(),
                   ],
                 ),
               ),
@@ -438,6 +467,100 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
       ),
     );
   }
+
+  /// Arrival window, grace time, days ahead and working days.
+  Widget _policyCard() {
+    // Saturday first, as the working week starts locally.
+    const week = [6, 7, 1, 2, 3, 4, 5];
+    const names = {
+      1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat', 7: 'Sun',
+    };
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: bg(Colors.white),
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('Booking rules'), style: TextStyle(fontSize: 14.5,
+              color: _dark, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 14),
+          _ruleTitle('Arrival window length',
+              'Each ticket gets a time window of this length to arrive.'),
+          _chips<int>(QueuePolicy.arrivalChoices, _arrival, (v) => '${v}m',
+              (v) => setState(() => _arrival = v), key: 'arrival'),
+          const SizedBox(height: 14),
+          _ruleTitle('Grace time',
+              'Extra minutes after the arrival window before a called visitor counts as absent.'),
+          _chips<int>(QueuePolicy.graceChoices, _grace, (v) => '${v}m',
+              (v) => setState(() => _grace = v), key: 'grace'),
+          const SizedBox(height: 14),
+          _ruleTitle('Book ahead', null),
+          Row(children: [
+            Expanded(child: Text(
+              tr(_ahead == 0 ? 'Today only' : 'Up to $_ahead days ahead'),
+              style: TextStyle(color: _dark, fontSize: 13.5))),
+            _stepButton(Icons.remove, () => setState(() => _ahead = math.max(0, _ahead - 1))),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text(tr('$_ahead'))),
+            _stepButton(Icons.add, () => setState(() => _ahead = math.min(7, _ahead + 1)), blue: true),
+          ]),
+          const SizedBox(height: 14),
+          _ruleTitle('Working days', null),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final d in week)
+                FilterChip(
+                  key: ValueKey('day-$d'),
+                  label: Text(tr(names[d]!)),
+                  selected: _days.contains(d),
+                  showCheckmark: false,
+                  onSelected: (on) => setState(() {
+                    if (on) {
+                      _days.add(d);
+                    } else if (_days.length > 1) {
+                      _days.remove(d);
+                    }
+                  }),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _ruleTitle(String title, String? help) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tr(title), style: TextStyle(fontSize: 13, color: _dark,
+                fontWeight: FontWeight.w600)),
+            if (help != null)
+              Text(tr(help), style: TextStyle(fontSize: 11.5, color: _muted)),
+          ],
+        ),
+      );
+
+  Widget _chips<T>(List<T> values, T selected, String Function(T) label,
+          ValueChanged<T> onTap, {required String key}) =>
+      Wrap(
+        spacing: 6,
+        children: [
+          for (final v in values)
+            ChoiceChip(
+              key: ValueKey('$key-$v'),
+              label: Text(tr(label(v))),
+              selected: v == selected,
+              onSelected: (_) => onTap(v),
+            ),
+        ],
+      );
 
   Widget _timeBox(String title, TimeOfDay time, VoidCallback onTap) {
     return Column(

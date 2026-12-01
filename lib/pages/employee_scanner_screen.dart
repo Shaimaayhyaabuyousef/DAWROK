@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../services/queue_schedule.dart';
 import '../services/server_clock.dart';
 import '../services/facility_time.dart';
@@ -6,6 +7,8 @@ import 'workspace_style.dart';
 import 'scanner_corners.dart';
 import '../services/queue_audit_service.dart';
 import 'absence_button.dart';
+import '../services/booking_cancellation.dart';
+import '../services/queue_policy.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -48,6 +51,7 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
 
   @override
   void dispose() {
+    _policySub?.cancel();
     _text.dispose();
     super.dispose();
   }
@@ -97,6 +101,39 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
       .where('facilityId', isEqualTo: widget.facilityId)
       .where('queueId', isEqualTo: widget.queueId);
   late final _updates = _tickets.snapshots();
+  late final _queueDoc = FirebaseFirestore.instance
+      .collection('facilities')
+      .doc(widget.facilityId)
+      .collection('queues')
+      .doc(widget.queueId)
+      .snapshots();
+  QueuePolicy _policy = const QueuePolicy();
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _policySub;
+  final Set<String> _expiryTried = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _policySub = _queueDoc.listen((d) {
+      if (mounted) setState(() => _policy = QueuePolicy.of(d.data()));
+    }, onError: (_) {});
+  }
+
+  /// Tickets left when the service hours end close without points lost.
+  void _closeEnded(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
+    final now = ServerClock.estimate;
+    final ended = docs.where((d) =>
+        ['waiting', 'called'].contains(d.data()['status']) &&
+        BookingCancellation.shiftOver(d.data(), now) &&
+        _expiryTried.add(d.id)).toList();
+    if (ended.isEmpty) return;
+    BookingCancellation.expireEnded(ended).then((n) {
+      if (n > 0 && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+          tr('Service hours ended: $n tickets were closed without penalty.'))));
+      }
+    });
+  }
 
   bool _calledHere(QueryDocumentSnapshot<Map<String, dynamic>> ticket) =>
       ticket.data()['status'] == 'called' &&
@@ -203,6 +240,7 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
               return const Center(child: CircularProgressIndicator());
             }
             final queueTickets = tickets.requireData.docs;
+            _closeEnded(queueTickets);
             final called = queueTickets.where(_calledHere);
             final waiting = queueTickets.where(
               (doc) => doc.data()['status'] == 'waiting',
@@ -376,6 +414,25 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
                             ? null
                             : (called.first.data()['calledAt'] as Timestamp?)
                                   ?.toDate(),
+                        slotStart: called.isEmpty
+                            ? null
+                            : (called.first.data()['slotStart'] as Timestamp?)
+                                  ?.toDate(),
+                        // The server checks against the service's current settings.
+                        arrivalMinutes: _policy.arrivalMinutes,
+                        graceMinutes: _policy.graceMinutes,
+                        onGraceOver:
+                            current == null ||
+                                called.first.data()['checkedIn'] == true
+                            ? null
+                            : () => _run(
+                                () => _operator.changeTicket(
+                                  current,
+                                  'absent',
+                                  widget.queueId,
+                                  widget.windowNumber,
+                                ),
+                              ),
                         onAbsent:
                             current == null ||
                                 called.first.data()['checkedIn'] == true

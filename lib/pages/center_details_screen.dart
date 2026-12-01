@@ -6,6 +6,9 @@ import 'action_dialogs.dart';
 
 import '../services/queue_schedule.dart';
 import '../services/booking_service.dart';
+import '../services/queue_policy.dart';
+import '../services/booking_waitlist.dart';
+import '../services/facility_time.dart';
 import 'citizen_booking_controls.dart';
 import 'citizen_ui.dart';
 import 'queue_ticket_screen.dart';
@@ -51,6 +54,9 @@ class CenterDetailsScreen extends StatefulWidget {
 class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
   final _busy = ValueNotifier(false);
   final _selection = ValueNotifier<String?>(null);
+
+  /// Days after today the citizen is booking for (0 = today).
+  final _day = ValueNotifier<int>(0);
   StreamSubscription<QueryDocumentSnapshot<Map<String, dynamic>>>? _recovery;
   String? _requestQueue;
 
@@ -98,6 +104,7 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
     _recovery?.cancel();
     _busy.dispose();
     _selection.dispose();
+    _day.dispose();
     super.dispose();
   }
 
@@ -107,7 +114,12 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
     if (id == null || id.isEmpty) {
       return _layout(context, message: tr('Choose a facility from the directory.'));
     }
-    return _FacilityClockView(builder: (context) => _liveDetails(context,id));
+    return _FacilityClockView(
+      builder: (context) => ValueListenableBuilder<int>(
+        valueListenable: _day,
+        builder: (context, _, __) => _liveDetails(context, id),
+      ),
+    );
   }
 
   Widget _liveDetails(BuildContext context,String id) {
@@ -165,7 +177,7 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                 message: tr('No active queues are available.'),
               );
             }
-            return _dailyTotals(context, facility, docs, 0, 0, const []);
+            return _dailyTotals(context, facility, docs, 0, 0, const [], const []);
           },
         );
       },
@@ -180,6 +192,7 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
     int index,
     int total,
     List<String> eligible,
+    List<String> full,
   ) {
     final canBook = eligible.isNotEmpty;
     if (index == queues.length) {
@@ -197,28 +210,42 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
             : 0,
         canBook: canBook,
         eligible: eligible,
+        full: full,
         message: canBook
             ? null
             : reward == 'priority' ? 'No eligible waiting ticket for priority today. No points were charged.'
-            : 'No available booking times or capacity today.',
+            : _day.value == 0
+            ? 'No available booking times or capacity today.'
+            : 'No available booking times or capacity on this day.',
       );
     }
     final queue = queues[index];
     final row = queue.data();
-    final slots = QueueSchedule.availableSlots(
-      (row['startsAtMinutes'] as num?)?.toInt() ?? 0,
-      (row['endsAtMinutes'] as num?)?.toInt() ?? 0,
-      ServerClock.estimate,
-    );
+    final policy = QueuePolicy.of(row);
+    final offset = _day.value;
+    final target = offset == 0
+        ? null
+        : QueueSchedule.dayFrom(ServerClock.estimate, offset);
+    final bookable = offset <= policy.bookAheadDays &&
+        policy.opensOn(QueueSchedule.weekday(target ?? ServerClock.estimate));
+    final slots = !bookable
+        ? <DateTime>[]
+        : QueueSchedule.availableSlots(
+            (row['startsAtMinutes'] as num?)?.toInt() ?? 0,
+            (row['endsAtMinutes'] as num?)?.toInt() ?? 0,
+            ServerClock.estimate,
+            arrival: policy.arrivalMinutes,
+            day: target,
+          );
     final day = QueueSchedule.dayKey(
-      slots.isEmpty ? ServerClock.estimate : slots.first,
+      target ?? (slots.isEmpty ? ServerClock.estimate : slots.first),
     );
     return StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
       stream: queue.reference.collection('closures').doc(day).snapshots(),
       builder: (context, closure) {
         if (closure.hasError) return _layout(context,facility:facility,queues:queues,message:tr('Could not verify service availability.'));
         if (!closure.hasData) return _layout(context,facility:facility,queues:queues,loading:true);
-        if (closure.data!.exists) return _dailyTotals(context, facility, queues,index+1,total,eligible);
+        if (closure.data!.exists) return _dailyTotals(context, facility, queues,index+1,total,eligible,full);
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: queue.reference.collection('days').doc(day).snapshots(),
       builder: (context, snapshot) {
@@ -244,12 +271,15 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
         final extra = (snapshot.data!.data()?['rewardReserved'] as num?)?.toInt() ?? 0;
         final room = reward == 'extra' ? reserved-extra >= capacity && extra < (row['rewardCapacity'] ?? 0)
             : reserved-extra < capacity;
-        Widget next(bool available) => _dailyTotals(context,facility,queues,index+1,total+reserved,
-            available ? [...eligible,queue.id] : eligible);
-        if (slots.isEmpty || !room) return next(false);
+        Widget next(bool available, {bool isFull = false}) => _dailyTotals(context,facility,queues,index+1,total+reserved,
+            available ? [...eligible,queue.id] : eligible,
+            isFull ? [...full, queue.id] : full);
+        if (slots.isEmpty) return next(false);
+        if (!room) return next(false, isFull: reward == 'none');
         if (reward != 'priority') return next(true);
         var slot = QueueSchedule.nextBooking(start:row['startsAtMinutes'],end:row['endsAtMinutes'],
-            capacity:capacity,reserved:reserved,now:ServerClock.estimate);
+            capacity:capacity,reserved:reserved,now:ServerClock.estimate,
+            arrival: policy.arrivalMinutes, day: target);
         if (slot == null) return next(false);
         final last = (snapshot.data!.data()?['lastSlotStart'] as Timestamp?)?.toDate();
         if(last != null && last.isAfter(slot)) slot = last;
@@ -265,10 +295,32 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
   Future<void> _confirmBooking(String queueId) async {
     final fid = widget.facilityId;
     if (_busy.value || fid == null) return;
+    final offset = _day.value;
+    String message = 'Do you want to book a turn at ${widget.name}?';
+    try {
+      final plan = await BookingService.instance.preview(
+        facilityId: fid, queueId: queueId, dayOffset: offset,
+      );
+      final from = FacilityTime.wall(plan.slot);
+      final to = FacilityTime.wall(
+          plan.slot.add(Duration(minutes: plan.policy.arrivalMinutes)));
+      String clock(DateTime t) => _clock(t.hour * 60 + t.minute);
+      final day = offset <= 1 ? tr(_dayLabel(offset)) : _localDay(offset);
+      final when = '$day ${clock(from)} – ${clock(to)}';
+      message = plan.moved
+          ? 'You already have a ticket at that time, so your arrival time will be $when.'
+          : 'Your expected arrival time: $when.';
+    } on StateError catch (e) {
+      _showError(e);
+      return;
+    } catch (_) {
+      // Without a preview the booking itself still decides the time.
+    }
+    if (!mounted) return;
     final sure = await confirmAction(
       context,
       title: 'Confirm booking?',
-      message: 'Do you want to book a turn at ${widget.name}?',
+      message: message,
       confirmLabel: 'Confirm',
       icon: Icons.event_available_rounded,
     );
@@ -277,11 +329,14 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
     _requestQueue = queueId;
     try {
       final receipt = await BookingService.instance.reserve(
-        facilityId: fid, queueId: queueId, reward: reward,
+        facilityId: fid, queueId: queueId, reward: reward, dayOffset: offset,
       );
+      unawaited(BookingWaitlist.leave(fid, queueId, receipt.dayKey));
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       await showSuccess(context, 'Booking confirmed successfully',
-          detail: 'Your ticket is ready.');
+          detail: receipt.moved
+              ? 'You already had a ticket at that time, so this one moved to your next free time.'
+              : 'Your ticket is ready.');
       if (!mounted) return;
       final now = DateTime.now();
       final page = Navigator.push<void>(context, MaterialPageRoute(
@@ -289,6 +344,7 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
           ticketNumber: receipt.id, queueNumber: receipt.queuePosition,
           windowNumber: receipt.windowNumber, windowCount: receipt.windowCount,
           scheduledAt: receipt.slotStart, facilityName: receipt.facilityName,
+          arrivalMinutes: receipt.arrivalMinutes,
           idNumber: receipt.nationalId, createdAt: now,
           estimatedWaiting: '~${receipt.slotStart.difference(now).inMinutes.clamp(0, 1440)} min',
           qrPayload: 'DAWROK|ticket=${receipt.id}|facility=$fid|queue=$queueId',
@@ -308,6 +364,93 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
     }
   }
 
+  String _dayLabel(int offset) {
+    if (offset == 0) return 'Today';
+    if (offset == 1) return 'Tomorrow';
+    final d = FacilityTime.wall(QueueSchedule.dayFrom(ServerClock.estimate, offset));
+    return '${_weekdays[d.weekday - 1]} ${d.day}/${d.month}';
+  }
+
+  static const _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday',
+    'Friday', 'Saturday', 'Sunday'];
+
+  /// Today and the next days on which at least one service takes bookings.
+  Widget _dayPicker(List<QueryDocumentSnapshot<Map<String, dynamic>>> queues) {
+    final policies = [for (final q in queues) QueuePolicy.of(q.data())];
+    final ahead = policies.fold<int>(0, (m, p) => p.bookAheadDays > m ? p.bookAheadDays : m);
+    if (ahead == 0) return const SizedBox.shrink();
+    final now = ServerClock.estimate;
+    final days = [
+      for (var i = 0; i <= ahead; i++)
+        if (policies.any((p) => i <= p.bookAheadDays &&
+            p.opensOn(QueueSchedule.weekday(i == 0 ? now : QueueSchedule.dayFrom(now, i)))))
+          i,
+    ];
+    if (days.length < 2) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('Choose the day'), style: TextStyle(color: _ink, fontSize: 17,
+              fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final i in days)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: ChoiceChip(
+                      key: ValueKey('day-$i'),
+                      label: Text(i <= 1 ? tr(_dayLabel(i)) : _localDay(i)),
+                      selected: _day.value == i,
+                      onSelected: _busy.value ? null : (_) {
+                        _selection.value = null;
+                        _day.value = i;
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _localDay(int offset) {
+    final d = FacilityTime.wall(QueueSchedule.dayFrom(ServerClock.estimate, offset));
+    return '${tr(_weekdays[d.weekday - 1])} ${d.day}/${d.month}';
+  }
+
+  /// Full services: the citizen can ask to hear when a place frees up.
+  Widget _waitlist(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> queues,
+    List<String> full,
+  ) {
+    final fid = widget.facilityId;
+    if (fid == null || full.isEmpty) return const SizedBox.shrink();
+    final dayKey = QueueSchedule.dayKey(_day.value == 0
+        ? ServerClock.estimate
+        : QueueSchedule.dayFrom(ServerClock.estimate, _day.value));
+    return Column(
+      children: [
+        for (final q in queues.where((q) => full.contains(q.id)))
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: _WaitlistTile(
+              facilityId: fid,
+              queueId: q.id,
+              dayKey: dayKey,
+              service: q.data()['service'] as String? ?? q.id,
+            ),
+          ),
+      ],
+    );
+  }
+
   String _clock(int minutes) {
     final hour = (minutes ~/ 60) % 24;
     return '${(hour % 12 == 0 ? 12 : hour % 12).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')} ${tr(hour < 12 ? 'AM' : 'PM')}';
@@ -320,6 +463,7 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
     int? total,
     int? occupancy,
     List<String>? eligible,
+    List<String> full = const [],
     bool canBook = false,
     bool loading = false,
     String? message,
@@ -737,6 +881,7 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                             ),
                           ),
                         const SizedBox(height: 38),
+                        if (!loading) _dayPicker(queues),
                         ListenableBuilder(
                           listenable: Listenable.merge([_busy, _selection]),
                           builder: (_, _) => CitizenBookingControls(
@@ -760,6 +905,7 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                             onConfirm: _confirmBooking,
                           ),
                         ),
+                        if (!loading && open) _waitlist(queues, full),
                       ],
                     ),
                   ),
@@ -948,5 +1094,118 @@ class _FacilityClockViewState extends State<_FacilityClockView> {
     return Scaffold(appBar:AppBar(),body:Center(child: error == null
         ? const CircularProgressIndicator()
         : TextButton(onPressed:refresh,child:Text(tr('Reconnect to check availability')))));
+  }
+}
+
+
+/// "Tell me when a place frees up" for one full service day.
+class _WaitlistTile extends StatefulWidget {
+  const _WaitlistTile({
+    required this.facilityId,
+    required this.queueId,
+    required this.dayKey,
+    required this.service,
+  });
+  final String facilityId, queueId, dayKey, service;
+
+  @override
+  State<_WaitlistTile> createState() => _WaitlistTileState();
+}
+
+class _WaitlistTileState extends State<_WaitlistTile> {
+  bool? _joined;
+  int? _place;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(_WaitlistTile old) {
+    super.didUpdateWidget(old);
+    if (old.dayKey != widget.dayKey || old.queueId != widget.queueId) _load();
+  }
+
+  Future<void> _load() async {
+    final joined = await BookingWaitlist.isJoined(
+        widget.facilityId, widget.queueId, widget.dayKey);
+    int? place;
+    if (joined) {
+      try {
+        place = await BookingWaitlist.rank(
+            widget.facilityId, widget.queueId, widget.dayKey);
+      } catch (_) {}
+    }
+    if (mounted) setState(() { _joined = joined; _place = place; });
+  }
+
+  Future<void> _toggle() async {
+    setState(() => _busy = true);
+    try {
+      if (_joined == true) {
+        await BookingWaitlist.leave(widget.facilityId, widget.queueId, widget.dayKey);
+      } else {
+        await BookingWaitlist.join(
+            widget.facilityId, widget.queueId, widget.dayKey, widget.service);
+      }
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+            tr('Could not update the waiting list. Try again.'))));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final joined = _joined == true;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: bg(const Color(0xFFF7FAFD)),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: bd(const Color(0xFFE5ECF4))),
+      ),
+      child: Row(
+        children: [
+          Icon(joined ? Icons.notifications_active_outlined
+              : Icons.notifications_none_rounded, color: _blue),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr('${widget.service} is full'), style: TextStyle(
+                    color: _ink, fontWeight: FontWeight.w600, fontSize: 14)),
+                const SizedBox(height: 2),
+                Text(
+                  tr(joined
+                      ? (_place == null
+                          ? 'We will tell you if a place frees up.'
+                          : 'You are number $_place on the waiting list.')
+                      : 'Get an alert if someone cancels.'),
+                  style: TextStyle(color: _muted, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          _joined == null || _busy
+              ? const SizedBox(width: 22, height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2))
+              : TextButton(
+                  key: ValueKey('waitlist-${widget.queueId}'),
+                  onPressed: _toggle,
+                  child: Text(tr(joined ? 'Leave list' : 'Alert me')),
+                ),
+        ],
+      ),
+    );
   }
 }

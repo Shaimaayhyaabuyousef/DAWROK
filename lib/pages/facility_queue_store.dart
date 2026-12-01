@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../services/queue_assignment_service.dart';
 import '../services/queue_catalog.dart';
+import '../services/queue_policy.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../services/facility_context.dart';
@@ -24,8 +25,10 @@ class FacilityQueue {
   final TimeOfDay startsAt;
   final TimeOfDay endsAt;
   final bool isActive;
+  final QueuePolicy policy;
 
   const FacilityQueue({
+    this.policy = const QueuePolicy(),
     this.documentId,
     required this.windowNumber,
     this.windowCount = 1,
@@ -54,6 +57,7 @@ class FacilityQueue {
     bool? isActive,
   }) {
     return FacilityQueue(
+      policy: policy,
       documentId: documentId,
       windowNumber: windowNumber,
       windowCount: windowCount,
@@ -80,8 +84,10 @@ class FacilityQueueDraft {
   final FacilityQueueShift shift;
   final TimeOfDay startsAt;
   final TimeOfDay endsAt;
+  final QueuePolicy policy;
 
   const FacilityQueueDraft({
+    this.policy = const QueuePolicy(),
     this.windowCount = 0,
     required this.service,
     required this.capacity,
@@ -207,6 +213,7 @@ class FacilityQueueStore extends ChangeNotifier {
     final start = (m['startsAtMinutes'] as num?)?.toInt() ?? 480;
     final end = (m['endsAtMinutes'] as num?)?.toInt() ?? 1020;
     return FacilityQueue(
+      policy: QueuePolicy.of(m),
       documentId: doc.id,
       windowNumber: (m['windowNumber'] as num?)?.toInt() ?? 0,
       windowCount: (m['windowCount'] as num?)?.toInt() ?? 1,
@@ -255,6 +262,7 @@ class FacilityQueueStore extends ChangeNotifier {
         'endsAtMinutes': facilityTimeInMinutes(draft.endsAt),
         'isActive': false,
         'archived': false,
+        ...draft.policy.toFields(),
         'createdAt': FieldValue.serverTimestamp(),
       });
     });
@@ -308,6 +316,7 @@ class FacilityQueueStore extends ChangeNotifier {
         'waitingMinutes': draft.waitingMinutes, 'shift': draft.shift.name,
         'startsAtMinutes': facilityTimeInMinutes(draft.startsAt),
         'endsAtMinutes': facilityTimeInMinutes(draft.endsAt),
+        ...draft.policy.toFields(),
       });
     });
     await QueueAssignmentService.instance.rebalance(_facilityId!);

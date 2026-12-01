@@ -57,6 +57,7 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
           windowCount: booking.windowCount,
           scheduledAt: booking.scheduledAt,
           facilityName: booking.facilityName,
+          arrivalMinutes: booking.arrivalMinutes,
           idNumber: booking.idNumber,
           createdAt: booking.createdAt,
           estimatedWaiting: booking.estimatedWaiting,
@@ -403,6 +404,7 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
           const SizedBox(height: 8),
 
           facilityName(booking.facilityName),
+          ...bookingNotices(booking),
 
           const SizedBox(height: 11),
 
@@ -459,6 +461,7 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
           const SizedBox(height: 8),
 
           facilityName(booking.facilityName),
+          ...bookingNotices(booking),
 
           const SizedBox(height: 23),
 
@@ -719,6 +722,49 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
       ),
     );
   }
+
+  /// Postponement and expected lateness, when there is something to say.
+  List<Widget> bookingNotices(QueueBooking booking) => [
+    if (booking.postponedTo != null)
+      _notice(
+        Icons.update_rounded,
+        'Postponed to the end of the queue · New number ${booking.postponedTo}',
+        const Color(0xFFB54708),
+        const Color(0xFFFFF6E5),
+      ),
+    if (booking.delayMinutes != null)
+      _notice(
+        Icons.schedule_rounded,
+        'Running late: about ${booking.delayMinutes} minutes after your arrival time',
+        const Color(0xFF0B6BA8),
+        const Color(0xFFEAF6FE),
+      ),
+  ];
+
+  Widget _notice(IconData icon, String text, Color color, Color background) =>
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+          decoration: BoxDecoration(
+            color: bg(background),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 17, color: fg(color)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  tr(text),
+                  style: TextStyle(fontSize: 12.5, color: fg(color),
+                      fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 
   // Waiting statistics
   Widget queueStats(QueueBooking booking) {

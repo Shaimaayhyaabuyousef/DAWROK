@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:first_project/l10n/app_language.dart';
 
 import 'queue_booking.dart';
+import '../services/booking_waitlist.dart';
 
 import 'package:first_project/theme/app_theme.dart';
 /// Shows the citizen's turn alerts above every screen: when a window calls
@@ -29,14 +30,28 @@ class _TurnAlertHostState extends State<TurnAlertHost> {
     super.initState();
     if (Firebase.apps.isNotEmpty) {
       _store = QueueBookingStore.instance..alert.addListener(_onAlert);
+      BookingWaitlist.instance.freed.addListener(_onFreed);
     }
   }
 
   @override
   void dispose() {
     _store?.alert.removeListener(_onAlert);
+    if (_store != null) BookingWaitlist.instance.freed.removeListener(_onFreed);
     _hide?.cancel();
     super.dispose();
+  }
+
+  void _onFreed() {
+    final e = BookingWaitlist.instance.freed.value;
+    if (e == null) return;
+    _store?.alert.value = TurnAlert(
+      ticketId: '${e.queueId}/${e.dayKey}',
+      called: false,
+      windowNumber: null,
+      facilityName: e.service,
+      kind: TurnAlertKind.spotFree,
+    );
   }
 
   void _onAlert() {
@@ -77,17 +92,34 @@ class _TurnAlertHostState extends State<TurnAlertHost> {
 
   Widget _card(TurnAlert a) {
     final window = a.windowNumber;
-    final title = a.called ? tr("It's your turn") : tr('Your turn is near');
     final where = a.facilityName.isEmpty ? '' : ' · ${a.facilityName}';
-    final body = a.called
-        ? (window == null || window == 0
-                  ? tr('Go to the service point now.')
-                  : tr('Go to window $window now.')) +
-              where
-        : tr('Only a few people are ahead of you. Make your way to the facility.') +
-              where;
+    final title = switch (a.kind) {
+      TurnAlertKind.called => tr("It's your turn"),
+      TurnAlertKind.near => tr('Your turn is near'),
+      TurnAlertKind.postponed => tr('Your turn was postponed'),
+      TurnAlertKind.delayed => tr('The queue is running late'),
+      TurnAlertKind.spotFree => tr('A place is free'),
+    };
+    final body = switch (a.kind) {
+      TurnAlertKind.called => (window == null || window == 0
+              ? tr('Go to the service point now.')
+              : tr('Go to window $window now.')) +
+          where,
+      TurnAlertKind.near =>
+        tr('Only a few people are ahead of you. Make your way to the facility.') +
+            where,
+      TurnAlertKind.postponed => (a.value == null
+              ? tr('Your ticket moved to the end of the queue.')
+              : tr('Your ticket moved to the end of the queue. Your new number is ${a.value}.')) +
+          where,
+      TurnAlertKind.delayed =>
+        tr('Your turn is expected about ${a.value} minutes after your arrival time.') +
+            where,
+      TurnAlertKind.spotFree =>
+        tr('Someone cancelled. Book now before the place is taken.') + where,
+    };
     return SafeArea(
-      key: ValueKey(a.ticketId + a.called.toString()),
+      key: ValueKey('${a.ticketId}${a.kind.name}'),
       bottom: false,
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 0),
@@ -110,9 +142,13 @@ class _TurnAlertHostState extends State<TurnAlertHost> {
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
-                    a.called
-                        ? Icons.notifications_active_rounded
-                        : Icons.hourglass_bottom_rounded,
+                    switch (a.kind) {
+                      TurnAlertKind.called => Icons.notifications_active_rounded,
+                      TurnAlertKind.near => Icons.hourglass_bottom_rounded,
+                      TurnAlertKind.postponed => Icons.update_rounded,
+                      TurnAlertKind.delayed => Icons.schedule_rounded,
+                      TurnAlertKind.spotFree => Icons.event_available_rounded,
+                    },
                     color: a.called ? fg(Colors.white) : fg(Color(0xFF2196F3)),
                   ),
                 ),

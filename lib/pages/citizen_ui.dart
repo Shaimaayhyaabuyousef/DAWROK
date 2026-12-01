@@ -36,6 +36,7 @@ Future<bool> openCitizenTicket(
           windowCount: (data['windowCount'] as num?)?.toInt(),
           scheduledAt: time,
           facilityName: data['facilityName'] as String? ?? '',
+          arrivalMinutes: (data['arrivalMinutes'] as num?)?.toInt(),
           idNumber: nationalId,
           createdAt:
               (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),

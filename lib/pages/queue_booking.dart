@@ -1,4 +1,7 @@
 import '../services/facility_time.dart';
+import '../services/booking_cancellation.dart';
+import '../services/server_clock.dart';
+import '../services/booking_waitlist.dart';
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -25,7 +28,17 @@ class QueueBooking {
   final String? scheduledTime;
   final String? windowOpensIn;
 
+  /// New place at the end of the queue after the facility postponed it.
+  final int? postponedTo;
+  final int arrivalMinutes;
+
+  /// Expected lateness of the call compared with the arrival window.
+  final int? delayMinutes;
+
   const QueueBooking({
+    this.postponedTo,
+    this.arrivalMinutes = 30,
+    this.delayMinutes,
     required this.ticketNumber,
     required this.queueNumber,
     this.windowNumber,
@@ -45,17 +58,25 @@ class QueueBooking {
 }
 
 /// A moment the citizen should notice even if they are on another screen.
+enum TurnAlertKind { called, near, postponed, delayed, spotFree }
+
 class TurnAlert {
   final String ticketId;
   final bool called;
   final int? windowNumber;
   final String facilityName;
+  final TurnAlertKind kind;
+
+  /// The new position (postponed) or expected delay in minutes (delayed).
+  final int? value;
   const TurnAlert({
     required this.ticketId,
     required this.called,
     required this.windowNumber,
     required this.facilityName,
-  });
+    TurnAlertKind? kind,
+    this.value,
+  }) : kind = kind ?? (called ? TurnAlertKind.called : TurnAlertKind.near);
 }
 
 class QueueBookingStore extends ChangeNotifier {
@@ -70,9 +91,17 @@ class QueueBookingStore extends ChangeNotifier {
       _bookings.clear();
       _docs = const [];
       _lastStatus.clear();
+      _lastPostponed.clear();
+      _delayShown.clear();
+      _expiryTried.clear();
       _nearShown.clear();
       _firstSnapshot = true;
       notifyListeners();
+      if (u == null) {
+        BookingWaitlist.instance.stop();
+      } else {
+        BookingWaitlist.instance.watch();
+      }
       if (u != null) {
         String savedId = '';
         try {
@@ -99,6 +128,7 @@ class QueueBookingStore extends ChangeNotifier {
                     )
                     .toList();
                 _detectCalled();
+                _closeEnded(snap.docs);
                 _syncProgress();
                 _rebuild();
               },
@@ -123,6 +153,9 @@ class QueueBookingStore extends ChangeNotifier {
   /// The latest turn alert (called to a window, or only a few people left).
   final alert = ValueNotifier<TurnAlert?>(null);
   final Map<String, String> _lastStatus = {};
+  final Map<String, int> _lastPostponed = {};
+  final Set<String> _delayShown = {};
+  final Set<String> _expiryTried = {};
   final Set<String> _nearShown = {};
   bool _firstSnapshot = true;
 
@@ -131,6 +164,8 @@ class QueueBookingStore extends ChangeNotifier {
   final Map<String, StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>>
   _progressSubs = {};
   final Map<String, int> _serving = {};
+  // Smoothed seconds between calls and when the last call happened.
+  final Map<String, ({int seconds, DateTime at})> _pace = {};
 
   static String _key(Map<String, dynamic> m) =>
       '${m['facilityId']}/${m['queueId']}/${m['dayKey']}';
@@ -141,6 +176,7 @@ class QueueBookingStore extends ChangeNotifier {
     }
     _progressSubs.clear();
     _serving.clear();
+    _pace.clear();
   }
 
   void _syncProgress() {
@@ -176,6 +212,13 @@ class QueueBookingStore extends ChangeNotifier {
               } else {
                 _serving[k] = p;
               }
+              final avg = (doc.data()?['avgServiceSeconds'] as num?)?.toInt();
+              final at = (doc.data()?['updatedAt'] as Timestamp?)?.toDate();
+              if (avg != null && avg > 0 && at != null) {
+                _pace[k] = (seconds: avg, at: at);
+              } else {
+                _pace.remove(k);
+              }
               _rebuild();
             },
             // Older rules without the progress document: keep the estimate.
@@ -184,9 +227,33 @@ class QueueBookingStore extends ChangeNotifier {
     }
   }
 
+  /// Own tickets whose service hours ended close without points lost.
+  void _closeEnded(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
+    final now = ServerClock.estimate;
+    final ended = docs.where((d) =>
+        ['waiting', 'called'].contains(d.data()['status']) &&
+        BookingCancellation.shiftOver(d.data(), now) &&
+        _expiryTried.add(d.id)).toList();
+    if (ended.isNotEmpty) BookingCancellation.expireEnded(ended);
+  }
+
   void _detectCalled() {
     for (final d in _docs) {
       final status = d.data()['status'] as String? ?? 'waiting';
+      final postponed = (d.data()['postponements'] as num?)?.toInt() ?? 0;
+      final wasPostponed = _lastPostponed[d.id];
+      if (!_firstSnapshot && wasPostponed != null && postponed > wasPostponed) {
+        alert.value = TurnAlert(
+          ticketId: d.id,
+          called: false,
+          windowNumber: null,
+          facilityName: d.data()['facilityName'] as String? ?? '',
+          kind: TurnAlertKind.postponed,
+          value: (d.data()['postponedTo'] as num?)?.toInt(),
+        );
+        _nearShown.remove(d.id);
+      }
+      _lastPostponed[d.id] = postponed;
       final before = _lastStatus[d.id];
       if (!_firstSnapshot && status == 'called' && before != 'called') {
         alert.value = TurnAlert(
@@ -204,10 +271,24 @@ class QueueBookingStore extends ChangeNotifier {
   /// People ahead, from the last called position in this queue today.
   /// It is an estimate: priority, postponed and cancelled tickets shift it.
   int? peopleAheadOf(Map<String, dynamic> m) {
-    final mine = (m['queuePosition'] as num?)?.toInt();
+    final mine = ((m['postponedTo'] ?? m['queuePosition']) as num?)?.toInt();
     if (mine == null) return null;
     final serving = _serving[_key(m)] ?? 0;
     return (mine - serving - 1).clamp(0, 100000);
+  }
+
+  /// How many minutes after the end of the arrival window this ticket is
+  /// likely to be called, from the pace of the queue. Null when on time.
+  int? delayOf(Map<String, dynamic> m, int ahead) {
+    final pace = _pace[_key(m)];
+    final slot = (m['slotStart'] as Timestamp?)?.toDate();
+    if (pace == null || slot == null) return null;
+    final arrival = (m['arrivalMinutes'] as num?)?.toInt() ?? 30;
+    final expected = pace.at.add(Duration(seconds: pace.seconds * (ahead + 1)));
+    final windowEnd = slot.add(Duration(minutes: arrival));
+    final late = expected.difference(windowEnd).inMinutes;
+    // Only meaningful lateness, rounded to five minutes.
+    return late >= 10 ? (late / 5).round() * 5 : null;
   }
 
   void _rebuild() {
@@ -231,12 +312,28 @@ class QueueBookingStore extends ChangeNotifier {
               facilityName: m['facilityName'] as String? ?? '',
             );
           }
+          final delay = state == 'waiting' ? delayOf(m, ahead) : null;
+          if (delay != null && _delayShown.add(d.id)) {
+            alert.value = TurnAlert(
+              ticketId: d.id,
+              called: false,
+              windowNumber: null,
+              facilityName: m['facilityName'] as String? ?? '',
+              kind: TurnAlertKind.delayed,
+              value: delay,
+            );
+          }
           final status = state == 'called'
               ? QueueBookingStatus.yourTurnSoon
               : time.isAfter(DateTime.now().add(const Duration(minutes: 30)))
               ? QueueBookingStatus.scheduled
               : QueueBookingStatus.inQueue;
           return QueueBooking(
+            postponedTo: (m['postponements'] as num? ?? 0) > 0
+                ? (m['postponedTo'] as num?)?.toInt()
+                : null,
+            arrivalMinutes: (m['arrivalMinutes'] as num?)?.toInt() ?? 30,
+            delayMinutes: delay,
             ticketNumber: d.id,
             queueNumber: (m['queuePosition'] as num?)?.toInt() ?? 0,
             windowNumber: (m['windowNumber'] as num?)?.toInt(),

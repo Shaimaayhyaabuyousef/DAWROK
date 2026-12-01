@@ -1,0 +1,135 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:first_project/pages/absence_button.dart';
+import 'package:first_project/services/booking_cancellation.dart';
+import 'package:first_project/services/booking_order.dart';
+import 'package:first_project/services/booking_service.dart';
+import 'package:first_project/services/queue_policy.dart';
+import 'package:first_project/services/queue_schedule.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  // 18 Nov 2026, 07:00 in the facility (UTC+2 in winter).
+  final now = DateTime.utc(2026, 11, 18, 5);
+
+  group('arrival windows', () {
+    test('15-minute windows spread capacity one by one', () {
+      DateTime? at(int reserved) => QueueSchedule.nextBooking(
+        start: 480, end: 540, capacity: 4, reserved: reserved,
+        now: now, arrival: 15,
+      );
+      expect(at(0), DateTime.utc(2026, 11, 18, 6));
+      expect(at(1), DateTime.utc(2026, 11, 18, 6, 15));
+      expect(at(3), DateTime.utc(2026, 11, 18, 6, 45));
+    });
+
+    test('an hour-long window must fit before closing', () {
+      final slots = QueueSchedule.availableSlots(490, 600, now, arrival: 60);
+      // 08:15–09:15 fits; 09:15–10:15 would pass 10:00.
+      expect(slots, [DateTime.utc(2026, 11, 18, 6, 15)]);
+    });
+
+    test('30-minute windows keep the earlier behaviour', () {
+      expect(QueueSchedule.availableSlots(480, 600, now).length, 4);
+    });
+  });
+
+  group('booking days', () {
+    test('tomorrow is a facility day, not a UTC day', () {
+      final tomorrow = QueueSchedule.dayFrom(now, 1);
+      expect(QueueSchedule.dayKey(tomorrow), '20261119');
+      expect(
+        QueueSchedule.nextBooking(
+          start: 480, end: 600, capacity: 8, reserved: 0,
+          now: now, day: tomorrow,
+        ),
+        DateTime.utc(2026, 11, 19, 6),
+      );
+      expect(QueueSchedule.weekday(tomorrow), DateTime.thursday);
+    });
+
+    test('a slot plan respects days ahead and working days', () {
+      final queue = {
+        'startsAtMinutes': 480, 'endsAtMinutes': 600, 'capacity': 8,
+        'arrivalMinutes': 30, 'bookAheadDays': 2,
+        'openDays': [1, 2, 3, 4, 6, 7], // closed on Friday
+      };
+      expect(
+        SlotPlan.plan(queue: queue, now: now, dayOffset: 1).dayKey,
+        '20261119',
+      );
+      // 20 Nov 2026 is a Friday.
+      expect(
+        () => SlotPlan.plan(queue: queue, now: now, dayOffset: 2),
+        throwsStateError,
+      );
+      expect(
+        () => SlotPlan.plan(queue: queue, now: now, dayOffset: 3),
+        throwsStateError,
+      );
+    });
+
+    test('a citizen with a ticket in that window is moved and told', () {
+      final queue = {
+        'startsAtMinutes': 480, 'endsAtMinutes': 600, 'capacity': 8,
+      };
+      final plan = SlotPlan.plan(
+        queue: queue, now: now, dayOffset: 0,
+        daily: const {'reserved': 0},
+        heldSlots: {'0600'},
+      );
+      expect(plan.moved, isTrue);
+      expect(plan.slot, DateTime.utc(2026, 11, 18, 6, 30));
+    });
+  });
+
+  test('queue policy defaults and limits', () {
+    final p = QueuePolicy.of({'arrivalMinutes': 20, 'graceMinutes': 90,
+      'bookAheadDays': 12, 'openDays': <int>[]});
+    expect(p.arrivalMinutes, 30);
+    expect(p.graceMinutes, 60);
+    expect(p.bookAheadDays, 7);
+    expect(p.openDays, QueuePolicy.allDays);
+  });
+
+  test('postponed tickets go to the end in the order they were postponed', () {
+    final slot = Timestamp.fromDate(DateTime.utc(2026, 11, 18, 6));
+    final normal = {'slotStart': slot, 'queuePosition': 9, 'postponements': 0};
+    final first = {'slotStart': slot, 'queuePosition': 2, 'postponements': 1,
+      'postponedTo': 10};
+    final second = {'slotStart': slot, 'queuePosition': 1, 'postponements': 1,
+      'postponedTo': 11};
+    final rows = [('b', second), ('a', first), ('n', normal)]
+      ..sort((x, y) => compareBookingRows(x.$2, x.$1, y.$2, y.$1));
+    expect(rows.map((r) => r.$1), ['n', 'a', 'b']);
+  });
+
+  test('absence waits for the arrival window and the grace time', () {
+    final slot = DateTime.utc(2026, 11, 18, 6);
+    // Called at the start of the window: absent only after window + grace.
+    expect(AbsenceButton.dueAt(slot, slot, 30, 10),
+        DateTime.utc(2026, 11, 18, 6, 40));
+    // Called long after the window: grace counts from the call.
+    final late = DateTime.utc(2026, 11, 18, 8);
+    expect(AbsenceButton.dueAt(late, slot, 30, 10),
+        DateTime.utc(2026, 11, 18, 8, 10));
+  });
+
+  test('service day ends with its closing time or the next day', () {
+    final ticket = {'dayKey': '20261118', 'endsAtMinutes': 600};
+    expect(BookingCancellation.shiftOver(ticket, now), isFalse);
+    expect(BookingCancellation.shiftOver(ticket, DateTime.utc(2026, 11, 18, 8)),
+        isTrue);
+    expect(BookingCancellation.shiftOver({'dayKey': '20261117'}, now), isTrue);
+    expect(BookingCancellation.shiftOver({'dayKey': '20261118'}, now), isFalse);
+  });
+
+  test('cancelling within 15 minutes of the arrival time is late', () {
+    final ticket = {
+      'slotStart': Timestamp.fromDate(DateTime.utc(2026, 11, 18, 6)),
+    };
+    expect(BookingCancellation.isLate(ticket, DateTime.utc(2026, 11, 18, 5, 44)),
+        isFalse);
+    expect(BookingCancellation.isLate(ticket, DateTime.utc(2026, 11, 18, 5, 45)),
+        isTrue);
+  });
+}

@@ -27,13 +27,33 @@ class QueueOperationsService {
     DocumentReference<Map<String, dynamic>> qref,
     QueryDocumentSnapshot<Map<String, dynamic>> ticket,
   ) async {
-    final position = (ticket.data()['queuePosition'] as num?)?.toInt();
+    final position = ((ticket.data()['postponedTo'] ??
+            ticket.data()['queuePosition']) as num?)
+        ?.toInt();
     final day = ticket.data()['dayKey'];
     if (position == null || day is! String) return;
     try {
-      await qref.collection('progress').doc(day).set({
+      final ref = qref.collection('progress').doc(day);
+      // Time between calls in this queue, smoothed, so waiting citizens can
+      // see when the queue runs late.
+      int? average;
+      try {
+        final before = (await ref.get()).data();
+        final last = (before?['updatedAt'] as Timestamp?)?.toDate();
+        final old = (before?['avgServiceSeconds'] as num?)?.toInt();
+        if (last != null) {
+          final gap = ServerClock.estimate.difference(last).inSeconds;
+          if (gap > 0 && gap <= 2 * 3600) {
+            average = old == null ? gap : (old * 0.7 + gap * 0.3).round();
+          } else {
+            average = old;
+          }
+        }
+      } catch (_) {}
+      await ref.set({
         'position': position,
         'ticketId': ticket.id,
+        if (average != null) 'avgServiceSeconds': average.clamp(0, 7200),
         'updatedAt': FieldValue.serverTimestamp(),
       });
     } catch (e) {
@@ -191,6 +211,22 @@ class QueueOperationsService {
         .doc(qid)
         .collection('lanes')
         .doc('$window');
+    // The postponed ticket goes after the last ticket of its day.
+    final current = (await ref.get(const GetOptions(source: Source.server)))
+        .data();
+    var last = 0;
+    final rows = await db
+        .collection('bookings')
+        .where('facilityId', isEqualTo: fid)
+        .get(const GetOptions(source: Source.server));
+    for (final d in rows.docs) {
+      final m = d.data();
+      if (m['queueId'] != qid || m['dayKey'] != current?['dayKey']) continue;
+      for (final k in ['queuePosition', 'postponedTo']) {
+        final v = (m[k] as num?)?.toInt() ?? 0;
+        if (v > last) last = v;
+      }
+    }
     await db.runTransaction((tx) async {
       if (owner) await checkOwnerWindow(tx, fid, qid, window);
       final b = (await tx.get(ref)).data();
@@ -207,6 +243,7 @@ class QueueOperationsService {
         'status': 'waiting',
         'postponements': (b['postponements'] as num).toInt() + 1,
         'postponedAt': FieldValue.serverTimestamp(),
+        'postponedTo': last + 1,
         'windowNumber': 0,
       });
       if (b['routingVersion'] == 2) {

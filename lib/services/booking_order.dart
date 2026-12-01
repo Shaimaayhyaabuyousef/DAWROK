@@ -14,6 +14,9 @@ int compareBookingRows(
     (b['postponements'] as num?) ?? 0,
   );
   if (postponed != 0) return postponed;
+  // Postponed tickets go to the end, in the order they were postponed.
+  final ato = a['postponedTo'] as num?, bto = b['postponedTo'] as num?;
+  if (ato != null && bto != null && ato != bto) return ato.compareTo(bto);
   final slot = time(a, 'slotStart').compareTo(time(b, 'slotStart'));
   if (slot != 0) return slot;
   final priority =

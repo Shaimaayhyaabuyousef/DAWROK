@@ -89,8 +89,8 @@ class _LoginState extends State<Login> {
                 Center(
                   child: SvgPicture.asset(
                     'assets/images/logo.svg',
-                    width: 84,
-                    height: 84,
+                    width: 190,
+                    semanticsLabel: 'DAWROK',
                   ),
                 ),
                 const SizedBox(height: 10),

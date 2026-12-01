@@ -233,8 +233,7 @@ class _CitizenSignUpScreenState extends State<CitizenSignUpScreen> {
                       child: Center(
                         child: SvgPicture.asset(
                           'assets/images/logo.svg',
-                          width: 107 * scale,
-                          height: 107 * scale,
+                          width: 230 * scale,
                           fit: BoxFit.contain,
                         ),
                       ),

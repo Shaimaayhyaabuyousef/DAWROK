@@ -47,30 +47,11 @@ class WhoWeAreScreen extends StatelessWidget {
               Center(
                 child: SvgPicture.asset(
                   'assets/images/about_logo.svg',
-                  width: 116,
-                  height: 116,
+                  width: 240,
                   semanticsLabel: tr('DAWROK smart queue logo'),
                 ),
               ),
-              const SizedBox(height: 15),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                textDirection: TextDirection.ltr,
-                children: [
-                  Text(
-                    'دَوْرُك',
-                    textDirection: TextDirection.rtl,
-                    style: TextStyle(
-                      fontSize: 30,
-                      height: 1.25,
-                      color: Color(0xFF002272),
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  SizedBox(width: 8),
-                  Icon(Icons.circle, size: 8, color: Color(0xFF007B6C)),
-                ],
-              ),
+              const SizedBox(height: 10),
               Text(
                 tr('DAWROK • Smart Queue'),
                 textAlign: TextAlign.center,

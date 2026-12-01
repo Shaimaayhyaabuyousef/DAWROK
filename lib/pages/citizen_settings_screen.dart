@@ -259,6 +259,14 @@ class _CitizenSettingsScreenState extends State<CitizenSettingsScreen> {
         ),
       );
 
+  bool get _signedIn {
+    try {
+      return FirebaseAuth.instance.currentUser != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Widget _divider(bool dark) => Divider(
         height: 1,
         color: dark ? bd(Color(0xFF34445A)) : bd(Color(0xFFEDF1F5)),
@@ -391,7 +399,7 @@ class _CitizenSettingsScreenState extends State<CitizenSettingsScreen> {
                         Icon(Icons.circle, size: 12,
                           color: fg(Color(0xFF0EC18C))),
                         const SizedBox(width: 11),
-                        Expanded(child: Text(tr(FirebaseAuth.instance.currentUser == null
+                        Expanded(child: Text(tr(!_signedIn
                             ? 'Not signed in' : 'Account session active'),
                           style: TextStyle(fontSize: 12, color: inkC))),
                         Text(tr('DAWROK'), style: TextStyle(

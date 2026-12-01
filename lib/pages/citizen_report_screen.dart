@@ -256,7 +256,7 @@ class _ReportScreenState extends State<ReportScreen> {
     Color color = Colors.white,
     bool shadow = false,
   }) => BoxDecoration(
-    color: color,
+    color: bg(color),
     borderRadius: BorderRadius.circular(radius),
     border: Border.all(color: _line),
     boxShadow: shadow
@@ -336,7 +336,7 @@ class _ReportScreenState extends State<ReportScreen> {
                   height: 44,
                   decoration: _panel(
                     radius: 12,
-                    color: bg(Color(0xFFF0FAFF)),
+                    color: const Color(0xFFF0FAFF),
                   ),
                   child: Icon(
                     Icons.storefront_outlined,

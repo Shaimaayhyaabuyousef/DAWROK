@@ -134,7 +134,7 @@ class _FacilityAddStaffScreenState extends State<FacilityAddStaffScreen> {
     body: SafeArea(child: SingleChildScrollView(padding: EdgeInsetsDirectional.fromSTEB(26, (61.0 - MediaQuery.paddingOf(context).top).clamp(0.0, 61.0), 26, 30), child: Form(
       key: _formKey, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         IconButton(tooltip: tr('Back'), alignment: AlignmentDirectional.centerStart, padding: EdgeInsets.zero,
-          onPressed: () => Navigator.pop(context), icon: const WorkspaceIcon('back')),
+          onPressed: () => Navigator.pop(context), icon: WorkspaceIcon('back', color: fg(Colors.black))),
         AbsorbPointer(absorbing: _issued != null, child: Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: bg(Colors.white), border: Border.all(color: bd(Color(0xFFEDF3F9))), borderRadius: BorderRadius.circular(24), boxShadow: const [BoxShadow(color: Color(0x090B2439), blurRadius: 5, offset: Offset(0, 2))]), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(tr('Staff Full Name'), style: TextStyle(fontSize: 20, color: facilityDark)),
           const SizedBox(height: 6),

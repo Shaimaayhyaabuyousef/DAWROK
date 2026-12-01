@@ -8,6 +8,9 @@ import 'package:first_project/pages/citizen_settings_screen.dart';
 import 'package:first_project/pages/citizen_signup_screen.dart';
 import 'package:first_project/pages/employee_login_screen.dart';
 import 'package:first_project/pages/facility_add_staff_screen.dart';
+import 'package:first_project/pages/facility_queues_screen.dart';
+import 'package:first_project/pages/facility_scan_store.dart';
+import 'package:first_project/pages/facility_search_screen.dart';
 import 'package:first_project/pages/home_screen.dart';
 import 'package:first_project/pages/login.dart';
 import 'package:first_project/pages/onboarding.dart';
@@ -96,6 +99,29 @@ void main() {
     ),
     'add_staff': () => const FacilityAddStaffScreen(),
     'who_we_are': () => const WhoWeAreScreen(),
+    'facility_cards': () => Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              const QueueWaitSummary(count: 12, minutes: 25),
+              const SizedBox(height: 16),
+              FacilityVisitorCard(
+                visit: FacilityVisit(
+                  ticketNumber: 'ABC17',
+                  visitorName: 'سارة أحمد',
+                  maskedId: '•••• 8291',
+                  windowNumber: 2,
+                  queueId: 'q',
+                  estimatedMinutes: 15,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
   };
 
   for (final entry in screens.entries) {

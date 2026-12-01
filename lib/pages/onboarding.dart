@@ -97,7 +97,8 @@ class _OnboardingState extends State<Onboarding> {
                                               'login',
                                             ),
                                         style: TextButton.styleFrom(
-                                          foregroundColor: fg(Colors.black),
+                                          // Drawn over the light illustration.
+                                          foregroundColor: Colors.black,
                                         ),
                                         child: Text(tr('Skip')),
                                       ),

@@ -49,6 +49,20 @@ void main() {
     }
     await inter.load();
     await arabic.load();
+    // Material icons, so the pictures show icons instead of boxes.
+    final roots = [
+      Platform.environment['FLUTTER_ROOT'],
+      File(Platform.resolvedExecutable).parent.parent.parent.parent.parent.path,
+    ];
+    for (final root in roots.whereType<String>()) {
+      final f = File('$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+      if (f.existsSync()) {
+        final icons = FontLoader('MaterialIcons')
+          ..addFont(Future.value(ByteData.sublistView(f.readAsBytesSync())));
+        await icons.load();
+        break;
+      }
+    }
     AppLanguage.locale.value = const Locale('ar');
   });
   tearDownAll(() {

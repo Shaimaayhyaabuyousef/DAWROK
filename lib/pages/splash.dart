@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import 'dart:math' as math;
 
@@ -94,33 +95,12 @@ class _SplashState extends State<Splash> {
                                 ),
                               ),
                             ),
-                            const Positioned(
-                              top: 147,
-                              child: CustomPaint(
-                                size: Size.square(192),
-                                painter: _BrandMark(),
-                              ),
-                            ),
                             Positioned(
-                              top: 398,
-                              child: Text.rich(
-                                TextSpan(
-                                  text: tr('DAWROK '),
-                                  style: TextStyle(
-                                    color: Color(0xff1e293b),
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                  children: [
-                                    TextSpan(
-                                      text: '│ دَورْك',
-                                      style: TextStyle(
-                                        color: Color(0xFF2196F3),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                textDirection: TextDirection.ltr,
+                              top: 190,
+                              child: SvgPicture.asset(
+                                'assets/images/logo_wordmark.svg',
+                                width: 330,
+                                semanticsLabel: 'DAWROK',
                               ),
                             ),
                             const Positioned(
@@ -217,88 +197,4 @@ class _Dots extends StatelessWidget {
         ),
     ],
   );
-}
-
-class _BrandMark extends CustomPainter {
-  const _BrandMark();
-  @override
-  void paint(Canvas c, Size size) {
-    final p = Paint();
-    const center = Offset(96, 96);
-    for (final ring in [
-      (96.0, 0xffd4efff),
-      (95.0, 0x77e1f3ff),
-      (80.0, 0xaaffffff),
-      (64.0, 0xffddf1ff),
-      (63.0, 0xffffffff),
-    ]) {
-      c.drawCircle(center, ring.$1, p..color = Color(ring.$2));
-    }
-    void person(double x, double y, double r, Color color) {
-      c.drawCircle(Offset(x, y), r, p..color = color);
-      c.drawArc(
-        Rect.fromCenter(
-          center: Offset(x, y + r * 3.1),
-          width: r * 3.5,
-          height: r * 3.5,
-        ),
-        math.pi,
-        math.pi,
-        true,
-        p,
-      );
-    }
-
-    const blue = Color(0xFF2196F3), green = Color(0xff10b981);
-    for (var i = 0; i < 4; i++) {
-      person(
-        67,
-        61 + i * 20.5,
-        2.8 + i * .28,
-        [
-          const Color(0xffbbdefb),
-          const Color(0xff90caf9),
-          const Color(0xff42a5f5),
-          const Color(0xff0288d1),
-        ][i],
-      );
-    }
-    person(100, 89, 6, green);
-    c.drawPath(
-      Path()
-        ..moveTo(81, 64)
-        ..lineTo(96, 64)
-        ..quadraticBezierTo(128, 64, 128, 97)
-        ..lineTo(128, 127)
-        ..lineTo(81, 127),
-      Paint()
-        ..color = blue
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 12
-        ..strokeCap = StrokeCap.round,
-    );
-    c.drawPath(
-      Path()
-        ..moveTo(120, 131)
-        ..lineTo(139, 139)
-        ..lineTo(134, 121)
-        ..close(),
-      p..color = blue,
-    );
-    c.drawCircle(const Offset(109, 85), 5.5, p..color = Colors.white);
-    c.drawCircle(const Offset(109, 85), 4.2, p..color = green);
-    c.drawPath(
-      Path()
-        ..moveTo(107, 85)
-        ..lineTo(108.5, 86.5)
-        ..lineTo(111.5, 83),
-      Paint()
-        ..color = Colors.white
-        ..strokeWidth = 1.3
-        ..style = PaintingStyle.stroke,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_BrandMark oldDelegate) => false;
 }

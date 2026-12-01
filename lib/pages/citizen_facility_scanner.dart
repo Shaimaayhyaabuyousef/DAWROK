@@ -6,6 +6,7 @@ import 'center_details_screen.dart';
 import 'facility_qr.dart';
 import 'scanner_corners.dart';
 
+import 'package:first_project/theme/app_theme.dart';
 /// Opens the citizen camera to scan a facility's QR code, then shows that
 /// facility so the citizen can join one of its queues.
 Future<void> openFacilityScanner(BuildContext context) =>
@@ -73,7 +74,7 @@ class _CitizenFacilityScannerState extends State<CitizenFacilityScanner> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F1E33),
+      backgroundColor: bg(Color(0xFF0F1E33)),
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -91,7 +92,7 @@ class _CitizenFacilityScannerState extends State<CitizenFacilityScanner> {
                 child: Text(
                   tr('Camera unavailable. Allow camera access and try again.'),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white, fontSize: 15),
+                  style: TextStyle(color: fg(Colors.white), fontSize: 15),
                 ),
               ),
             ),
@@ -104,13 +105,13 @@ class _CitizenFacilityScannerState extends State<CitizenFacilityScanner> {
                   IconButton(
                     tooltip: tr('Back'),
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
+                    icon: Icon(Icons.arrow_back_ios_new, color: fg(Colors.white)),
                   ),
                   Expanded(
                     child: Text(
                       tr('Scan facility QR'),
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: fg(Colors.white),
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
                       ),
@@ -119,7 +120,7 @@ class _CitizenFacilityScannerState extends State<CitizenFacilityScanner> {
                   IconButton(
                     tooltip: tr('Flashlight'),
                     onPressed: () => _control(_camera.toggleTorch),
-                    icon: const Icon(Icons.flash_on_outlined, color: Colors.white),
+                    icon: Icon(Icons.flash_on_outlined, color: fg(Colors.white)),
                   ),
                 ],
               ),
@@ -134,13 +135,13 @@ class _CitizenFacilityScannerState extends State<CitizenFacilityScanner> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.55),
+                  color: bg(Colors.black).withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Text(
                   tr('Point the camera at the QR code shown at the facility to open it and join its queue.'),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.4),
+                  style: TextStyle(color: fg(Colors.white), fontSize: 14, height: 1.4),
                 ),
               ),
             ),

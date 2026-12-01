@@ -13,8 +13,9 @@ import '../models/citizen_registration_draft.dart';
 import 'citizen_pin_setup_screen.dart';
 import 'package:first_project/l10n/app_language.dart';
 
-const _primary = Color(0xFF2196F3);
-const _ink = Color(0xFF475870);
+import 'package:first_project/theme/app_theme.dart';
+Color get _primary => ac(Color(0xFF2196F3));
+Color get _ink => fg(Color(0xFF475870));
 
 /// Step 2 checks the front of the card locally before opening PIN setup.
 class CitizenIdVerificationScreen extends StatefulWidget {
@@ -149,7 +150,7 @@ class _CitizenIdVerificationScreenState
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
       decoration: BoxDecoration(
-        color: const Color(0xFFD7EFFB),
+        color: bg(Color(0xFFD7EFFB)),
         borderRadius: BorderRadius.circular(28),
       ),
       child: Row(
@@ -157,14 +158,14 @@ class _CitizenIdVerificationScreenState
         children: [
           Icon(
             Icons.verified_user_outlined,
-            color: Color(0xFF00699B),
+            color: fg(Color(0xFF00699B)),
             size: 19,
           ),
           SizedBox(width: 6),
           Text(
             tr('Step 2 of 3: Verification'),
             style: TextStyle(
-              color: Color(0xFF00699B),
+              color: fg(Color(0xFF00699B)),
               fontSize: 14,
               fontWeight: FontWeight.w600,
             ),
@@ -183,7 +184,7 @@ class _CitizenIdVerificationScreenState
           height: 7,
           margin: const EdgeInsetsDirectional.only(start: 4),
           decoration: BoxDecoration(
-            color: i < 2 ? _primary : const Color(0xFFCFEAF7),
+            color: i < 2 ? _primary : bg(Color(0xFFCFEAF7)),
             borderRadius: BorderRadius.circular(8),
           ),
         ),
@@ -195,7 +196,7 @@ class _CitizenIdVerificationScreenState
     return Container(
       height: 240,
       decoration: BoxDecoration(
-        color: const Color(0xFF081D2B),
+        color: bg(Color(0xFF081D2B)),
         borderRadius: BorderRadius.circular(20),
       ),
       clipBehavior: Clip.antiAlias,
@@ -207,19 +208,19 @@ class _CitizenIdVerificationScreenState
               _preview!,
               fit: BoxFit.contain,
               gaplessPlayback: false,
-              errorBuilder: (_, error, stack) => const Center(
-                child: Icon(Icons.broken_image, color: Colors.white),
+              errorBuilder: (_, error, stack) => Center(
+                child: Icon(Icons.broken_image, color: fg(Colors.white)),
               ),
             )
           else
             Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.badge_outlined, size: 82, color: Color(0xFFB9DEFA)),
+                Icon(Icons.badge_outlined, size: 82, color: fg(Color(0xFFB9DEFA))),
                 SizedBox(height: 8),
                 Text(
                   tr('Front of identity card'),
-                  style: TextStyle(color: Colors.white, fontSize: 16),
+                  style: TextStyle(color: fg(Colors.white), fontSize: 16),
                 ),
               ],
             ),
@@ -229,13 +230,13 @@ class _CitizenIdVerificationScreenState
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: bg(Colors.white),
                 borderRadius: BorderRadius.circular(25),
               ),
               child: Text(
                 tr('On-device visual check'),
                 style: TextStyle(
-                  color: Color(0xFF14527A),
+                  color: fg(Color(0xFF14527A)),
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                 ),
@@ -249,13 +250,13 @@ class _CitizenIdVerificationScreenState
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               decoration: BoxDecoration(
-                color: const Color(0xCC000000),
+                color: bg(Color(0xCC000000)),
                 borderRadius: BorderRadius.circular(24),
               ),
               child: Text(
                 tr('Avoid glare and direct reflections'),
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white, fontSize: 13),
+                style: TextStyle(color: fg(Colors.white), fontSize: 13),
               ),
             ),
           ),
@@ -278,9 +279,9 @@ class _CitizenIdVerificationScreenState
           icon: Icon(icon, size: 22),
           label: Text(tr(label), style: const TextStyle(fontSize: 14)),
           style: OutlinedButton.styleFrom(
-            foregroundColor: filled ? const Color(0xFF00699B) : _ink,
-            backgroundColor: filled ? const Color(0xFFDFF5FF) : Colors.white,
-            side: const BorderSide(color: Color(0xFFE9F0F4)),
+            foregroundColor: filled ? fg(Color(0xFF00699B)) : _ink,
+            backgroundColor: filled ? bg(Color(0xFFDFF5FF)) : bg(Colors.white),
+            side: BorderSide(color: bd(Color(0xFFE9F0F4))),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(30),
             ),
@@ -293,7 +294,7 @@ class _CitizenIdVerificationScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: bg(Colors.white),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsetsDirectional.fromSTEB(24, 8, 24, 26),
@@ -302,10 +303,10 @@ class _CitizenIdVerificationScreenState
               alignment: AlignmentDirectional.centerStart,
               child: IconButton(
                 onPressed: _busy ? null : _back,
-                icon: const Icon(
+                icon: Icon(
                   Icons.arrow_back_ios_new,
                   size: 27,
-                  color: Colors.black,
+                  color: fg(Colors.black),
                 ),
               ),
             ),
@@ -327,9 +328,9 @@ class _CitizenIdVerificationScreenState
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: bg(Colors.white),
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFF2F4F6)),
+                border: Border.all(color: bd(Color(0xFFF2F4F6))),
                 boxShadow: const [
                   BoxShadow(
                     color: Color(0x0C000000),

@@ -10,10 +10,11 @@ import 'package:image_picker/image_picker.dart';
 import '../services/citizen_preferences.dart';
 import 'package:first_project/l10n/app_language.dart';
 
-const _primary = Color(0xFF2196F3);
-const _sky = Color(0xFF4EAAF3);
-const _outline = Color(0xFFD9F0FF);
-const _ink = Color(0xFF344258);
+import 'package:first_project/theme/app_theme.dart';
+Color get _primary => ac(Color(0xFF2196F3));
+Color get _sky => ac(Color(0xFF4EAAF3));
+Color get _outline => bd(Color(0xFFD9F0FF));
+Color get _ink => fg(Color(0xFF344258));
 
 /// Citizen-only profile. It reads users/{uid} and updates editable fields only.
 /// Missing IDs can be added once to the private citizen_identity document.
@@ -254,7 +255,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 height: 146,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFFA5E1FF), width: 2),
+                  border: Border.all(color: bd(Color(0xFFA5E1FF)), width: 2),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: picture,
@@ -265,18 +266,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
               bottom: 7,
               child: Material(
                 color: _primary,
-                shape: const CircleBorder(
-                  side: BorderSide(color: Colors.white, width: 2),
+                shape: CircleBorder(
+                  side: BorderSide(color: bd(Colors.white), width: 2),
                 ),
                 elevation: 3,
                 child: InkWell(
                   onTap: _pickAvatar,
                   customBorder: const CircleBorder(),
-                  child: const SizedBox(
+                  child: SizedBox(
                     width: 43,
                     height: 43,
                     child: Icon(Icons.edit_outlined,
-                        color: Colors.white, size: 23),
+                        color: fg(Colors.white), size: 23),
                   ),
                 ),
               ),
@@ -287,17 +288,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _avatarFallback() => const ColoredBox(
-        color: Color(0xFFE6F6FF),
+  Widget _avatarFallback() => ColoredBox(
+        color: bg(Color(0xFFE6F6FF)),
         child: Center(
           child: Icon(Icons.person_outline, size: 88, color: _sky),
         ),
       );
 
   BoxDecoration _cardDecoration(bool dark) => BoxDecoration(
-        color: dark ? const Color(0xFF1C2A3E) : Colors.white,
+        color: dark ? bg(Color(0xFF1C2A3E)) : bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: dark ? const Color(0xFF34445A) : _outline),
+        border: Border.all(color: dark ? bd(Color(0xFF34445A)) : _outline),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: dark ? 0.08 : 0.045),
@@ -314,7 +315,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         prefixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: 30),
         hintText: tr('Tap to edit'),
         hintStyle: TextStyle(
-          color: dark ? Colors.white54 : const Color(0xFF9AA9BD),
+          color: dark ? fg(Colors.white54) : fg(Color(0xFF9AA9BD)),
           fontSize: 16,
         ),
         border: InputBorder.none,
@@ -331,7 +332,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     bool requiredField = false,
     TextInputType keyboard = TextInputType.text,
   }) {
-    final fg = dark ? Colors.white : _ink;
+    final inkC = dark ? ac(Colors.white) : _ink;
     return Container(
       constraints: const BoxConstraints(minHeight: 94),
       padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 14, 9),
@@ -343,13 +344,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Row(
             children: [
               Expanded(child: Text(tr(label), style: TextStyle(
-                fontSize: 14, fontWeight: FontWeight.w700, color: fg,
+                fontSize: 14, fontWeight: FontWeight.w700, color: inkC,
               ))),
               if (requiredField)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                   decoration: BoxDecoration(
-                    color: dark ? const Color(0xFF25455B) : const Color(0xFFF0F9FF),
+                    color: dark ? bg(Color(0xFF25455B)) : bg(Color(0xFFF0F9FF)),
                     borderRadius: BorderRadius.circular(7),
                   ),
                   child: Text(tr('Required'),
@@ -362,7 +363,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             controller: controller,
             enabled: !_saving,
             textAlignVertical: TextAlignVertical.center,
-            style: TextStyle(color: fg, fontSize: 16,
+            style: TextStyle(color: inkC, fontSize: 16,
               fontWeight: requiredField ? FontWeight.w600 : FontWeight.w500),
             keyboardType: keyboard,
             maxLines: 1,
@@ -370,14 +371,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           Divider(height: 1, thickness: requiredField ? 1.8 : 1,
             color: requiredField ? _primary :
-              (dark ? const Color(0xFF45536B) : const Color(0xFFDDE7F0))),
+              (dark ? ac(Color(0xFF45536B)) : ac(Color(0xFFDDE7F0)))),
         ],
       ),
     );
   }
 
   Widget _idCard(bool dark) {
-    final fg = dark ? Colors.white : _ink;
+    final inkC = dark ? ac(Colors.white) : _ink;
     final exists = (_originalId ?? '').isNotEmpty;
     return Container(
       constraints: const BoxConstraints(minHeight: 100),
@@ -389,7 +390,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           Row(children: [
             Expanded(child: Text(tr('ID'), style: TextStyle(
-              fontSize: 14, fontWeight: FontWeight.w700, color: fg))),
+              fontSize: 14, fontWeight: FontWeight.w700, color: inkC))),
             Icon(Icons.info_outline, color: _primary, size: 16),
             const SizedBox(width: 5),
             Text(tr('Not verified'), style: TextStyle(
@@ -398,9 +399,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 8),
           if (exists)
             Row(children: [
-              const Icon(Icons.badge_outlined, size: 19, color: Color(0xFF95A9C4)),
+              Icon(Icons.badge_outlined, size: 19, color: fg(Color(0xFF95A9C4))),
               const SizedBox(width: 7),
-              Expanded(child: Text(tr(_maskedId), style: TextStyle(color: fg, fontSize: 15))),
+              Expanded(child: Text(tr(_maskedId), style: TextStyle(color: inkC, fontSize: 15))),
               TextButton(onPressed: _copyId,
                 child: Text(tr('Copy'), style: TextStyle(color: _primary))),
             ])
@@ -412,16 +413,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               maxLengthEnforcement: MaxLengthEnforcement.enforced,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               enabled: !_saving,
-              style: TextStyle(color: fg, fontSize: 16),
+              style: TextStyle(color: inkC, fontSize: 16),
               decoration: _fieldDecoration(dark, icon: Icons.badge_outlined)
                   .copyWith(hintText: tr('Add your 9-digit ID once'), counterText: ''),
             ),
           if (_identityError != null) ...[
             const SizedBox(height: 3),
-            Text(tr(_identityError!), style: const TextStyle(
-              fontSize: 11, color: Color(0xFFCC4D34))),
+            Text(tr(_identityError!), style: TextStyle(
+              fontSize: 11, color: fg(Color(0xFFCC4D34)))),
           ],
-          const Divider(height: 1, color: Color(0xFFDDE7F0)),
+          Divider(height: 1, color: bd(Color(0xFFDDE7F0))),
         ],
       ),
     );
@@ -431,20 +432,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: CitizenPreferences.instance.darkMode,
-      builder: (context, dark, _) {
-        final bg = dark ? const Color(0xFF101B2A) : Colors.white;
-        final fg = dark ? Colors.white : _ink;
+      builder: (context, _, __) {
+        // The whole app now follows Settings > Appearance (AppTheme), so this
+        // screen draws its light design and lets the theme map it.
+        const dark = false;
+        final pageC = dark ? ac(Color(0xFF101B2A)) : ac(Colors.white);
+        final inkC = dark ? ac(Colors.white) : _ink;
         return Scaffold(
-          backgroundColor: bg,
+          backgroundColor: pageC,
           body: SafeArea(
             bottom: false,
             child: _loading
-                ? const Center(child: CircularProgressIndicator(color: _primary))
+                ? Center(child: CircularProgressIndicator(color: _primary))
                 : _error != null
                     ? Center(child: Padding(
                         padding: const EdgeInsets.all(25),
                         child: Text(tr(_error!), textAlign: TextAlign.center,
-                          style: TextStyle(color: fg)),
+                          style: TextStyle(color: inkC)),
                       ))
                     : Center(
                         child: ConstrainedBox(
@@ -459,7 +463,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   onPressed: () => Navigator.pushNamed(
                                     context, 'citizen_settings'),
                                   icon: Icon(Icons.settings_outlined,
-                                    size: 29, color: fg),
+                                    size: 29, color: inkC),
                                 ),
                               ),
                               const SizedBox(height: 14),
@@ -484,16 +488,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   onPressed: _saving ? null : _save,
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: _primary,
-                                    foregroundColor: Colors.white,
+                                    foregroundColor: fg(Colors.white),
                                     elevation: 2,
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                   ),
                                   child: _saving
-                                      ? const SizedBox(width: 21, height: 21,
+                                      ? SizedBox(width: 21, height: 21,
                                           child: CircularProgressIndicator(
-                                            strokeWidth: 2.5, color: Colors.white))
+                                            strokeWidth: 2.5, color: fg(Colors.white)))
                                       : Text(tr('Save Changes'),
                                           style: TextStyle(fontSize: 18,
                                             fontWeight: FontWeight.w600)),

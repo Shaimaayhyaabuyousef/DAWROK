@@ -10,10 +10,11 @@ import '../services/report_photo.dart';
 import '../services/report_dictation.dart';
 import 'package:first_project/l10n/app_language.dart';
 
-const _blue = Color(0xFF2196F3);
-const _ink = Color(0xFF202C3E);
-const _muted = Color(0xFF94A5BF);
-const _line = Color(0xFFDDF2FF);
+import 'package:first_project/theme/app_theme.dart';
+Color get _blue => ac(Color(0xFF2196F3));
+Color get _ink => fg(Color(0xFF202C3E));
+Color get _muted => fg(Color(0xFF94A5BF));
+Color get _line => bd(Color(0xFFDDF2FF));
 
 /// Shared by citizens, facility owners and employees; permissions come from Firebase.
 class ReportScreen extends StatefulWidget {
@@ -84,7 +85,7 @@ class _ReportScreenState extends State<ReportScreen> {
   Future<void> _chooseKind() async {
     final result = await showModalBottomSheet<ReportKind>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: bg(Colors.white),
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -97,13 +98,13 @@ class _ReportScreenState extends State<ReportScreen> {
               ),
             ),
             ListTile(
-              leading: const Icon(Icons.bug_report_outlined, color: _blue),
+              leading: Icon(Icons.bug_report_outlined, color: _blue),
               title: Text(tr('Report an issue with the app')),
               onTap: () => Navigator.pop(context, ReportKind.app),
             ),
             if (_author!.role == ReporterRole.citizen)
               ListTile(
-                leading: const Icon(Icons.storefront_outlined, color: _blue),
+                leading: Icon(Icons.storefront_outlined, color: _blue),
                 title: Text(tr('Facility Report')),
                 onTap: () => Navigator.pop(context, ReportKind.facility),
               ),
@@ -123,7 +124,7 @@ class _ReportScreenState extends State<ReportScreen> {
     final selected = await showModalBottomSheet<ReportFacility>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: bg(Colors.white),
       builder: (_) => _FacilityPicker(repository: _repository),
     );
     if (selected != null && mounted) setState(() => _facility = selected);
@@ -270,24 +271,24 @@ class _ReportScreenState extends State<ReportScreen> {
   );
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.white,
+    backgroundColor: bg(Colors.white),
     appBar: AppBar(
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.white,
+      backgroundColor: bg(Colors.white),
+      surfaceTintColor: bg(Colors.white),
       centerTitle: true,
       leading: IconButton(
         tooltip: tr('Back'),
         onPressed: _busy ? null : () => Navigator.maybePop(context),
-        icon: const Icon(
+        icon: Icon(
           Icons.arrow_back_ios_new,
-          color: Colors.black,
+          color: fg(Colors.black),
           size: 24,
         ),
       ),
       title: Text(
         tr('Report'),
         style: TextStyle(
-          color: Color(0xFF64B9FA),
+          color: fg(Color(0xFF64B9FA)),
           fontSize: 22,
           fontWeight: FontWeight.w400,
         ),
@@ -335,11 +336,11 @@ class _ReportScreenState extends State<ReportScreen> {
                   height: 44,
                   decoration: _panel(
                     radius: 12,
-                    color: const Color(0xFFF0FAFF),
+                    color: bg(Color(0xFFF0FAFF)),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.storefront_outlined,
-                    color: Color(0xFF008FD4),
+                    color: fg(Color(0xFF008FD4)),
                     size: 25,
                   ),
                 ),
@@ -347,7 +348,7 @@ class _ReportScreenState extends State<ReportScreen> {
                 Expanded(
                   child: Text(
                     tr(_label),
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _ink,
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
@@ -355,9 +356,9 @@ class _ReportScreenState extends State<ReportScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                const CircleAvatar(
+                CircleAvatar(
                   radius: 16,
-                  backgroundColor: Color(0xFFF7F9FB),
+                  backgroundColor: bg(Color(0xFFF7F9FB)),
                   child: Icon(Icons.keyboard_arrow_down, color: _muted),
                 ),
               ],
@@ -372,7 +373,7 @@ class _ReportScreenState extends State<ReportScreen> {
           child: Text(
             tr('FACILITY NAME'),
             style: TextStyle(
-              color: Color(0xFF39485F),
+              color: fg(Color(0xFF39485F)),
               fontSize: 13,
               fontWeight: FontWeight.w600,
             ),
@@ -391,7 +392,7 @@ class _ReportScreenState extends State<ReportScreen> {
               child: Text(
                 tr(_facility?.name ?? 'facility name'),
                 style: TextStyle(
-                  color: _facility == null ? Colors.grey : _ink,
+                  color: _facility == null ? fg(Colors.grey) : _ink,
                   fontSize: 14,
                 ),
               ),
@@ -411,13 +412,13 @@ class _ReportScreenState extends State<ReportScreen> {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF39485F),
+                  color: fg(Color(0xFF39485F)),
                 ),
               ),
             ),
             Text(
               tr('${_description.text.runes.length} / 500'),
-              style: const TextStyle(
+              style: TextStyle(
                 color: _muted,
                 fontSize: 11,
                 letterSpacing: 1,
@@ -460,7 +461,7 @@ class _ReportScreenState extends State<ReportScreen> {
                   }),
                 ],
                 textAlignVertical: TextAlignVertical.top,
-                style: const TextStyle(color: _ink, fontSize: 15, height: 1.5),
+                style: TextStyle(color: _ink, fontSize: 15, height: 1.5),
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   border: InputBorder.none,
@@ -469,8 +470,8 @@ class _ReportScreenState extends State<ReportScreen> {
                   hintText: trOpt(_kind == ReportKind.app
                       ? 'Please describe the issue you experienced with the app in detail...'
                       : 'Please describe the incident, distribution delay, or facility irregularity in detail...'),
-                  hintStyle: const TextStyle(
-                    color: Color(0xFF9DAEC7),
+                  hintStyle: TextStyle(
+                    color: fg(Color(0xFF9DAEC7)),
                     fontSize: 15,
                     height: 1.5,
                   ),
@@ -498,14 +499,14 @@ class _ReportScreenState extends State<ReportScreen> {
                           ? null
                           : () => setState(() => _photo = null),
                       style: IconButton.styleFrom(
-                        backgroundColor: Colors.white,
+                        backgroundColor: bg(Colors.white),
                       ),
                       icon: const Icon(Icons.close),
                     ),
                   ),
                 ],
               ),
-            const Divider(color: Color(0xFFEDF3F9), height: 20),
+            Divider(color: bd(Color(0xFFEDF3F9)), height: 20),
             Row(
               children: [
                 OutlinedButton.icon(
@@ -519,9 +520,9 @@ class _ReportScreenState extends State<ReportScreen> {
                         : 'Change Photo'),
                   ),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF008FD4),
-                    backgroundColor: const Color(0xFFF0FAFF),
-                    side: const BorderSide(color: _line),
+                    foregroundColor: fg(Color(0xFF008FD4)),
+                    backgroundColor: bg(Color(0xFFF0FAFF)),
+                    side: BorderSide(color: _line),
                     padding: const EdgeInsets.symmetric(horizontal: 11),
                     minimumSize: const Size(0, 30),
                     shape: RoundedRectangleBorder(
@@ -565,12 +566,12 @@ class _ReportScreenState extends State<ReportScreen> {
               width: 29,
               height: 29,
               decoration: BoxDecoration(
-                color: const Color(0xFFF0FAFF),
+                color: bg(Color(0xFFF0FAFF)),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.visibility_off_outlined,
-                color: Color(0xFF008FD4),
+                color: fg(Color(0xFF008FD4)),
                 size: 19,
               ),
             ),
@@ -579,7 +580,7 @@ class _ReportScreenState extends State<ReportScreen> {
               child: Text(
                 tr('Report Anonymously'),
                 style: TextStyle(
-                  color: Color(0xFF39485F),
+                  color: fg(Color(0xFF39485F)),
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                 ),
@@ -590,7 +591,7 @@ class _ReportScreenState extends State<ReportScreen> {
               child: Switch(
                 value: _anonymous,
                 activeTrackColor: _blue,
-                activeThumbColor: Colors.white,
+                activeThumbColor: fg(Colors.white),
                 onChanged: _locked
                     ? null
                     : (value) => setState(() => _anonymous = value),
@@ -612,7 +613,7 @@ class _ReportScreenState extends State<ReportScreen> {
           padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 14, 0),
           child: Text(
             tr(_error!),
-            style: const TextStyle(color: Color(0xFFB42318), fontSize: 12),
+            style: TextStyle(color: fg(Color(0xFFB42318)), fontSize: 12),
           ),
         ),
       SizedBox(height: _anonymous ? 10 : 40),
@@ -631,8 +632,8 @@ class _ReportScreenState extends State<ReportScreen> {
         child: FilledButton(
           onPressed: _locked ? null : _send,
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF49AAF2),
-            foregroundColor: Colors.white,
+            backgroundColor: bg(Color(0xFF49AAF2)),
+            foregroundColor: fg(Colors.white),
             minimumSize: const Size.fromHeight(53),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
@@ -650,12 +651,12 @@ class _ReportScreenState extends State<ReportScreen> {
               ),
               const SizedBox(width: 10),
               if (_busy)
-                const SizedBox(
+                SizedBox(
                   width: 18,
                   height: 18,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: Colors.white,
+                    color: fg(Colors.white),
                   ),
                 )
               else
@@ -671,7 +672,7 @@ class _ReportScreenState extends State<ReportScreen> {
     child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Icon(Icons.check_circle_outline, size: 56, color: _blue),
+        Icon(Icons.check_circle_outline, size: 56, color: _blue),
         const SizedBox(height: 20),
         Text(
           tr('Report sent successfully'),

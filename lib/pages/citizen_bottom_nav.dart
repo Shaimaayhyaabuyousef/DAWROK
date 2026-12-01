@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:first_project/l10n/app_language.dart';
 
+import 'package:first_project/theme/app_theme.dart';
 class CitizenBottomNav extends StatelessWidget {
   const CitizenBottomNav({
     super.key,
@@ -26,13 +27,13 @@ class CitizenBottomNav extends StatelessWidget {
       Icons.tune_rounded,
       Icons.person_rounded,
     ];
-    final blue = dark ? const Color(0xff75c9ff) : const Color(0xff008edd);
+    final blue = dark ? ac(Color(0xff75c9ff)) : ac(Color(0xff008edd));
     return Material(
-      color: dark ? const Color(0xff172437) : Colors.white,
+      color: dark ? bg(Color(0xff172437)) : bg(Colors.white),
       shape: RoundedRectangleBorder(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
         side: BorderSide(
-          color: dark ? const Color(0xff34445a) : const Color(0xffeff3f6),
+          color: dark ? bd(Color(0xff34445a)) : bd(Color(0xffeff3f6)),
         ),
       ),
       child: SafeArea(
@@ -62,8 +63,8 @@ class CitizenBottomNav extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: active
                                 ? (dark
-                                      ? const Color(0xff25455b)
-                                      : const Color(0xffe5f6ff))
+                                      ? ac(Color(0xff25455b))
+                                      : ac(Color(0xffe5f6ff)))
                                 : null,
                             borderRadius: BorderRadius.circular(20),
                           ),

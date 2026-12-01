@@ -3,15 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:first_project/l10n/app_language.dart';
 
+import 'package:first_project/theme/app_theme.dart';
 /// One look for every "are you sure?" question and every success message in
 /// the app: a centred card, blue for a normal action, red for one that
 /// removes or cancels something, and green for success.
-const _blue = Color(0xFF2196F3);
-const _red = Color(0xFFE53935);
-const successGreen = Color(0xFF2E7D32);
-const _successSoft = Color(0xFFE8F5E9);
-const _ink = Color(0xFF0F1E33);
-const _muted = Color(0xFF5B6B82);
+Color get _blue => ac(Color(0xFF2196F3));
+Color get _red => ac(Color(0xFFE53935));
+Color get successGreen => ac(Color(0xFF2E7D32));
+Color get _successSoft => bg(Color(0xFFE8F5E9));
+Color get _ink => fg(Color(0xFF0F1E33));
+Color get _muted => fg(Color(0xFF5B6B82));
 
 /// Asks before an action. Returns true only when the user taps confirm;
 /// cancelling, tapping outside or the back button all return false.
@@ -31,7 +32,7 @@ Future<bool> confirmAction(
     builder: (c) => Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 28),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-      backgroundColor: Colors.white,
+      backgroundColor: bg(Colors.white),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 380),
         child: Padding(
@@ -52,7 +53,7 @@ Future<bool> confirmAction(
               Text(
                 tr(title),
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   color: _ink,
                   fontSize: 19,
                   fontWeight: FontWeight.w700,
@@ -64,7 +65,7 @@ Future<bool> confirmAction(
                 Text(
                   tr(message),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: _muted, fontSize: 14.5, height: 1.5),
+                  style: TextStyle(color: _muted, fontSize: 14.5, height: 1.5),
                 ),
               ],
               const SizedBox(height: 22),
@@ -77,7 +78,7 @@ Future<bool> confirmAction(
                         onPressed: () => Navigator.pop(c, false),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: _muted,
-                          side: const BorderSide(color: Color(0xFFD5DEE9)),
+                          side: BorderSide(color: bd(Color(0xFFD5DEE9))),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),
@@ -97,7 +98,7 @@ Future<bool> confirmAction(
                         onPressed: () => Navigator.pop(c, true),
                         style: FilledButton.styleFrom(
                           backgroundColor: color,
-                          foregroundColor: Colors.white,
+                          foregroundColor: fg(Colors.white),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),
@@ -145,7 +146,7 @@ Future<void> showSuccess(
       child: GestureDetector(
         onTap: () => Navigator.of(c).pop(),
         child: Material(
-          color: Colors.white,
+          color: bg(Colors.white),
           borderRadius: BorderRadius.circular(26),
           child: Container(
             width: 300,
@@ -161,15 +162,15 @@ Future<void> showSuccess(
                   child: Container(
                     width: 84,
                     height: 84,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: _successSoft,
                       shape: BoxShape.circle,
                     ),
-                    child: const Center(
+                    child: Center(
                       child: CircleAvatar(
                         radius: 30,
                         backgroundColor: successGreen,
-                        child: Icon(Icons.check_rounded, color: Colors.white, size: 38),
+                        child: Icon(Icons.check_rounded, color: fg(Colors.white), size: 38),
                       ),
                     ),
                   ),
@@ -178,7 +179,7 @@ Future<void> showSuccess(
                 Text(
                   tr(message),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: successGreen,
                     fontSize: 19,
                     fontWeight: FontWeight.w700,
@@ -190,7 +191,7 @@ Future<void> showSuccess(
                   Text(
                     tr(detail),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: _muted, fontSize: 14, height: 1.5),
+                    style: TextStyle(color: _muted, fontSize: 14, height: 1.5),
                   ),
                 ],
               ],

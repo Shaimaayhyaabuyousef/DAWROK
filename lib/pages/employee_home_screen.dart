@@ -10,10 +10,11 @@ import 'employee_scanner_screen.dart';
 import 'employee_profile_screen.dart';
 import 'package:first_project/l10n/app_language.dart';
 
-const _blue = Color(0xFF2196F3);
-const _ink = Color(0xFF27344D);
-const _muted = Color(0xFF899BB4);
-const _outline = Color(0xFFE0E9F2);
+import 'package:first_project/theme/app_theme.dart';
+Color get _blue => ac(Color(0xFF2196F3));
+Color get _ink => fg(Color(0xFF27344D));
+Color get _muted => fg(Color(0xFF899BB4));
+Color get _outline => bd(Color(0xFFE0E9F2));
 
 /// Two-tab staff workspace, matching the supplied employee-home reference.
 /// The facility's operational controls and owner screens are unchanged.
@@ -58,7 +59,7 @@ class _EmployeeHomeScreenState extends State<EmployeeHomeScreen> {
   Widget _card(Widget child) => Container(
     padding: const EdgeInsets.all(17),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: bg(Colors.white),
       border: Border.all(color: _outline),
       borderRadius: BorderRadius.circular(17),
       boxShadow: const [
@@ -134,7 +135,7 @@ class _EmployeeHomeScreenState extends State<EmployeeHomeScreen> {
 
         return WorkspaceStyle(
           child: Scaffold(
-            backgroundColor: Colors.white,
+            backgroundColor: bg(Colors.white),
             body: _tab == 1
                 ? const EmployeeProfileScreen(embedded: true)
                 : SafeArea(child: _homeTab(fid, m)),
@@ -142,8 +143,8 @@ class _EmployeeHomeScreenState extends State<EmployeeHomeScreen> {
               top: false,
               child: Container(
                 height: 54,
-                decoration: const BoxDecoration(
-                  color: Colors.white,
+                decoration: BoxDecoration(
+                  color: bg(Colors.white),
                   border: Border(top: BorderSide(color: _outline)),
                   borderRadius: BorderRadius.vertical(top: Radius.circular(17)),
                 ),
@@ -163,7 +164,7 @@ class _EmployeeHomeScreenState extends State<EmployeeHomeScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: _tab == index ? const Color(0xFFE6F7FF) : Colors.white,
+            color: _tab == index ? bg(Color(0xFFE6F7FF)) : bg(Colors.white),
             borderRadius: BorderRadius.circular(35),
           ),
           child: Row(
@@ -175,7 +176,7 @@ class _EmployeeHomeScreenState extends State<EmployeeHomeScreen> {
               ),
               if (_tab == index) ...[
                 const SizedBox(width: 6),
-                Text(tr(label), style: const TextStyle(fontSize: 13, color: _blue)),
+                Text(tr(label), style: TextStyle(fontSize: 13, color: _blue)),
               ],
             ],
           ),
@@ -286,7 +287,7 @@ class _EmployeeHomeScreenState extends State<EmployeeHomeScreen> {
                           CircleAvatar(
                             radius: 4,
                             backgroundColor: online
-                                ? const Color(0xFF14B889)
+                                ? bg(Color(0xFF14B889))
                                 : Colors.orange,
                           ),
                           const SizedBox(width: 12),
@@ -296,7 +297,7 @@ class _EmployeeHomeScreenState extends State<EmployeeHomeScreen> {
                               fontSize: 13,
                               letterSpacing: 1,
                               color: online
-                                  ? const Color(0xFF00A47A)
+                                  ? fg(Color(0xFF00A47A))
                                   : Colors.orange,
                             ),
                           ),
@@ -313,13 +314,13 @@ class _EmployeeHomeScreenState extends State<EmployeeHomeScreen> {
                                   width: 48,
                                   height: 48,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFEDF9FF),
+                                    color: bg(Color(0xFFEDF9FF)),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                      color: const Color(0xFFCCECFF),
+                                      color: bd(Color(0xFFCCECFF)),
                                     ),
                                   ),
-                                  child: const Center(
+                                  child: Center(
                                     child: WorkspaceIcon(
                                       'facility',
                                       color: _blue,
@@ -346,7 +347,7 @@ class _EmployeeHomeScreenState extends State<EmployeeHomeScreen> {
                                           SizedBox(width: 7),
                                           WorkspaceIcon(
                                             'verified',
-                                            color: Color(0xFF00A97F),
+                                            color: fg(Color(0xFF00A97F)),
                                           ),
                                         ],
                                       ),
@@ -354,7 +355,7 @@ class _EmployeeHomeScreenState extends State<EmployeeHomeScreen> {
                                       Text(
                                         tr(facilityData['name'] as String? ??
                                             'Facility'),
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           color: _ink,
                                           fontWeight: FontWeight.w700,
                                           fontSize: 16,
@@ -365,30 +366,30 @@ class _EmployeeHomeScreenState extends State<EmployeeHomeScreen> {
                                 ),
                               ],
                             ),
-                            const Divider(height: 27, color: _outline),
+                            Divider(height: 27, color: _outline),
                             SizedBox(width: double.infinity, child: Wrap(
                               alignment: WrapAlignment.spaceBetween, spacing: 8, runSpacing: 4,
                               children: [
                                 Text(tr('Zone: ${facilityData['address'] ?? 'Not specified'}'),
-                                  style: const TextStyle(color: Color(0xFF687C99), fontSize: 12)),
+                                  style: TextStyle(color: fg(Color(0xFF687C99)), fontSize: 12)),
                                 if (q != null)
                                   Text(
                                     tr('Hours: ${QueueSchedule.clock(start)} - ${QueueSchedule.clock(end)}'),
-                                    style: const TextStyle(
-                                      color: Color(0xFF008DDB),
+                                    style: TextStyle(
+                                      color: fg(Color(0xFF008DDB)),
                                       fontSize: 11,
                                     ),
                                   ),
                               ],
                             )),
-                            const Divider(height: 28, color: _outline),
+                            Divider(height: 28, color: _outline),
                             _stat(
                               'served',
                               'Served Today',
                               '$served',
                               'beneficiaries',
                             ),
-                            const Divider(height: 22, color: _outline),
+                            Divider(height: 22, color: _outline),
                             _stat(
                               'waiting',
                               'In Waiting Queue',
@@ -404,7 +405,7 @@ class _EmployeeHomeScreenState extends State<EmployeeHomeScreen> {
                         child: Text(
                           tr('the teller'),
                           style: TextStyle(
-                            color: Color(0xFF384962),
+                            color: fg(Color(0xFF384962)),
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                           ),
@@ -418,9 +419,9 @@ class _EmployeeHomeScreenState extends State<EmployeeHomeScreen> {
                               height: 36,
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(13),
-                                color: const Color(0xFFF0F4F8),
+                                color: bg(Color(0xFFF0F4F8)),
                               ),
-                              child: const Center(
+                              child: Center(
                                 child: WorkspaceIcon('teller', color: _blue),
                               ),
                             ),
@@ -430,7 +431,7 @@ class _EmployeeHomeScreenState extends State<EmployeeHomeScreen> {
                                 q == null
                                     ? tr('Awaiting a vacant service position')
                                     : "${tr(assignment?['windowNumber'] == 0 ? 'Direct service' : 'Counter ${assignment?['windowNumber']}')} – ${tr('${q.data()['service'] ?? 'Queue'}')}",
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   color: _ink,
                                 ),
@@ -470,8 +471,8 @@ class _EmployeeHomeScreenState extends State<EmployeeHomeScreen> {
                             style: OutlinedButton.styleFrom(
                               minimumSize: const Size(0, 48),
                               foregroundColor: _blue,
-                              backgroundColor: const Color(0xfffafbfd),
-                              side: const BorderSide(color: _outline),
+                              backgroundColor: bg(Color(0xfffafbfd)),
+                              side: BorderSide(color: _outline),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
@@ -495,7 +496,7 @@ class _EmployeeHomeScreenState extends State<EmployeeHomeScreen> {
       WorkspaceIcon(asset, color: asset == 'waiting' ? Colors.orange : _blue),
       const SizedBox(width: 8),
       Expanded(
-        child: Text(tr(title), style: const TextStyle(fontSize: 12, color: _muted)),
+        child: Text(tr(title), style: TextStyle(fontSize: 12, color: _muted)),
       ),
       Flexible(
         child: Text.rich(
@@ -503,7 +504,7 @@ class _EmployeeHomeScreenState extends State<EmployeeHomeScreen> {
             children: [
               TextSpan(
                 text: count,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
                   color: _ink,
@@ -511,7 +512,7 @@ class _EmployeeHomeScreenState extends State<EmployeeHomeScreen> {
               ),
               TextSpan(
                 text: ' ${tr(suffix)}',
-                style: const TextStyle(fontSize: 12, color: _muted),
+                style: TextStyle(fontSize: 12, color: _muted),
               ),
             ],
           ),

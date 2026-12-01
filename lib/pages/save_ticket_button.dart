@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:first_project/l10n/app_language.dart';
+import 'package:first_project/theme/app_theme.dart';
 
 /// Saves a picture of the ticket card to the phone's gallery
 /// (Pictures/DAWROK on Android). Where the gallery cannot be written
@@ -30,8 +31,28 @@ class _SaveTicketButtonState extends State<SaveTicketButton> {
   static const _blue = Color(0xFF2196F3);
   bool _saving = false;
 
-  /// The card on a soft margin, so the saved picture looks like a ticket.
+  /// The saved ticket is always the light design, also in dark mode.
   Future<Uint8List> _ticketPng() async {
+    if (!AppTheme.isDark) return _drawTicketPng();
+    void rebuild(Element el) {
+      el.markNeedsBuild();
+      el.visitChildren(rebuild);
+    }
+    final ctx = widget.cardKey.currentContext;
+    AppTheme.forceLight = true;
+    try {
+      if (ctx is Element) rebuild(ctx);
+      await WidgetsBinding.instance.endOfFrame;
+      return await _drawTicketPng();
+    } finally {
+      AppTheme.forceLight = false;
+      final again = widget.cardKey.currentContext;
+      if (again is Element) rebuild(again);
+    }
+  }
+
+  /// The card on a soft margin, so the saved picture looks like a ticket.
+  Future<Uint8List> _drawTicketPng() async {
     final card =
         widget.cardKey.currentContext?.findRenderObject()
             as RenderRepaintBoundary?;

@@ -8,6 +8,7 @@ import 'facility_add_staff_screen.dart';
 import 'facility_staff_code_dialog.dart';
 import 'package:first_project/l10n/app_language.dart';
 
+import 'package:first_project/theme/app_theme.dart';
 class FacilityStaffScreen extends StatefulWidget {
   const FacilityStaffScreen({super.key});
 
@@ -33,7 +34,7 @@ class _FacilityStaffScreenState extends State<FacilityStaffScreen> {
   }
 
   @override Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.white,
+    backgroundColor: bg(Colors.white),
     body: SafeArea(bottom: false, child: AnimatedBuilder(
       animation: FacilityStaffStore.instance,
       builder: (context, _) {
@@ -66,7 +67,7 @@ class _FacilityStaffScreenState extends State<FacilityStaffScreen> {
 
   Widget _addButton(BuildContext context) => SizedBox(height: 54, child: ElevatedButton.icon(
     onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FacilityAddStaffScreen())),
-    style: ElevatedButton.styleFrom(backgroundColor: facilityBlue, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+    style: ElevatedButton.styleFrom(backgroundColor: facilityBlue, foregroundColor: fg(Colors.white), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
     icon: const Icon(Icons.add_circle_outline, size: 24), label: Text(tr('Add Staff Member'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600))));
 
   Future<void> _write(BuildContext context, Future<void> Function() action, {
@@ -114,25 +115,25 @@ class _FacilityStaffScreenState extends State<FacilityStaffScreen> {
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 10, 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0F9FF),
-        border: Border.all(color: const Color(0xFFBDE6FF)),
+        color: bg(Color(0xFFF0F9FF)),
+        border: Border.all(color: bd(Color(0xFFBDE6FF))),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Icon(Icons.key_outlined, color: Color(0xFF008DD8), size: 18),
+          Icon(Icons.key_outlined, color: fg(Color(0xFF008DD8)), size: 18),
           const SizedBox(width: 7),
           Expanded(child: Text(tr('Employee Link Code'),
               style: TextStyle(color: facilityDark,
                 fontWeight: FontWeight.w600, fontSize: 13))),
           Text(tr(expired ? 'Expired' : 'Valid for 24h'),
             style: TextStyle(fontSize: 11,
-              color: expired ? Colors.redAccent : const Color(0xFF007CB2))),
+              color: expired ? Colors.redAccent : fg(Color(0xFF007CB2)))),
         ]),
         const SizedBox(height: 8),
         Row(children: [
           Expanded(child: SelectableText(tr(code),
-            style: const TextStyle(color: facilityDark,
+            style: TextStyle(color: facilityDark,
               fontWeight: FontWeight.bold, fontSize: 15))),
           IconButton(
             tooltip: tr('Copy employee link code'),
@@ -145,8 +146,8 @@ class _FacilityStaffScreenState extends State<FacilityStaffScreen> {
                 );
               }
             },
-            icon: const Icon(Icons.copy_outlined,
-              color: Color(0xFF008DD8), size: 21),
+            icon: Icon(Icons.copy_outlined,
+              color: fg(Color(0xFF008DD8)), size: 21),
           ),
         ]),
         if (expired)
@@ -159,40 +160,40 @@ class _FacilityStaffScreenState extends State<FacilityStaffScreen> {
   Widget _staffCard(BuildContext context, FacilityStaff s) {
     final isPending = s.state == StaffState.pending;
     final active = s.state == StaffState.active;
-    return Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: Colors.white,
-      border: Border.all(color: const Color(0xFFE0E9F1)), borderRadius: BorderRadius.circular(20),
+    return Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: bg(Colors.white),
+      border: Border.all(color: bd(Color(0xFFE0E9F1))), borderRadius: BorderRadius.circular(20),
       boxShadow: const [BoxShadow(color: Color(0x0C2A5C86), blurRadius: 9, offset: Offset(0, 5))]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(tr(s.name), style: const TextStyle(color: facilityDark, fontSize: 17, fontWeight: FontWeight.bold)),
+            Text(tr(s.name), style: TextStyle(color: facilityDark, fontSize: 17, fontWeight: FontWeight.bold)),
             const SizedBox(height: 5),
             if (!isPending) Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 10, children: [
-              Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3), decoration: BoxDecoration(color: active ? const Color(0xFFECFFF4) : const Color(0xFFFFF3E6), border: Border.all(color: active ? const Color(0xFF9EF4C8) : const Color(0xFFFFD9A2)), borderRadius: BorderRadius.circular(5)), child: Text(tr(active ? 'Active' : 'Stopped'), style: TextStyle(color: active ? const Color(0xFF008A60) : const Color(0xFFD57A00), fontSize: 12))),
-              Text(tr(s.window), style: const TextStyle(color: Color(0xFF60738E), fontSize: 13)),
+              Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3), decoration: BoxDecoration(color: active ? bg(Color(0xFFECFFF4)) : bg(Color(0xFFFFF3E6)), border: Border.all(color: active ? bd(Color(0xFF9EF4C8)) : bd(Color(0xFFFFD9A2))), borderRadius: BorderRadius.circular(5)), child: Text(tr(active ? 'Active' : 'Stopped'), style: TextStyle(color: active ? fg(Color(0xFF008A60)) : fg(Color(0xFFD57A00)), fontSize: 12))),
+              Text(tr(s.window), style: TextStyle(color: fg(Color(0xFF60738E)), fontSize: 13)),
             ]),
           ])),
-          Container(height: 65, width: 65, decoration: BoxDecoration(color: const Color(0xFFE2F4FF), border: Border.all(color: const Color(0xFFA7E3FF), width: 2), borderRadius: BorderRadius.circular(12)), child: Center(child: Text(tr(_initials(s.name)), style: const TextStyle(fontSize: 21, color: Color(0xFF008FD3))))),
+          Container(height: 65, width: 65, decoration: BoxDecoration(color: bg(Color(0xFFE2F4FF)), border: Border.all(color: bd(Color(0xFFA7E3FF)), width: 2), borderRadius: BorderRadius.circular(12)), child: Center(child: Text(tr(_initials(s.name)), style: TextStyle(fontSize: 21, color: fg(Color(0xFF008FD3)))))),
         ]),
         const SizedBox(height: 10),
-        Text(tr(s.description.isNotEmpty ? s.description : _roleDescription(s.role)), style: const TextStyle(color: Color(0xFF485971), height: 1.55, fontSize: 13)),
-        const Divider(height: 25, color: Color(0xFFE5EBF1)),
+        Text(tr(s.description.isNotEmpty ? s.description : _roleDescription(s.role)), style: TextStyle(color: fg(Color(0xFF485971)), height: 1.55, fontSize: 13)),
+        Divider(height: 25, color: bd(Color(0xFFE5EBF1))),
         if (isPending) ...[
           if (s.linkCode != null) _inviteCard(context, s),
           if (s.hasJoinRequest) ...[
             if (s.requesterPhone != null) Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(tr('Request from: ${s.requesterPhone}'),
-                style: const TextStyle(fontSize: 12, color: facilityMuted))),
+                style: TextStyle(fontSize: 12, color: facilityMuted))),
             Row(mainAxisAlignment: MainAxisAlignment.end, children: [
               _action('Reject', Icons.cancel_outlined,
-                const Color(0xFFEB2856), const Color(0xFFFFF1F3),
+                ac(Color(0xFFEB2856)), ac(Color(0xFFFFF1F3)),
                 () => _write(context, () => FacilityStaffStore.instance.reject(s),
                   ask: 'Reject this join request?', confirmLabel: 'Reject', destructive: true,
                   icon: Icons.person_off_outlined, done: 'Request rejected')),
               const SizedBox(width: 8),
               _action('Accept', Icons.check_circle_outline,
-                const Color(0xFF6FAE34), const Color(0xFFE8F4D9),
+                ac(Color(0xFF6FAE34)), ac(Color(0xFFE8F4D9)),
                 () => _write(context, () => FacilityStaffStore.instance.approve(s),
                   ask: 'Accept this employee?', askDetail: s.name, confirmLabel: 'Accept',
                   icon: Icons.how_to_reg_outlined, done: 'Employee accepted successfully')),
@@ -203,18 +204,18 @@ class _FacilityStaffScreenState extends State<FacilityStaffScreen> {
             const SizedBox(height: 9),
             Align(alignment: AlignmentDirectional.centerEnd,
               child: _action(s.linkCode == null ? 'New Code' : 'Regenerate Code', Icons.key_outlined,
-                const Color(0xFF007AB6), const Color(0xFFE8F5FF),
+                ac(Color(0xFF007AB6)), ac(Color(0xFFE8F5FF)),
                 () => _reissue(context, s))),
           ],
         ]
         else ...[
           Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-            _action('Delete', Icons.delete_outline, const Color(0xFFEB2856), const Color(0xFFFFF1F3), () async {
+            _action('Delete', Icons.delete_outline, ac(Color(0xFFEB2856)), ac(Color(0xFFFFF1F3)), () async {
               await _write(context, () => FacilityStaffStore.instance.remove(s),
                 ask: 'Delete ${s.name}?', askDetail: 'This cannot be undone.', confirmLabel: 'Delete',
                 destructive: true, icon: Icons.delete_outline_rounded, done: 'Employee deleted successfully');
             }), const SizedBox(width: 8),
-            _action('Edit', Icons.edit_note_outlined, const Color(0xFF34455E), const Color(0xFFF2F5F9), () => Navigator.push(context, MaterialPageRoute(builder: (_) => FacilityAddStaffScreen(editing: s)))),
+            _action('Edit', Icons.edit_note_outlined, ac(Color(0xFF34455E)), ac(Color(0xFFF2F5F9)), () => Navigator.push(context, MaterialPageRoute(builder: (_) => FacilityAddStaffScreen(editing: s)))),
           ]),
           const SizedBox(height: 8),
           SizedBox(width: double.infinity, height: 38, child: OutlinedButton.icon(
@@ -225,7 +226,7 @@ class _FacilityStaffScreenState extends State<FacilityStaffScreen> {
                   icon: active ? Icons.block : Icons.check_circle_outline,
                   done: active ? 'Employee suspended' : 'Employee restored')
               : _reissue(context, s),
-            style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFC86B00), backgroundColor: const Color(0xFFFFFBEB), side: const BorderSide(color: Color(0xFFF7D86E)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
+            style: OutlinedButton.styleFrom(foregroundColor: fg(Color(0xFFC86B00)), backgroundColor: bg(Color(0xFFFFFBEB)), side: BorderSide(color: bd(Color(0xFFF7D86E))), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
             icon: Icon(active ? Icons.block : Icons.check_circle_outline, size: 16), label: Text(tr(s.joinStatus == 'approved'
               ? (active ? 'Removal of validity' : 'Restore validity')
               : 'Generate New Code')),
@@ -234,8 +235,8 @@ class _FacilityStaffScreenState extends State<FacilityStaffScreen> {
       ]),
     );
   }
-  Widget _action(String label, IconData icon, Color fg, Color bg, VoidCallback callback) =>
-    SizedBox(height: 35, child: OutlinedButton.icon(onPressed: callback, style: OutlinedButton.styleFrom(backgroundColor: bg, foregroundColor: fg, side: BorderSide(color: fg.withValues(alpha: .2)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)), padding: const EdgeInsets.symmetric(horizontal: 10)), icon: Icon(icon, size: 17), label: Text(tr(label))));
+  Widget _action(String label, IconData icon, Color inkC, Color pageC, VoidCallback callback) =>
+    SizedBox(height: 35, child: OutlinedButton.icon(onPressed: callback, style: OutlinedButton.styleFrom(backgroundColor: pageC, foregroundColor: inkC, side: BorderSide(color: inkC.withValues(alpha: .2)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)), padding: const EdgeInsets.symmetric(horizontal: 10)), icon: Icon(icon, size: 17), label: Text(tr(label))));
   String _initials(String name) => name.split(' ').where((s) => s.isNotEmpty).take(2).map((s) => s[0]).join().toUpperCase();
   String _roleDescription(StaffRole role) => switch (role) {
     StaffRole.windowOfficer => 'Window Officer: Handles queue intake and customer check-ins.',

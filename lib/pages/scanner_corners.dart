@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
+import 'package:first_project/theme/app_theme.dart';
 class ScannerCorners extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xFF28B9FF)
+      ..color = ac(Color(0xFF28B9FF))
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 3.5;

@@ -11,9 +11,10 @@ import 'citizen_ui.dart';
 import 'queue_ticket_screen.dart';
 import 'package:first_project/l10n/app_language.dart';
 
-const _blue = Color(0xFF008DD2);
-const _ink = Color(0xFF141C2F);
-const _muted = Color(0xFF687B96);
+import 'package:first_project/theme/app_theme.dart';
+Color get _blue => ac(Color(0xFF008DD2));
+Color get _ink => fg(Color(0xFF141C2F));
+Color get _muted => fg(Color(0xFF687B96));
 
 class CenterDetailsScreen extends StatefulWidget {
   final String name, address, rating, openingFrom, openingTo;
@@ -362,7 +363,7 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
         ? 'Moderate Load'
         : 'High Load';
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: bg(Colors.white),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -384,7 +385,7 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                               Text(
                                 tr('Center Details'),
                                 style: TextStyle(
-                                  color: Color(0xFF64B9FA),
+                                  color: fg(Color(0xFF64B9FA)),
                                   fontSize: 21,
                                 ),
                               ),
@@ -395,9 +396,9 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                                   alignment: AlignmentDirectional.centerStart,
                                   tooltip: tr('Back'),
                                   onPressed: () => Navigator.maybePop(context),
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.arrow_back_ios_new,
-                                    color: Colors.black,
+                                    color: fg(Colors.black),
                                     size: 26,
                                   ),
                                 ),
@@ -413,11 +414,11 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                             children: [
                               Container(
                                 height: 6,
-                                decoration: const BoxDecoration(
+                                decoration: BoxDecoration(
                                   gradient: LinearGradient(
                                     colors: [
-                                      Color(0xFF35C4FA),
-                                      Color(0xFF008CCB),
+                                      bg(Color(0xFF35C4FA)),
+                                      bg(Color(0xFF008CCB)),
                                     ],
                                   ),
                                 ),
@@ -455,19 +456,19 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                                     const SizedBox(height: 6),
                                     Text(
                                       tr(title),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         color: _ink,
                                         fontSize: 21,
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
-                                    const Padding(
+                                    Padding(
                                       padding: EdgeInsets.symmetric(
                                         vertical: 18,
                                       ),
                                       child: Divider(
                                         height: 1,
-                                        color: Color(0xFFEDF2F7),
+                                        color: bd(Color(0xFFEDF2F7)),
                                       ),
                                     ),
                                     Row(
@@ -478,12 +479,12 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                                           width: 32,
                                           height: 32,
                                           decoration: BoxDecoration(
-                                            color: const Color(0xFFF0FAFF),
+                                            color: bg(Color(0xFFF0FAFF)),
                                             borderRadius: BorderRadius.circular(
                                               12,
                                             ),
                                           ),
-                                          child: const Icon(
+                                          child: Icon(
                                             Icons.location_on_outlined,
                                             color: _blue,
                                             size: 20,
@@ -506,8 +507,8 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                                               const SizedBox(height: 3),
                                               Text(
                                                 tr(location),
-                                                style: const TextStyle(
-                                                  color: Color(0xFF263247),
+                                                style: TextStyle(
+                                                  color: fg(Color(0xFF263247)),
                                                   fontSize: 14,
                                                   fontWeight: FontWeight.w600,
                                                 ),
@@ -572,10 +573,10 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                                         vertical: 12,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFF7F9FB),
+                                        color: bg(Color(0xFFF7F9FB)),
                                         borderRadius: BorderRadius.circular(16),
                                         border: Border.all(
-                                          color: const Color(0xFFEEF3F8),
+                                          color: bd(Color(0xFFEEF3F8)),
                                         ),
                                       ),
                                       child: Row(
@@ -584,8 +585,8 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                                             Icons.circle,
                                             size: 8,
                                             color: open
-                                                ? const Color(0xFF0FBC87)
-                                                : Colors.grey,
+                                                ? fg(Color(0xFF0FBC87))
+                                                : fg(Colors.grey),
                                           ),
                                           const SizedBox(width: 8),
                                           Expanded(
@@ -596,7 +597,7 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                                                 Text(
                                                   tr('HOURS'),
                                                   style: TextStyle(
-                                                    color: Color(0xFF92A3BB),
+                                                    color: fg(Color(0xFF92A3BB)),
                                                     fontSize: 10,
                                                     fontWeight: FontWeight.w700,
                                                   ),
@@ -604,8 +605,8 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                                                 const SizedBox(height: 2),
                                                 Text(
                                                   tr('$from - $to'),
-                                                  style: const TextStyle(
-                                                    color: Color(0xFF3D4D64),
+                                                  style: TextStyle(
+                                                    color: fg(Color(0xFF3D4D64)),
                                                     fontSize: 13,
                                                     fontWeight: FontWeight.w600,
                                                   ),
@@ -672,7 +673,7 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                                     child: Text(
                                       tr('Center Occupancy'),
                                       style: TextStyle(
-                                        color: Color(0xFF52627B),
+                                        color: fg(Color(0xFF52627B)),
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -682,7 +683,7 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                                     tr(occupancy == null
                                         ? '—'
                                         : '$occupancy% $load'),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       color: _blue,
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
@@ -698,8 +699,8 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                                       ? 0
                                       : occupancy / 100,
                                   minHeight: 8,
-                                  color: const Color(0xFF00ACED),
-                                  backgroundColor: const Color(0xFFF0F4F8),
+                                  color: fg(Color(0xFF00ACED)),
+                                  backgroundColor: bg(Color(0xFFF0F4F8)),
                                 ),
                               ),
                             ],
@@ -715,7 +716,7 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                             padding: const EdgeInsets.only(top: 12),
                             child: Text(
                               tr(message),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: _muted,
                                 fontSize: 12,
                               ),
@@ -758,9 +759,9 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
   }
 
   BoxDecoration _panel(double radius, {bool shadow = true}) => BoxDecoration(
-    color: Colors.white,
+    color: bg(Colors.white),
     borderRadius: BorderRadius.circular(radius),
-    border: Border.all(color: const Color(0xFFE5ECF4)),
+    border: Border.all(color: bd(Color(0xFFE5ECF4))),
     boxShadow: shadow
         ? [
             const BoxShadow(
@@ -777,7 +778,7 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
     children: [
       Text(
         tr(label),
-        style: const TextStyle(color: Color(0xFF92A3BB), fontSize: 10),
+        style: TextStyle(color: fg(Color(0xFF92A3BB)), fontSize: 10),
       ),
       const SizedBox(height: 5),
       Text(
@@ -795,9 +796,9 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFFECFDF5) : const Color(0xFFFFF1F1),
+          color: active ? bg(Color(0xFFECFDF5)) : bg(Color(0xFFFFF1F1)),
           border: Border.all(
-            color: active ? const Color(0xFFB3F4D9) : const Color(0xFFFFD3D3),
+            color: active ? bd(Color(0xFFB3F4D9)) : bd(Color(0xFFFFD3D3)),
           ),
           borderRadius: BorderRadius.circular(20),
         ),
@@ -807,13 +808,13 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
             Icon(
               checked ? Icons.check_circle : Icons.circle,
               size: checked ? 12 : 8,
-              color: active ? const Color(0xFF0DBB87) : Colors.redAccent,
+              color: active ? fg(Color(0xFF0DBB87)) : Colors.redAccent,
             ),
             const SizedBox(width: 6),
             Text(
               tr(text),
               style: TextStyle(
-                color: active ? const Color(0xFF008765) : Colors.redAccent,
+                color: active ? fg(Color(0xFF008765)) : Colors.redAccent,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
@@ -829,7 +830,7 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
     IconData icon,
     bool amber,
   ) {
-    final tint = amber ? const Color(0xFFDF8500) : _blue;
+    final tint = amber ? ac(Color(0xFFDF8500)) : _blue;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: _panel(24),
@@ -839,8 +840,8 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: amber ? const Color(0xFFFFFBEC) : const Color(0xFFECF8FF),
-              border: amber ? Border.all(color: const Color(0xFFFFEDB0)) : null,
+              color: amber ? bg(Color(0xFFFFFBEC)) : bg(Color(0xFFECF8FF)),
+              border: amber ? Border.all(color: bd(Color(0xFFFFEDB0))) : null,
               borderRadius: BorderRadius.circular(17),
             ),
             child: Icon(icon, color: tint, size: 26),
@@ -849,8 +850,8 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
           Expanded(
             child: Text(
               tr(title),
-              style: const TextStyle(
-                color: Color(0xFF273247),
+              style: TextStyle(
+                color: fg(Color(0xFF273247)),
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
               ),
@@ -861,12 +862,12 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
             width: 95,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
             decoration: BoxDecoration(
-              color: amber ? const Color(0xFFFFFDF6) : const Color(0xFFF7FBFE),
+              color: amber ? bg(Color(0xFFFFFDF6)) : bg(Color(0xFFF7FBFE)),
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
                 color: amber
-                    ? const Color(0xFFF7DE8A)
-                    : const Color(0xFFAFE2FF),
+                    ? bd(Color(0xFFF7DE8A))
+                    : bd(Color(0xFFAFE2FF)),
               ),
             ),
             child: Column(
@@ -875,7 +876,7 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                   fit: BoxFit.scaleDown,
                   child: Text(
                     tr(value),
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _ink,
                       fontSize: 26,
                       fontWeight: FontWeight.w800,
@@ -886,7 +887,7 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                 Text(
                   tr(unit),
                   style: TextStyle(
-                    color: amber ? const Color(0xFFB75E00) : _blue,
+                    color: amber ? fg(Color(0xFFB75E00)) : _blue,
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
                   ),

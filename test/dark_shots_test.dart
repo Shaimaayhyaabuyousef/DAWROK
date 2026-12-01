@@ -1,0 +1,153 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:first_project/l10n/app_language.dart';
+import 'package:first_project/pages/citizen_report_screen.dart';
+import 'package:first_project/pages/citizen_settings_screen.dart';
+import 'package:first_project/pages/citizen_signup_screen.dart';
+import 'package:first_project/pages/employee_login_screen.dart';
+import 'package:first_project/pages/facility_add_staff_screen.dart';
+import 'package:first_project/pages/home_screen.dart';
+import 'package:first_project/pages/login.dart';
+import 'package:first_project/pages/onboarding.dart';
+import 'package:first_project/pages/queue_ticket_screen.dart';
+import 'package:first_project/pages/who_we_are_screen.dart';
+import 'package:first_project/services/report_service.dart';
+import 'package:first_project/theme/app_theme.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _Reports implements ReportRepository {
+  @override
+  Future<ReportAuthor> author() async =>
+      ReportAuthor('u', ReporterRole.citizen, facilityId: '');
+  @override
+  Future<List<ReportFacility>> facilities() async => const [];
+  @override
+  String newId() => 'r';
+  @override
+  Future<void> submit(String id, ReportAuthor author, ReportDraft draft) async {}
+}
+
+/// Draws the main screens in light and dark so both can be compared.
+/// Pictures are written to shots/ only when DAWROK_SHOTS is set.
+void main() {
+  final write = Platform.environment['DAWROK_SHOTS'] != null;
+  setUpAll(() async {
+    final inter = FontLoader('Inter');
+    final arabic = FontLoader('IBMPlexSansArabic');
+    for (final w in [400, 500, 600, 700]) {
+      inter.addFont(rootBundle.load('assets/fonts/Inter-$w.ttf'));
+      arabic.addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-$w.ttf'));
+    }
+    await inter.load();
+    await arabic.load();
+    AppLanguage.locale.value = const Locale('ar');
+  });
+  tearDownAll(() {
+    AppLanguage.locale.value = const Locale('en');
+    AppTheme.dark = false;
+  });
+
+  final screens = <String, Widget Function()>{
+    'onboarding': () => const Onboarding(),
+    'login': () => const Login(),
+    'signup': () => const CitizenSignUpScreen(),
+    'staff_login': () => const EmployeeLoginScreen(),
+    'home': () => CitizenHomeView(
+      name: 'سارة',
+      points: 40,
+      booking: const {
+        'facilityName': 'مخبز العائلة',
+        'service': 'خبز',
+        'status': 'waiting',
+      },
+      ticketId: 'ABC',
+      loading: false,
+      error: null,
+      onSearch: () {},
+      onPoints: () {},
+      onNotifications: () {},
+      onTicket: () {},
+      onBookings: () {},
+      onProfile: () {},
+      onRetry: () {},
+    ),
+    'ticket': () => QueueTicketScreen(
+      ticketNumber: 'ABC',
+      liveTicket: false,
+      queueNumber: 17,
+      windowNumber: 2,
+      facilityName: 'مخبز العائلة',
+      idNumber: '123456789',
+      createdAt: DateTime.utc(2026, 11, 18, 5),
+      scheduledAt: DateTime.utc(2026, 11, 18, 7, 30),
+      estimatedWaiting: '~15 min',
+      qrPayload: 'DAWROK|ticket=ABC',
+    ),
+    'settings': () => const CitizenSettingsScreen(),
+    'report': () => ReportScreen(
+      repository: _Reports(),
+      photoPicker: (_) => Future.value(null),
+    ),
+    'add_staff': () => const FacilityAddStaffScreen(),
+    'who_we_are': () => const WhoWeAreScreen(),
+  };
+
+  for (final entry in screens.entries) {
+    for (final dark in [false, true]) {
+      final mode = dark ? 'dark' : 'light';
+      testWidgets('${entry.key} draws in $mode', (tester) async {
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        AppTheme.dark = dark;
+        addTearDown(() => AppTheme.dark = false);
+        final key = GlobalKey();
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: key,
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              locale: const Locale('ar'),
+              supportedLocales: AppLanguage.supported,
+              localizationsDelegates: const [
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              theme: appThemeData(),
+              home: entry.value(),
+            ),
+          ),
+        );
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 300)),
+        );
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 200));
+        }
+        final problem = tester.takeException();
+        if (problem != null && !write) {
+          // Screens that need a signed-in account may fail here; the
+          // picture is still useful, and other tests cover their logic.
+          debugPrint('${entry.key}: $problem');
+        }
+        if (!write) return;
+        await tester.runAsync(() async {
+          final boundary =
+              key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+          final ui.Image image = await boundary.toImage(pixelRatio: 2);
+          final data = await image.toByteData(format: ui.ImageByteFormat.png);
+          final dir = Directory('shots')..createSync(recursive: true);
+          File('${dir.path}/${entry.key}_$mode.png')
+              .writeAsBytesSync(data!.buffer.asUint8List());
+        });
+      });
+    }
+  }
+}

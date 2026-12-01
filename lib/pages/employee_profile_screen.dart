@@ -14,8 +14,9 @@ import 'package:flutter/services.dart';
 import '../services/employee_access_service.dart';
 import 'package:first_project/l10n/app_language.dart';
 
-const _blue = Color(0xFF2196F3);
-const _dark = Color(0xFF22334D);
+import 'package:first_project/theme/app_theme.dart';
+Color get _blue => ac(Color(0xFF2196F3));
+Color get _dark => fg(Color(0xFF22334D));
 
 /// First approval forces this page; its completion is enforced by Firestore
 /// rules before employee work/queue data becomes available.
@@ -174,14 +175,14 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
     required String label,
     required Widget child,
     String? badge,
-    Color badgeColor = _blue,
+    Color? badgeColor,
   }) => Container(
     margin: const EdgeInsets.only(bottom: 16),
     width: double.infinity,
     padding: const EdgeInsets.all(15),
     decoration: BoxDecoration(
-      color: Colors.white,
-      border: Border.all(color: const Color(0xFFD2EDFD)),
+      color: bg(Colors.white),
+      border: Border.all(color: bd(Color(0xFFD2EDFD))),
       borderRadius: BorderRadius.circular(17),
       boxShadow: const [
         BoxShadow(
@@ -199,8 +200,8 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
             Expanded(
               child: Text(
                 tr(label),
-                style: const TextStyle(
-                  color: Color(0xFF3A4B62),
+                style: TextStyle(
+                  color: fg(Color(0xFF3A4B62)),
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
@@ -210,13 +211,13 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF0F9FE),
+                  color: bg(Color(0xFFF0F9FE)),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   tr(badge),
                   style: TextStyle(
-                    color: badgeColor,
+                    color: badgeColor ?? _blue,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -245,14 +246,14 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
       prefixIconConstraints: const BoxConstraints(minWidth: 30),
       prefixIcon: icon == null ? null : Icon(icon, color: _blue, size: 18),
       hintText: trOpt(placeholder),
-      hintStyle: const TextStyle(color: Color(0xFF9EACC0)),
-      border: const UnderlineInputBorder(
-        borderSide: BorderSide(color: Color(0xFF64C8FC)),
+      hintStyle: TextStyle(color: fg(Color(0xFF9EACC0))),
+      border: UnderlineInputBorder(
+        borderSide: BorderSide(color: bd(Color(0xFF64C8FC))),
       ),
-      enabledBorder: const UnderlineInputBorder(
-        borderSide: BorderSide(color: Color(0xFFDAE6F3)),
+      enabledBorder: UnderlineInputBorder(
+        borderSide: BorderSide(color: bd(Color(0xFFDAE6F3))),
       ),
-      focusedBorder: const UnderlineInputBorder(
+      focusedBorder: UnderlineInputBorder(
         borderSide: BorderSide(color: _blue, width: 2),
       ),
     ),
@@ -274,7 +275,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
       child: PopScope(
         canPop: widget.embedded,
         child: Scaffold(
-          backgroundColor: Colors.white,
+          backgroundColor: bg(Colors.white),
           body: SafeArea(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
@@ -295,9 +296,9 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                                       context,
                                       'app_settings',
                                     ),
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.settings_outlined,
-                                color: Color(0xFF65768F),
+                                color: fg(Color(0xFF65768F)),
                                 size: 26,
                               ),
                             ),
@@ -309,16 +310,16 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                               children: [
                                 CircleAvatar(
                                   radius: 76,
-                                  backgroundColor: const Color(0xFFB3E8FD),
+                                  backgroundColor: bg(Color(0xFFB3E8FD)),
                                   child: CircleAvatar(
                                     radius: 73,
-                                    backgroundColor: const Color(0xFFF0FAFF),
+                                    backgroundColor: bg(Color(0xFFF0FAFF)),
                                     backgroundImage: _photo == null
                                         ? null
                                         : MemoryImage(_photo!),
                                     child: _photo != null
                                         ? null
-                                        : const Icon(
+                                        : Icon(
                                             Icons.person_outline,
                                             size: 81,
                                             color: _blue,
@@ -335,7 +336,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                                       color: _blue,
                                       shape: BoxShape.circle,
                                       border: Border.all(
-                                        color: Colors.white,
+                                        color: bd(Colors.white),
                                         width: 2,
                                       ),
                                     ),
@@ -343,9 +344,9 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                                       tooltip: tr('Change photo on this device'),
                                       padding: EdgeInsets.zero,
                                       onPressed: _pickPhoto,
-                                      icon: const Icon(
+                                      icon: Icon(
                                         Icons.edit_outlined,
-                                        color: Colors.white,
+                                        color: fg(Colors.white),
                                         size: 18,
                                       ),
                                     ),
@@ -370,10 +371,10 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                             builder: (context, membership) => _profileCard(
                               label: tr('ID'),
                               badge: '✓ Registered',
-                              badgeColor: const Color(0xFF00A678),
+                              badgeColor: ac(Color(0xFF00A678)),
                               child: Row(
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     Icons.badge_outlined,
                                     color: _blue,
                                   ),
@@ -383,7 +384,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                                       tr(membership.data?.data()?['staffId']
                                               as String? ??
                                           '—'),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         color: _dark,
                                         fontSize: 14,
                                       ),
@@ -451,14 +452,14 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                               onPressed: _saving ? null : _save,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: _blue,
-                                foregroundColor: Colors.white,
+                                foregroundColor: fg(Colors.white),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(13),
                                 ),
                               ),
                               child: _saving
-                                  ? const CircularProgressIndicator(
-                                      color: Colors.white,
+                                  ? CircularProgressIndicator(
+                                      color: fg(Colors.white),
                                     )
                                   : Text(
                                       tr('Save Changes'),

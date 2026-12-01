@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../services/phone_login.dart';
 import 'package:first_project/l10n/app_language.dart';
 
+import 'package:first_project/theme/app_theme.dart';
 /// Local rehearsal only. This screen has no Authentication or Firestore access.
 class DemoRecoveryScreen extends StatefulWidget {
   const DemoRecoveryScreen({super.key});
@@ -73,7 +74,7 @@ class _DemoRecoveryScreenState extends State<DemoRecoveryScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.white,
+    backgroundColor: bg(Colors.white),
     appBar: AppBar(
       title: Text(tr(_code == null ? 'Forget Password' : 'Enter Security PIN')),
       centerTitle: true,

@@ -6,6 +6,7 @@ import 'facility_nav.dart';
 import 'facility_scan_store.dart';
 import 'package:first_project/l10n/app_language.dart';
 
+import 'package:first_project/theme/app_theme.dart';
 class FacilitySearchScreen extends StatefulWidget {
   const FacilitySearchScreen({super.key});
   @override
@@ -45,7 +46,7 @@ class _FacilitySearchScreenState extends State<FacilitySearchScreen> {
         .toList();
     return WorkspaceStyle(
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: bg(Colors.white),
         body: SafeArea(
           bottom: false,
           child: Column(
@@ -56,26 +57,26 @@ class _FacilitySearchScreenState extends State<FacilitySearchScreen> {
                   controller: query,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
-                    prefixIcon: const Center(
+                    prefixIcon: Center(
                       widthFactor: 1,
-                      child: WorkspaceIcon('search', color: Color(0xFF00A4ED)),
+                      child: WorkspaceIcon('search', color: fg(Color(0xFF00A4ED))),
                     ),
                     hintText: tr('Full Name OR ID'),
-                    hintStyle: const TextStyle(
-                      color: Color(0xFFB3DFFF),
+                    hintStyle: TextStyle(
+                      color: fg(Color(0xFFB3DFFF)),
                       fontSize: 16,
                     ),
                     isDense: true,
                     prefixIconConstraints: const BoxConstraints(minWidth: 42),
                     contentPadding: const EdgeInsets.symmetric(vertical: 8),
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: bg(Colors.white),
                     enabledBorder: OutlineInputBorder(
-                      borderSide: const BorderSide(color: facilityBorder),
+                      borderSide: BorderSide(color: facilityBorder),
                       borderRadius: BorderRadius.circular(15),
                     ),
                     focusedBorder: OutlineInputBorder(
-                      borderSide: const BorderSide(color: Color(0xFF4AAAF3)),
+                      borderSide: BorderSide(color: bd(Color(0xFF4AAAF3))),
                       borderRadius: BorderRadius.circular(15),
                     ),
                     suffixIcon: query.text.isNotEmpty
@@ -113,8 +114,8 @@ class FacilityVisitorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     decoration: BoxDecoration(
-      color: Colors.white,
-      border: Border.all(color: const Color(0xFFDDE7F1)),
+      color: bg(Colors.white),
+      border: Border.all(color: bd(Color(0xFFDDE7F1))),
       borderRadius: BorderRadius.circular(19),
       boxShadow: const [
         BoxShadow(
@@ -137,26 +138,26 @@ class FacilityVisitorCard extends StatelessWidget {
                 children: [
                   _tag(
                     'Ticket #${visit.queuePosition?.toString().padLeft(2, '0') ?? visit.ticketNumber}',
-                    const Color(0xFFF0F4F8),
-                    const Color(0xFF34455E),
+                    ac(Color(0xFFF0F4F8)),
+                    ac(Color(0xFF34455E)),
                   ),
                   _tag(
                     visit.status.name,
-                    const Color(0xFFEBF9FF),
-                    const Color(0xFF0086C8),
+                    ac(Color(0xFFEBF9FF)),
+                    ac(Color(0xFF0086C8)),
                   ),
                 ],
               ),
               const SizedBox(height: 9),
               Text(
                 tr(visit.visitorName),
-                style: const TextStyle(
+                style: TextStyle(
                   color: facilityDark,
                   fontSize: 13,
                   fontWeight: FontWeight.w400,
                 ),
               ),
-              const Divider(height: 14, color: Color(0xFFE5EAF1)),
+              Divider(height: 14, color: bd(Color(0xFFE5EAF1))),
               SizedBox(
                 width: double.infinity,
                 child: Wrap(
@@ -167,33 +168,33 @@ class FacilityVisitorCard extends StatelessWidget {
                     Text.rich(
                       TextSpan(
                         children: [
-                          const WidgetSpan(
+                          WidgetSpan(
                             alignment: PlaceholderAlignment.middle,
                             child: WorkspaceIcon('id', color: facilityMuted),
                           ),
                           TextSpan(text: tr('  ID: #${visit.maskedId}')),
                         ],
                       ),
-                      style: const TextStyle(
-                        color: Color(0xFF53647C),
+                      style: TextStyle(
+                        color: fg(Color(0xFF53647C)),
                         fontSize: 11,
                       ),
                     ),
                     Text.rich(
                       TextSpan(
                         children: [
-                          const WidgetSpan(
+                          WidgetSpan(
                             alignment: PlaceholderAlignment.middle,
                             child: WorkspaceIcon(
                               'time',
-                              color: Color(0xFF008CD5),
+                              color: fg(Color(0xFF008CD5)),
                             ),
                           ),
                           TextSpan(text: tr('  ~${visit.estimatedMinutes} mins')),
                         ],
                       ),
-                      style: const TextStyle(
-                        color: Color(0xFF008CD5),
+                      style: TextStyle(
+                        color: fg(Color(0xFF008CD5)),
                         fontSize: 11,
                       ),
                     ),
@@ -208,7 +209,7 @@ class FacilityVisitorCard extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 80),
           width: 80,
           decoration: BoxDecoration(
-            color: const Color(0xFFF7FAFD),
+            color: bg(Color(0xFFF7FAFD)),
             border: Border.all(color: facilityBorder),
             borderRadius: BorderRadius.circular(13),
           ),
@@ -217,12 +218,12 @@ class FacilityVisitorCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 20,
-                backgroundColor: const Color(0xFFD9F1FF),
+                backgroundColor: bg(Color(0xFFD9F1FF)),
                 child: Text(
                   tr(visit.visitorName.isEmpty
                       ? '?'
                       : visit.visitorName.characters.first.toUpperCase()),
-                  style: const TextStyle(color: Color(0xFF0088D0)),
+                  style: TextStyle(color: fg(Color(0xFF0088D0))),
                 ),
               ),
               const SizedBox(height: 7),
@@ -230,7 +231,7 @@ class FacilityVisitorCard extends StatelessWidget {
                 tr(visit.windowNumber == 0
                     ? 'Unassigned'
                     : 'Counter ${visit.windowNumber}'),
-                style: const TextStyle(color: Color(0xFF61748F), fontSize: 11),
+                style: TextStyle(color: fg(Color(0xFF61748F)), fontSize: 11),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -239,13 +240,13 @@ class FacilityVisitorCard extends StatelessWidget {
       ],
     ),
   );
-  Widget _tag(String label, Color bg, Color fg) => Container(
+  Widget _tag(String label, Color pageC, Color inkC) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
     decoration: BoxDecoration(
-      color: bg,
+      color: pageC,
       borderRadius: BorderRadius.circular(5),
-      border: Border.all(color: fg.withValues(alpha: .16)),
+      border: Border.all(color: inkC.withValues(alpha: .16)),
     ),
-    child: Text(tr(label), style: TextStyle(color: fg, fontSize: 11)),
+    child: Text(tr(label), style: TextStyle(color: inkC, fontSize: 11)),
   );
 }

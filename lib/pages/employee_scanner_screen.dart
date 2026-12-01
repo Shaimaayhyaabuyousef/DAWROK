@@ -15,9 +15,10 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../services/employee_work_service.dart';
 import 'package:first_project/l10n/app_language.dart';
 
-const _blue = Color(0xFF2196F3);
-const _ink = Color(0xFF28374E);
-const _muted = Color(0xFF71829B);
+import 'package:first_project/theme/app_theme.dart';
+Color get _blue => ac(Color(0xFF2196F3));
+Color get _ink => fg(Color(0xFF28374E));
+Color get _muted => fg(Color(0xFF71829B));
 
 /// Employee scanner: uses the real facility booking records and audit logs.
 class EmployeeScannerScreen extends StatefulWidget {
@@ -185,7 +186,7 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
   @override
   Widget build(BuildContext context) => WorkspaceStyle(
     child: Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: bg(Colors.white),
       body: SafeArea(
         child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: _updates,
@@ -215,9 +216,9 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
                   alignment: AlignmentDirectional.centerStart,
                   child: IconButton(
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.arrow_back_ios_new,
-                      color: Colors.black,
+                      color: fg(Colors.black),
                       size: 23,
                     ),
                   ),
@@ -229,7 +230,7 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    border: Border.all(color: const Color(0xFFE0E8F2)),
+                    border: Border.all(color: bd(Color(0xFFE0E8F2))),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Row(
@@ -238,10 +239,10 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
                         width: 37,
                         height: 37,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE7F7FF),
+                          color: bg(Color(0xFFE7F7FF)),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.apartment_outlined,
                           color: _blue,
                         ),
@@ -252,14 +253,14 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
                           tr(widget.windowNumber == 0
                               ? 'Direct queue service'
                               : 'Counter ${widget.windowNumber.toString().padLeft(2, '0')}'),
-                          style: const TextStyle(color: _ink, fontSize: 16),
+                          style: TextStyle(color: _ink, fontSize: 16),
                         ),
                       ),
                       CircleAvatar(
                         radius: 4,
                         backgroundColor: waiting.isNotEmpty || called.isNotEmpty
-                            ? const Color(0xFF10B58B)
-                            : Colors.grey,
+                            ? bg(Color(0xFF10B58B))
+                            : bg(Colors.grey),
                       ),
                       const SizedBox(width: 13),
                     ],
@@ -282,7 +283,7 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
                       hintText: tr('Ticket ID or turn number'),
                       isDense: true,
                       filled: true,
-                      fillColor: const Color(0xfffafbfd),
+                      fillColor: bg(Color(0xfffafbfd)),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -290,10 +291,10 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide(
                           color: _failure != null
-                              ? const Color(0xffffb7b7)
+                              ? bd(Color(0xffffb7b7))
                               : visibleMatch != null
-                              ? const Color(0xff9be4b8)
-                              : const Color(0xffdce5ef),
+                              ? bd(Color(0xff9be4b8))
+                              : bd(Color(0xffdce5ef)),
                         ),
                       ),
                       suffixIcon: Row(
@@ -302,12 +303,12 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
                           if (_text.text.trim().isNotEmpty)
                             IconButton(
                               tooltip: tr('Verify ticket'),
-                              icon: const Icon(Icons.check, color: _blue),
+                              icon: Icon(Icons.check, color: _blue),
                               onPressed: () => _verify(_text.text),
                             ),
                           IconButton(
                             tooltip: tr('Scan QR code'),
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.qr_code_scanner,
                               color: _blue,
                             ),
@@ -319,7 +320,7 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
                                           context: context,
                                           isScrollControlled: true,
                                           useSafeArea: true,
-                                          backgroundColor: Colors.white,
+                                          backgroundColor: bg(Colors.white),
                                           shape: const RoundedRectangleBorder(
                                             borderRadius: BorderRadius.vertical(
                                               top: Radius.circular(40),
@@ -467,14 +468,14 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
                             Text(
                               tr('RECENT SURVEYS'),
                               style: TextStyle(
-                                color: Color(0xFF52657F),
+                                color: fg(Color(0xFF52657F)),
                                 fontSize: 11,
                               ),
                             ),
                             const SizedBox(width: 11),
                             Text(
                               tr('${docs.length} logs'),
-                              style: const TextStyle(color: Color(0xFF8A9DB3)),
+                              style: TextStyle(color: fg(Color(0xFF8A9DB3))),
                             ),
                           ],
                         ),
@@ -493,13 +494,13 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
                             leading: CircleAvatar(
                               backgroundColor:
                                   doc.data()['outcome'] == 'invalid'
-                                  ? const Color(0xff570c20)
-                                  : const Color(0xFF111D34),
+                                  ? bg(Color(0xff570c20))
+                                  : bg(Color(0xFF111D34)),
                               child: Icon(
                                 doc.data()['outcome'] == 'invalid'
                                     ? Icons.warning_amber_rounded
                                     : Icons.shopping_bag_outlined,
-                                color: Colors.white,
+                                color: fg(Colors.white),
                               ),
                             ),
                             title: Wrap(
@@ -531,7 +532,7 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
                                   : Icons.check_circle_outline,
                               color: doc.data()['outcome'] == 'invalid'
                                   ? Colors.redAccent
-                                  : const Color(0xFF10AD86),
+                                  : fg(Color(0xFF10AD86)),
                             ),
                           ),
                           const Divider(height: 1),
@@ -554,9 +555,9 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
         style: ElevatedButton.styleFrom(
           minimumSize: const Size(0, 43),
           backgroundColor: primary
-              ? const Color(0xFF4FAAF4)
-              : const Color(0xFF12456D),
-          foregroundColor: Colors.white,
+              ? bg(Color(0xFF4FAAF4))
+              : bg(Color(0xFF12456D)),
+          foregroundColor: fg(Colors.white),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(13),
           ),
@@ -606,14 +607,14 @@ class _ScannerSheetState extends State<_ScannerSheet> {
               width: 96,
               height: 5,
               decoration: BoxDecoration(
-                color: Colors.black,
+                color: bg(Colors.black),
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
             const SizedBox(height: 16),
             Row(
               children: [
-                const Icon(Icons.circle, color: _blue, size: 10),
+                Icon(Icons.circle, color: _blue, size: 10),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -663,7 +664,7 @@ class _ScannerSheetState extends State<_ScannerSheet> {
                         onPressed: () => Navigator.pop(context),
                         child: Text(
                           tr('Camera unavailable. Enter ticket manually.'),
-                          style: TextStyle(color: Colors.white),
+                          style: TextStyle(color: fg(Colors.white)),
                         ),
                       ),
                     ),

@@ -14,16 +14,17 @@ import 'facility_queues_screen.dart';
 import 'facility_nav.dart';
 import 'package:first_project/l10n/app_language.dart';
 
+import 'package:first_project/theme/app_theme.dart';
 // Home Facility - Dawrok
 // This screen is a UI prototype. Its online status and QR session are local
 // until they are connected to Firebase/the facility management backend.
 
-const Color _titleBlue = Color(0xFF69B8FB);
-const Color _primaryBlue = Color(0xFF08A6EE);
-const Color _pillBlue = Color(0xFF4EA9F2);
-const Color _darkText = Color(0xFF232D42);
-const Color _mutedText = Color(0xFF95A7C0);
-const Color _softBorder = Color(0xFFE0E8F2);
+Color get _titleBlue => fg(Color(0xFF69B8FB));
+Color get _primaryBlue => ac(Color(0xFF08A6EE));
+Color get _pillBlue => ac(Color(0xFF4EA9F2));
+Color get _darkText => fg(Color(0xFF232D42));
+Color get _mutedText => fg(Color(0xFF95A7C0));
+Color get _softBorder => bd(Color(0xFFE0E8F2));
 
 class FacilityHomeScreen extends StatefulWidget {
   final String facilityId;
@@ -107,7 +108,7 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => Dialog(
-        backgroundColor: Colors.white,
+        backgroundColor: bg(Colors.white),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         child: Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(20, 18, 20, 26),
@@ -120,7 +121,7 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
                     child: Text(
                       tr(widget.qrTitle),
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _darkText,
                         fontSize: 23,
                         fontWeight: FontWeight.w500,
@@ -130,7 +131,7 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
                   IconButton(
                     tooltip: tr('Close'),
                     onPressed: () => Navigator.pop(dialogContext),
-                    icon: const Icon(Icons.close, color: _darkText),
+                    icon: Icon(Icons.close, color: _darkText),
                   ),
                 ],
               ),
@@ -175,7 +176,7 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: bg(Colors.white),
         body: SafeArea(
           bottom: false,
           child: SingleChildScrollView(
@@ -216,7 +217,7 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
       height: 54,
       padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: bg(Colors.white),
         border: Border.all(color: _softBorder, width: 1),
         borderRadius: BorderRadius.circular(17),
         boxShadow: const [
@@ -233,7 +234,7 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
             width: 12,
             height: 12,
             decoration: BoxDecoration(
-              color: _online ? const Color(0xFF14B887) : Colors.redAccent,
+              color: _online ? bg(Color(0xFF14B887)) : Colors.redAccent,
               shape: BoxShape.circle,
             ),
           ),
@@ -241,14 +242,14 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
           Expanded(
             child: Text.rich(
               TextSpan(
-                style: const TextStyle(fontSize: 14, color: _darkText),
+                style: TextStyle(fontSize: 14, color: _darkText),
                 children: [
                   TextSpan(text: tr('System status: ')),
                   TextSpan(
                     text: tr(_online ? 'Online' : 'Offline'),
                     style: TextStyle(
                       color: _online
-                          ? const Color(0xFF00A575)
+                          ? fg(Color(0xFF00A575))
                           : Colors.redAccent,
                     ),
                   ),
@@ -287,14 +288,14 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.circle, size: 9, color: Colors.white),
+          Icon(Icons.circle, size: 9, color: fg(Colors.white)),
           SizedBox(width: 10),
           Text(
             tr('Activation & Operation'),
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w400,
-              color: Colors.white,
+              color: fg(Colors.white),
             ),
           ),
         ],
@@ -306,7 +307,7 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
     return Container(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 20, 16, 17),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: bg(Colors.white),
         border: Border.all(color: _softBorder, width: 1),
         borderRadius: BorderRadius.circular(25),
         boxShadow: const [
@@ -321,7 +322,7 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
         children: [
           Text(
             tr(widget.qrTitle),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 26,
               fontWeight: FontWeight.w400,
               color: _darkText,
@@ -349,7 +350,7 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
                 icon: const Icon(Icons.refresh_rounded, size: 18),
                 label: Text(tr('Refresh')),
                 style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFF697D9A),
+                  foregroundColor: fg(Color(0xFF697D9A)),
                   textStyle: const TextStyle(fontSize: 14),
                 ),
               ),
@@ -364,7 +365,7 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
                 icon: const Icon(Icons.fullscreen_rounded, size: 19),
                 label: Text(tr('Enlarge')),
                 style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFF697D9A),
+                  foregroundColor: fg(Color(0xFF697D9A)),
                   textStyle: const TextStyle(fontSize: 14),
                 ),
               ),
@@ -382,8 +383,8 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
         onPressed: () => _setOnline(!_online),
         style: OutlinedButton.styleFrom(
           foregroundColor: _darkText,
-          backgroundColor: Colors.white,
-          side: const BorderSide(color: Color(0xFFD3DFEE)),
+          backgroundColor: bg(Colors.white),
+          side: BorderSide(color: bd(Color(0xFFD3DFEE))),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
@@ -396,13 +397,13 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
             Container(
               width: 25,
               height: 25,
-              decoration: const BoxDecoration(
-                color: Color(0xFFF0F4F8),
+              decoration: BoxDecoration(
+                color: bg(Color(0xFFF0F4F8)),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 _online ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                color: const Color(0xFF62758E),
+                color: fg(Color(0xFF62758E)),
                 size: 18,
               ),
             ),
@@ -450,7 +451,7 @@ class _FacilityOverviewState extends State<_FacilityOverview> {
     const icons = [Icons.format_list_numbered, Icons.confirmation_number_outlined, Icons.task_alt];
     return Container(
       padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 14),
-      decoration: BoxDecoration(color: const Color(0xfff5fbff), borderRadius: BorderRadius.circular(16),
+      decoration: BoxDecoration(color: bg(Color(0xfff5fbff)), borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _softBorder)),
       child: FutureBuilder<List<int>>(future: _counts, builder: (context, snapshot) => Column(children: [
         Row(children: [
@@ -463,10 +464,10 @@ class _FacilityOverviewState extends State<_FacilityOverview> {
         else
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: List.generate(3, (i) => Expanded(
             child: Column(children: [
-              Icon(icons[i], size: 19, color: const Color(0xff087cc2)),
+              Icon(icons[i], size: 19, color: fg(Color(0xff087cc2))),
               const SizedBox(height: 4),
-              Text(tr(snapshot.hasData ? snapshot.data![i].toString() : '—'), style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: _darkText)),
-              Text(tr(labels[i]), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Color(0xff526780))),
+              Text(tr(snapshot.hasData ? snapshot.data![i].toString() : '—'), style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: _darkText)),
+              Text(tr(labels[i]), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: fg(Color(0xff526780)))),
             ]),
           ))),
       ])),
@@ -487,8 +488,9 @@ class _FacilityQrFrame extends StatelessWidget {
       height: size,
       padding: const EdgeInsets.all(9),
       decoration: BoxDecoration(
+        // QR codes stay dark-on-white so every scanner reads them.
         color: Colors.white,
-        border: Border.all(color: const Color(0xFFD8EEFA), width: 2),
+        border: Border.all(color: bd(Color(0xFFD8EEFA)), width: 2),
         borderRadius: BorderRadius.circular(17),
       ),
       child: CustomPaint(

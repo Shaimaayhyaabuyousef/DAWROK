@@ -7,13 +7,14 @@ import 'queue_booking.dart';
 import 'queue_ticket_screen.dart';
 import 'package:first_project/l10n/app_language.dart';
 
+import 'package:first_project/theme/app_theme.dart';
 // Colors
-const Color pageBlue = Color(0xFF62B4F8);
-const Color accentBlue = Color(0xFF079FE5);
-const Color darkText = Color(0xFF172033);
-const Color mutedText = Color(0xFF344258);
-const Color softBorder = Color(0xFFDDE6F0);
-const Color softPanel = Color(0xFFF7FAFD);
+Color get pageBlue => bg(Color(0xFF62B4F8));
+Color get accentBlue => ac(Color(0xFF079FE5));
+Color get darkText => fg(Color(0xFF172033));
+Color get mutedText => fg(Color(0xFF344258));
+Color get softBorder => bd(Color(0xFFDDE6F0));
+Color get softPanel => bg(Color(0xFFF7FAFD));
 
 class ActiveQueuesScreen extends StatefulWidget {
   const ActiveQueuesScreen({super.key});
@@ -97,7 +98,7 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
     final bookings = store.bookings;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: bg(Colors.white),
 
       body: SafeArea(
         bottom: false,
@@ -143,16 +144,16 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F9FF),
+                      color: bg(Color(0xFFF1F9FF)),
                       border: Border.all(
-                        color: const Color(0xFFA9E2FF),
+                        color: bd(Color(0xFFA9E2FF)),
                       ),
                       borderRadius: BorderRadius.circular(24),
                     ),
                     child: Text(
                       tr(bookings.length == 1 ? '1 ticket' : '${bookings.length} tickets'),
-                      style: const TextStyle(
-                        color: Color(0xFF0789CE),
+                      style: TextStyle(
+                        color: fg(Color(0xFF0789CE)),
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
@@ -222,7 +223,7 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
               tr('Your bookings will appear here after you join a queue.'),
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Colors.grey.shade600,
+                color: fg(Colors.grey.shade600),
                 height: 1.4,
               ),
             ),
@@ -251,11 +252,11 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
     required bool highlighted,
   }) {
     return BoxDecoration(
-      color: Colors.white,
+      color: bg(Colors.white),
       borderRadius: BorderRadius.circular(17),
       border: Border.all(
         color: highlighted
-            ? const Color(0xFFA8E1FF)
+            ? bd(Color(0xFFA8E1FF))
             : softBorder,
         width: highlighted ? 1.2 : 1,
       ),
@@ -284,11 +285,11 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
           // Blue top line
           Container(
             height: 4,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  Color(0xFF38C5F7),
-                  Color(0xFF0087CC),
+                  bg(Color(0xFF38C5F7)),
+                  bg(Color(0xFF0087CC)),
                 ],
               ),
             ),
@@ -347,14 +348,14 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
                 // Beneficiary
                 beneficiaryRow(booking.beneficiaryName),
 
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(
                     top: 9,
                     bottom: 9,
                   ),
                   child: Divider(
                     height: 1,
-                    color: Color(0xFFE7EDF4),
+                    color: bd(Color(0xFFE7EDF4)),
                   ),
                 ),
 
@@ -412,14 +413,14 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
 
           beneficiaryRow(booking.beneficiaryName),
 
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(
               top: 9,
               bottom: 9,
             ),
             child: Divider(
               height: 1,
-              color: Color(0xFFE7EDF4),
+              color: bd(Color(0xFFE7EDF4)),
             ),
           ),
 
@@ -467,14 +468,14 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
 
           beneficiaryRow(booking.beneficiaryName),
 
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(
               top: 9,
               bottom: 9,
             ),
             child: Divider(
               height: 1,
-              color: Color(0xFFE7EDF4),
+              color: bd(Color(0xFFE7EDF4)),
             ),
           ),
 
@@ -505,12 +506,12 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
       ),
       decoration: BoxDecoration(
         color: dark
-            ? const Color(0xFF111A2E)
-            : const Color(0xFFF0F4F8),
+            ? bg(Color(0xFF111A2E))
+            : bg(Color(0xFFF0F4F8)),
         border: dark
             ? null
             : Border.all(
-                color: const Color(0xFFDCE5EF),
+                color: bd(Color(0xFFDCE5EF)),
               ),
         borderRadius: BorderRadius.circular(7),
       ),
@@ -518,7 +519,7 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
       child: Text(
         tr('#$number'),
         style: TextStyle(
-          color: dark ? Colors.white : darkText,
+          color: dark ? fg(Colors.white) : darkText,
           fontSize: 16,
           fontWeight: FontWeight.w700,
           height: 1.2,
@@ -535,9 +536,9 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
         vertical: 3,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xFFEFF9FF),
+        color: bg(Color(0xFFEFF9FF)),
         border: Border.all(
-          color: const Color(0xFFA9E2FF),
+          color: bd(Color(0xFFA9E2FF)),
         ),
         borderRadius: BorderRadius.circular(7),
       ),
@@ -547,7 +548,7 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
         children: [
           Icon(
             Icons.circle,
-            color: Color(0xFF08A9E8),
+            color: fg(Color(0xFF08A9E8)),
             size: 8,
           ),
 
@@ -556,7 +557,7 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
           Text(
             tr('Your turn soon'),
             style: TextStyle(
-              color: Color(0xFF0089CD),
+              color: fg(Color(0xFF0089CD)),
               fontSize: 16,
               fontWeight: FontWeight.w600,
             ),
@@ -575,9 +576,9 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
         vertical: 5,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F4F8),
+        color: bg(Color(0xFFF1F4F8)),
         border: Border.all(
-          color: const Color(0xFFDCE5EF),
+          color: bd(Color(0xFFDCE5EF)),
         ),
         borderRadius: BorderRadius.circular(7),
       ),
@@ -587,9 +588,9 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.access_time,
-              color: Color(0xFF6E8198),
+              color: fg(Color(0xFF6E8198)),
               size: 13,
             ),
 
@@ -597,8 +598,8 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
 
             Text(
               tr('Scheduled • ${time ?? '2:30 PM'}'),
-              style: const TextStyle(
-                color: Colors.black,
+              style: TextStyle(
+                color: fg(Colors.black),
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
               ),
@@ -617,9 +618,9 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
         vertical: 5,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFBEF),
+        color: bg(Color(0xFFFFFBEF)),
         border: Border.all(
-          color: const Color(0xFFFFD66C),
+          color: bd(Color(0xFFFFD66C)),
         ),
         borderRadius: BorderRadius.circular(7),
       ),
@@ -629,7 +630,7 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
         children: [
           Icon(
             Icons.circle,
-            color: Color(0xFFF59E0B),
+            color: fg(Color(0xFFF59E0B)),
             size: 8,
           ),
 
@@ -638,7 +639,7 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
           Text(
             tr('In Queue'),
             style: TextStyle(
-              color: Color(0xFFB85B00),
+              color: fg(Color(0xFFB85B00)),
               fontSize: 16,
               fontWeight: FontWeight.w600,
             ),
@@ -660,7 +661,7 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
             tr(name),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               color: darkText,
               fontSize: 17,
               fontWeight: FontWeight.w700,
@@ -671,9 +672,9 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
         if (verified) ...[
           const SizedBox(width: 6),
 
-          const Icon(
+          Icon(
             Icons.verified,
-            color: Color(0xFF05A9E8),
+            color: fg(Color(0xFF05A9E8)),
             size: 17,
           ),
         ],
@@ -687,9 +688,9 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
       width: 87,
       height: 78,
       decoration: BoxDecoration(
-        color: const Color(0xFFF4FAFE),
+        color: bg(Color(0xFFF4FAFE)),
         border: Border.all(
-          color: const Color(0xFFD9EDF9),
+          color: bd(Color(0xFFD9EDF9)),
           width: 1.2,
         ),
         borderRadius: BorderRadius.circular(14),
@@ -700,7 +701,7 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
         children: [
           Icon(
             Icons.qr_code_2_rounded,
-            color: Color(0xFF0789CE),
+            color: fg(Color(0xFF0789CE)),
             size: 35,
           ),
 
@@ -709,7 +710,7 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
           Text(
             tr('QR READY'),
             style: TextStyle(
-              color: Color(0xFF086CA6),
+              color: fg(Color(0xFF086CA6)),
               fontSize: 15,
               fontWeight: FontWeight.w600,
             ),
@@ -734,7 +735,7 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
       decoration: BoxDecoration(
         color: softPanel,
         border: Border.all(
-          color: const Color(0xFFEDF2F7),
+          color: bd(Color(0xFFEDF2F7)),
         ),
         borderRadius: BorderRadius.circular(15),
       ),
@@ -742,9 +743,9 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
       child: Row(
         children: [
 
-          const Icon(
+          Icon(
             Icons.access_time,
-            color: Color(0xFF55B7F7),
+            color: fg(Color(0xFF55B7F7)),
             size: 17,
           ),
 
@@ -765,16 +766,16 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
               tr(waiting),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 color: mutedText,
               ),
             ),
           ),
 
-          const Icon(
+          Icon(
             Icons.groups_2_outlined,
-            color: Color(0xFF55B7F7),
+            color: fg(Color(0xFF55B7F7)),
             size: 17,
           ),
 
@@ -795,8 +796,8 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
               tr('${booking.peopleAhead} people'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Color(0xFF168CCF),
+              style: TextStyle(
+                color: fg(Color(0xFF168CCF)),
                 fontSize: 12,
               ),
             ),
@@ -816,16 +817,16 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
       decoration: BoxDecoration(
         color: softPanel,
         border: Border.all(
-          color: const Color(0xFFEDF2F7),
+          color: bd(Color(0xFFEDF2F7)),
         ),
         borderRadius: BorderRadius.circular(15),
       ),
 
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.calendar_month_outlined,
-            color: Color(0xFF26B6F4),
+            color: fg(Color(0xFF26B6F4)),
             size: 18,
           ),
 
@@ -836,8 +837,8 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
               tr(timeLeft == null ? 'Window opens soon' : 'Window opens in $timeLeft'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Colors.black,
+              style: TextStyle(
+                color: fg(Colors.black),
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
               ),
@@ -852,9 +853,9 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
   Widget beneficiaryRow(String name) {
     return Row(
       children: [
-        const Icon(
+        Icon(
           Icons.person,
-          color: Color(0xFF69B7F5),
+          color: fg(Color(0xFF69B7F5)),
           size: 17,
         ),
 
@@ -863,7 +864,7 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
         Text(
           tr('Beneficiary:'),
           style: TextStyle(
-            color: Colors.black,
+            color: fg(Colors.black),
             fontSize: 16,
             fontWeight: FontWeight.w500,
           ),
@@ -876,7 +877,7 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
             tr(name),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               color: mutedText,
               fontSize: 16,
               fontWeight: FontWeight.w600,
@@ -906,8 +907,8 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
               ),
               label: Text(tr(label)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4AAAF0),
-                foregroundColor: Colors.white,
+                backgroundColor: bg(Color(0xFF4AAAF0)),
+                foregroundColor: fg(Colors.white),
                 elevation: 1,
                 padding: EdgeInsets.zero,
                 textStyle: const TextStyle(
@@ -923,7 +924,7 @@ class _ActiveQueuesScreenState extends State<ActiveQueuesScreen> {
               onPressed: onPressed,
               style: OutlinedButton.styleFrom(
                 foregroundColor: mutedText,
-                side: const BorderSide(
+                side: BorderSide(
                   color: softBorder,
                   width: 1.2,
                 ),

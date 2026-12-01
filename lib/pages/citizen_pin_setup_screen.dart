@@ -6,8 +6,9 @@ import '../services/pending_signup.dart';
 import '../services/citizen_signup_service.dart';
 import 'package:first_project/l10n/app_language.dart';
 
-const _blue = Color(0xFF2196F3);
-const _ink = Color(0xFF19283F);
+import 'package:first_project/theme/app_theme.dart';
+Color get _blue => ac(Color(0xFF2196F3));
+Color get _ink => fg(Color(0xFF19283F));
 
 /// Step 3 of 3: PIN setup for the demo device only.
 /// PIN is never accepted as server authentication.
@@ -110,8 +111,8 @@ class _CitizenPinSetupScreenState extends State<CitizenPinSetupScreen> {
             style: OutlinedButton.styleFrom(
               foregroundColor: _ink,
               backgroundColor: subdued
-                  ? const Color(0xFFF7F9FC) : Colors.white,
-              side: const BorderSide(color: Color(0xFFE3EAF2), width: 1.2),
+                  ? bg(Color(0xFFF7F9FC)) : bg(Colors.white),
+              side: BorderSide(color: bd(Color(0xFFE3EAF2)), width: 1.2),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -125,8 +126,8 @@ class _CitizenPinSetupScreenState extends State<CitizenPinSetupScreen> {
                         style: TextStyle(fontSize: digit == 'clear' ? 22 : 28,
                             fontWeight: FontWeight.w700)),
                       if (caption.isNotEmpty)
-                        Text(tr(caption), style: const TextStyle(
-                          fontSize: 9, color: Color(0xFF91A0B8))),
+                        Text(tr(caption), style: TextStyle(
+                          fontSize: 9, color: fg(Color(0xFF91A0B8)))),
                     ],
                   ),
           ),
@@ -140,7 +141,7 @@ class _CitizenPinSetupScreenState extends State<CitizenPinSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: bg(Colors.white),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsetsDirectional.fromSTEB(24, 8, 24, 30),
@@ -149,8 +150,8 @@ class _CitizenPinSetupScreenState extends State<CitizenPinSetupScreen> {
               alignment: AlignmentDirectional.centerStart,
               child: IconButton(
                 onPressed: _saving ? null : () => Navigator.pop(context),
-                icon: const Icon(Icons.arrow_back_ios_new,
-                  size: 27, color: Colors.black),
+                icon: Icon(Icons.arrow_back_ios_new,
+                  size: 27, color: fg(Colors.black)),
               ),
             ),
             const SizedBox(height: 19),
@@ -159,11 +160,11 @@ class _CitizenPinSetupScreenState extends State<CitizenPinSetupScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFD7EFFB),
+                    color: bg(Color(0xFFD7EFFB)),
                     borderRadius: BorderRadius.circular(25),
                   ),
                   child: Text(tr('Step 3 of 3: Security PIN'),
-                    style: TextStyle(color: Color(0xFF00699B),
+                    style: TextStyle(color: fg(Color(0xFF00699B)),
                         fontWeight: FontWeight.w600, fontSize: 14)),
                 ),
                 const Spacer(),
@@ -185,11 +186,11 @@ class _CitizenPinSetupScreenState extends State<CitizenPinSetupScreen> {
                 height: 95,
                 width: 95,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFA1D7FA),
+                  color: bg(Color(0xFFA1D7FA)),
                   borderRadius: BorderRadius.circular(22),
                 ),
-                child: const Icon(Icons.lock_outline_rounded,
-                  color: Colors.white, size: 65),
+                child: Icon(Icons.lock_outline_rounded,
+                  color: fg(Colors.white), size: 65),
               ),
             ),
             const SizedBox(height: 16),
@@ -201,7 +202,7 @@ class _CitizenPinSetupScreenState extends State<CitizenPinSetupScreen> {
             const SizedBox(height: 35),
             Text(tr('Enter Security PIN'),
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 26, color: _blue)),
+              style: TextStyle(fontSize: 26, color: _blue)),
             const SizedBox(height: 18),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -211,9 +212,9 @@ class _CitizenPinSetupScreenState extends State<CitizenPinSetupScreen> {
                 margin: const EdgeInsets.symmetric(horizontal: 9),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: index < _digits.length ? _blue : Colors.white,
+                  color: index < _digits.length ? _blue : bg(Colors.white),
                   border: Border.all(color: index < _digits.length
-                      ? _blue : Colors.black, width: 2),
+                      ? _blue : bd(Colors.black), width: 2),
                 ),
               )),
             ),
@@ -235,7 +236,7 @@ class _CitizenPinSetupScreenState extends State<CitizenPinSetupScreen> {
               child: ElevatedButton(
                 onPressed: _saving ? null : _continue,
                 style: ElevatedButton.styleFrom(
-                  foregroundColor: Colors.white,
+                  foregroundColor: fg(Colors.white),
                   backgroundColor: _blue,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
@@ -243,7 +244,7 @@ class _CitizenPinSetupScreenState extends State<CitizenPinSetupScreen> {
                   ),
                 ),
                 child: _saving
-                    ? const CircularProgressIndicator(color: Colors.white)
+                    ? CircularProgressIndicator(color: fg(Colors.white))
                     : Text(tr('Finish Signup'),
                         style: const TextStyle(
                           fontSize: 20, fontWeight: FontWeight.w600)),
@@ -253,7 +254,7 @@ class _CitizenPinSetupScreenState extends State<CitizenPinSetupScreen> {
             Text(tr('Demo PIN is stored on this device only. '
               'Your Firebase password remains the account credential.'),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11, color: Color(0xFF73859D))),
+              style: TextStyle(fontSize: 11, color: fg(Color(0xFF73859D)))),
           ],
         ),
       ),

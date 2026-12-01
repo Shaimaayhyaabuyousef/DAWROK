@@ -6,8 +6,9 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../services/employee_access_service.dart';
 import 'package:first_project/l10n/app_language.dart';
 
-const _blue = Color(0xFF2196F3);
-const _ink = Color(0xFF22334D);
+import 'package:first_project/theme/app_theme.dart';
+Color get _blue => ac(Color(0xFF2196F3));
+Color get _ink => fg(Color(0xFF22334D));
 
 /// Returning staff use phone and password ONLY. The invitation code is
 /// entered on EmployeeJoinScreen when first requesting facility access.
@@ -76,21 +77,21 @@ class _EmployeeLoginScreenState extends State<EmployeeLoginScreen> {
     labelText: trOpt(label),
     prefixIcon: Icon(icon, color: _blue),
     filled: true,
-    fillColor: const Color(0xFFF9FCFF),
+    fillColor: bg(Color(0xFFF9FCFF)),
     contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 17),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(15),
-      borderSide: const BorderSide(color: Color(0xFFD6E8F4)),
+      borderSide: BorderSide(color: bd(Color(0xFFD6E8F4))),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(15),
-      borderSide: const BorderSide(color: Color(0xFFD6E8F4)),
+      borderSide: BorderSide(color: bd(Color(0xFFD6E8F4))),
     ),
   );
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.white,
+    backgroundColor: bg(Colors.white),
     body: SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsetsDirectional.fromSTEB(25, 15, 25, 40),
@@ -106,7 +107,7 @@ class _EmployeeLoginScreenState extends State<EmployeeLoginScreen> {
                     alignment: AlignmentDirectional.centerStart,
                     child: IconButton(
                       onPressed: _busy ? null : () => Navigator.pop(context),
-                      icon: const Icon(Icons.arrow_back_ios_new, color: _ink),
+                      icon: Icon(Icons.arrow_back_ios_new, color: _ink),
                     ),
                   ),
                   const SizedBox(height: 43),
@@ -127,7 +128,7 @@ class _EmployeeLoginScreenState extends State<EmployeeLoginScreen> {
                     tr('Sign in with your phone number and password. '
                     'Your facility approval is saved in Firebase.'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Color(0xFF7C8DA7),
+                    style: TextStyle(color: fg(Color(0xFF7C8DA7)),
                       fontSize: 13, height: 1.5),
                   ),
                   const SizedBox(height: 34),
@@ -167,12 +168,12 @@ class _EmployeeLoginScreenState extends State<EmployeeLoginScreen> {
                       onPressed: _busy ? null : _signIn,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _blue,
-                        foregroundColor: Colors.white,
+                        foregroundColor: fg(Colors.white),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14)),
                       ),
                       child: _busy
-                        ? const CircularProgressIndicator(color: Colors.white)
+                        ? CircularProgressIndicator(color: fg(Colors.white))
                         : Text(tr('Sign In'),
                           style: TextStyle(fontSize: 17,
                             fontWeight: FontWeight.bold)),
@@ -192,7 +193,7 @@ class _EmployeeLoginScreenState extends State<EmployeeLoginScreen> {
                     tr('An invitation code is needed only when you apply '
                     'to join a facility, not when signing in.'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Color(0xFF8C9CB4),
+                    style: TextStyle(color: fg(Color(0xFF8C9CB4)),
                       fontSize: 12, height: 1.45),
                   ),
                 ],

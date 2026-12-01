@@ -7,6 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'center_details_screen.dart';
 import 'package:first_project/l10n/app_language.dart';
 
+import 'package:first_project/theme/app_theme.dart';
 class FacilitiesScreen extends StatefulWidget {
   final String reward;
   const FacilitiesScreen({super.key, this.reward = 'none'});
@@ -21,7 +22,7 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: bg(Colors.white),
       body: SafeArea(
         child: SingleChildScrollView(
           child: Container(
@@ -47,7 +48,7 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
                     ),
                     hintText: tr('Search facilities'),
                     filled: true,
-                    fillColor: Colors.grey[100],
+                    fillColor: bg(Colors.grey[100]!),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(30),
                       borderSide: BorderSide.none,
@@ -99,13 +100,13 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.grey[100],
+                    color: bg(Colors.grey[100]!),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(tr('Sort: '), style: TextStyle(color: Colors.grey[600])),
+                      Text(tr('Sort: '), style: TextStyle(color: fg(Colors.grey[600]!))),
                       Text(
                         tr('Closest geographically'),
                         style: TextStyle(fontWeight: FontWeight.bold),
@@ -229,22 +230,22 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
-        color: selected ? Colors.blue : Colors.white,
+        color: selected ? Colors.blue : bg(Colors.white),
         borderRadius: BorderRadius.circular(25),
-        border: Border.all(color: selected ? Colors.blue : Colors.grey[300]!),
+        border: Border.all(color: selected ? Colors.blue : bd(Colors.grey[300]!)!),
       ),
       child: Row(
         children: [
           Icon(
             icon,
             size: 18,
-            color: selected ? Colors.white : Colors.grey[700],
+            color: selected ? fg(Colors.white) : fg(Colors.grey[700]!),
           ),
           const SizedBox(width: 6),
           Text(
             tr(label),
             style: TextStyle(
-              color: selected ? Colors.white : Colors.grey[700],
+              color: selected ? fg(Colors.white) : fg(Colors.grey[700]!),
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -277,7 +278,7 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
     int occupancyPercent = 65,
   }) {
     return Material(
-      color: Colors.white,
+      color: bg(Colors.white),
       borderRadius: BorderRadius.circular(15),
       child: InkWell(
         borderRadius: BorderRadius.circular(15),
@@ -308,7 +309,7 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
           width: double.infinity,
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            border: Border.all(color: Colors.grey[200]!),
+            border: Border.all(color: bd(Colors.grey[200]!)!),
             borderRadius: BorderRadius.circular(15),
           ),
           child: Column(
@@ -373,14 +374,14 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
                         if (status != null)
                           Text(
                             tr(status),
-                            style: TextStyle(color: Colors.grey[600]),
+                            style: TextStyle(color: fg(Colors.grey[600]!)),
                           ),
                         if (services.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(top: 3),
                             child: Row(
                               children: [
-                                Icon(Icons.layers_outlined, color: Colors.grey[600], size: 15),
+                                Icon(Icons.layers_outlined, color: fg(Colors.grey[600]!), size: 15),
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
@@ -389,7 +390,7 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
                                         : '${services.take(2).map(tr).join(' · ')} ${tr('+${services.length - 2} more')}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(color: Colors.grey[700], fontSize: 12.5),
+                                    style: TextStyle(color: fg(Colors.grey[700]!), fontSize: 12.5),
                                   ),
                                 ),
                               ],
@@ -425,7 +426,7 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
                             children: [
                               Text(
                                 tr('Address'),
-                                style: TextStyle(color: Colors.grey[600]),
+                                style: TextStyle(color: fg(Colors.grey[600]!)),
                               ),
                               Text(
                                 tr(address),
@@ -440,13 +441,13 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                           decoration: BoxDecoration(
-                            color: bookable ? const Color(0xFFE8F5E9) : const Color(0xFFF1F3F6),
+                            color: bookable ? bg(Color(0xFFE8F5E9)) : bg(Color(0xFFF1F3F6)),
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
                             tr(bookingState),
                             style: TextStyle(
-                              color: bookable ? const Color(0xFF2E7D32) : Colors.grey[700],
+                              color: bookable ? fg(Color(0xFF2E7D32)) : fg(Colors.grey[700]!),
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                             ),
@@ -463,7 +464,7 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
                             child: Text(
                               tr('Quota Capacity ($claimed/$capacity claimed)'),
                               style: TextStyle(
-                                color: Colors.grey[600],
+                                color: fg(Colors.grey[600]!),
                                 fontSize: 12,
                               ),
                             ),
@@ -498,7 +499,7 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
                           children: [
                             Text(
                               tr('From'),
-                              style: TextStyle(color: Colors.grey[600]),
+                              style: TextStyle(color: fg(Colors.grey[600]!)),
                             ),
                             Text(
                               tr(from),
@@ -513,7 +514,7 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
                         Container(
                           width: 1,
                           height: 30,
-                          color: Colors.grey[300],
+                          color: bg(Colors.grey[300]!),
                         ),
                         const SizedBox(width: 20),
                         Column(
@@ -521,7 +522,7 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
                           children: [
                             Text(
                               tr('To'),
-                              style: TextStyle(color: Colors.grey[600]),
+                              style: TextStyle(color: fg(Colors.grey[600]!)),
                             ),
                             Text(
                               tr(to),

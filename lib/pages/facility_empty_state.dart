@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:first_project/l10n/app_language.dart';
 
+import 'package:first_project/theme/app_theme.dart';
 /// Shown in the middle of the screen when a facility has no queues or staff yet.
 /// [action] is the screen's own add button, placed right under the message.
 class FacilityEmptyState extends StatelessWidget {
@@ -31,13 +32,13 @@ class FacilityEmptyState extends StatelessWidget {
           child: Container(
             width: 112,
             height: 112,
-            decoration: const BoxDecoration(color: Color(0xFFF1F8FF), shape: BoxShape.circle),
+            decoration: BoxDecoration(color: bg(Color(0xFFF1F8FF)), shape: BoxShape.circle),
             alignment: Alignment.center,
             child: Container(
               width: 78,
               height: 78,
-              decoration: const BoxDecoration(color: Color(0xFFE1F0FD), shape: BoxShape.circle),
-              child: Icon(icon, color: const Color(0xFF2196F3), size: 36),
+              decoration: BoxDecoration(color: bg(Color(0xFFE1F0FD)), shape: BoxShape.circle),
+              child: Icon(icon, color: fg(Color(0xFF2196F3)), size: 36),
             ),
           ),
         ),
@@ -45,11 +46,11 @@ class FacilityEmptyState extends StatelessWidget {
         Text(
           tr(title),
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Inter',
             fontSize: 20,
             fontWeight: FontWeight.w700,
-            color: Color(0xff243148),
+            color: fg(Color(0xff243148)),
           ),
         ),
         const SizedBox(height: 10),
@@ -59,11 +60,11 @@ class FacilityEmptyState extends StatelessWidget {
             child: Text(
               tr(description),
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 15,
                 height: 1.6,
-                color: Color(0xff62728b),
+                color: fg(Color(0xff62728b)),
               ),
             ),
           ),

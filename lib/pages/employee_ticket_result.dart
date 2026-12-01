@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:first_project/l10n/app_language.dart';
 
+import 'package:first_project/theme/app_theme.dart';
 class EmployeeTicketResult extends StatelessWidget {
   const EmployeeTicketResult({super.key, this.match, this.failure});
   final Map<String, dynamic>? match;
@@ -12,13 +13,13 @@ class EmployeeTicketResult extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: match == null
-            ? const Color(0xfffff7f7)
-            : const Color(0xffeef8f2),
+            ? bg(Color(0xfffff7f7))
+            : bg(Color(0xffeef8f2)),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: match == null
-              ? const Color(0xffffdada)
-              : const Color(0xff9be4b8),
+              ? bd(Color(0xffffdada))
+              : bd(Color(0xff9be4b8)),
         ),
       ),
       child: Column(
@@ -73,10 +74,10 @@ class EmployeeTicketResult extends StatelessWidget {
       Text(tr(label), style: const TextStyle(fontSize: 12, color: Colors.teal)),
       Text(
         tr('${value ?? '—'}'),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w600,
-          color: Color(0xff28374e),
+          color: fg(Color(0xff28374e)),
         ),
       ),
     ],

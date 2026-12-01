@@ -8,7 +8,8 @@ import '../services/citizen_auth_service.dart';
 import '../services/app_auth_service.dart';
 import 'package:first_project/l10n/app_language.dart';
 
-const Color _primary = Color(0xFF2196F3);
+import 'package:first_project/theme/app_theme.dart';
+Color get _primary => ac(Color(0xFF2196F3));
 
 class Login extends StatefulWidget {
   const Login({super.key});
@@ -59,7 +60,7 @@ class _LoginState extends State<Login> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: bg(Colors.white),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsetsDirectional.fromSTEB(22, 12, 22, 30),
@@ -148,18 +149,18 @@ class _LoginState extends State<Login> {
                     onPressed: _busy ? null : _signInWithPhone,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _primary,
-                      foregroundColor: Colors.white,
+                      foregroundColor: fg(Colors.white),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
                     child: _busy
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 21,
                             height: 21,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: fg(Colors.white),
                             ),
                           )
                         : Text(tr('Signin'), style: TextStyle(fontSize: 18)),
@@ -214,13 +215,13 @@ class _LoginState extends State<Login> {
 
   InputDecoration _decoration(String hint, IconData icon) => InputDecoration(
     hintText: trOpt(hint),
-    hintStyle: const TextStyle(color: _primary),
+    hintStyle: TextStyle(color: _primary),
     suffixIcon: Icon(icon, color: _primary),
     filled: true,
-    fillColor: Colors.white,
+    fillColor: bg(Colors.white),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFFDCE7F1)),
+      borderSide: BorderSide(color: bd(Color(0xFFDCE7F1))),
     ),
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
   );

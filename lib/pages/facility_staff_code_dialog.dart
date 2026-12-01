@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'facility_nav.dart';
 import 'package:first_project/l10n/app_language.dart';
 
+import 'package:first_project/theme/app_theme.dart';
 /// Display only to the signed-in facility owner.
 /// The same code is kept in the owner's restricted staff document until
 /// it is redeemed, rejected, revoked or expires.
@@ -34,14 +35,14 @@ Future<void> showStaffCodeDialog(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
           decoration: BoxDecoration(
-            color: const Color(0xFFF0F9FF),
-            border: Border.all(color: const Color(0xFFA9DFFF)),
+            color: bg(Color(0xFFF0F9FF)),
+            border: Border.all(color: bd(Color(0xFFA9DFFF))),
             borderRadius: BorderRadius.circular(13),
           ),
           child: SelectableText(
             tr(code),
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18, fontWeight: FontWeight.bold, color: facilityDark),
           ),
         ),
@@ -49,7 +50,7 @@ Future<void> showStaffCodeDialog(
         Text(
           tr('Expires: ${expiresAt.toLocal()}'),
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 12, color: facilityMuted),
+          style: TextStyle(fontSize: 12, color: facilityMuted),
         ),
         const SizedBox(height: 6),
         Text(

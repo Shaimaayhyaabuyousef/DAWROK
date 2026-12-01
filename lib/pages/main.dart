@@ -3,6 +3,7 @@ import 'package:first_project/firebase_options.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:first_project/l10n/app_language.dart';
+import 'package:first_project/theme/app_theme.dart';
 
 import 'turn_alert_banner.dart';
 
@@ -39,6 +40,8 @@ void main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
   await AppLanguage.load();
+  await AppTheme.load();
+  AppTheme.watchSystem();
   runApp(const MyApp());
 }
 
@@ -47,15 +50,16 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<Locale>(
-      valueListenable: AppLanguage.locale,
-      builder: (context, locale, _) => app(context, locale),
+    return ListenableBuilder(
+      listenable: Listenable.merge([AppLanguage.locale, AppTheme.revision]),
+      builder: (context, _) => app(context, AppLanguage.locale.value),
     );
   }
 
   /// The MaterialApp for [locale]; also used by tests.
   MaterialApp app(BuildContext context, Locale locale) {
-    // Rebuild every open screen so its tr() texts follow the new language.
+    // Rebuild every open screen so its tr() texts and colours follow the
+    // new language and appearance.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       void rebuild(Element el) {
         el.markNeedsBuild();
@@ -72,20 +76,7 @@ class MyApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      theme: ThemeData(
-        useMaterial3: true,
-        fontFamily: 'Inter',
-        // Arabic letters are not in Inter; they use IBM Plex Sans Arabic,
-        // while digits and Latin text keep the Inter design.
-        fontFamilyFallback: const ['IBMPlexSansArabic'],
-        scaffoldBackgroundColor: Colors.white,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF2196F3),
-          primary: const Color(0xFF2196F3),
-          surface: Colors.white,
-        ),
-        dialogTheme: const DialogThemeData(backgroundColor: Colors.white),
-      ),
+      theme: appThemeData(),
       builder: (context, child) => MediaQuery.withClampedTextScaling(
         minScaleFactor: 0.9,
         maxScaleFactor: 1.0,

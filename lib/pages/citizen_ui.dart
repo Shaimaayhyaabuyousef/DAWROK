@@ -5,14 +5,15 @@ import '../services/citizen_identity_service.dart';
 import 'queue_ticket_screen.dart';
 import 'package:first_project/l10n/app_language.dart';
 
-const citizenBlue = Color(0xFF2196F3);
-const citizenSoftBlue = Color(0xFF64B9FA);
-const citizenInk = Color(0xFF192638);
-BoxDecoration citizenPanel({Color color = Colors.white, double radius = 18}) =>
+import 'package:first_project/theme/app_theme.dart';
+Color get citizenBlue => ac(Color(0xFF2196F3));
+Color get citizenSoftBlue => bg(Color(0xFF64B9FA));
+Color get citizenInk => fg(Color(0xFF192638));
+BoxDecoration citizenPanel({Color? color, double radius = 18}) =>
     BoxDecoration(
-      color: color,
+      color: color ?? bg(Colors.white),
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(color: const Color(0xFFE2F1FA)),
+      border: Border.all(color: bd(Color(0xFFE2F1FA))),
     );
 String citizenTime(DateTime date) =>
     '${date.hour % 12 == 0 ? 12 : date.hour % 12}:${date.minute.toString().padLeft(2, '0')} ${date.hour < 12 ? 'AM' : 'PM'}';

@@ -9,6 +9,7 @@ import '../services/pending_signup.dart';
 import 'citizen_id_verification_screen.dart';
 import 'package:first_project/l10n/app_language.dart';
 
+import 'package:first_project/theme/app_theme.dart';
 class Splash extends StatefulWidget {
   const Splash({super.key});
 
@@ -54,11 +55,11 @@ class _SplashState extends State<Splash> {
       ),
       child: Scaffold(
         body: DecoratedBox(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0xfffbfeff), Colors.white, Color(0xfffcf8ff)],
+              colors: [bg(Color(0xfffbfeff)), bg(Colors.white), bg(Color(0xfffcf8ff))],
             ),
           ),
           child: SafeArea(
@@ -84,12 +85,12 @@ class _SplashState extends State<Splash> {
                               child: Container(
                                 width: 320,
                                 height: 320,
-                                decoration: const BoxDecoration(
+                                decoration: BoxDecoration(
                                   gradient: RadialGradient(
                                     center: Alignment(0, .5),
                                     colors: [
-                                      Color(0xffdcf1fc),
-                                      Color(0x00ffffff),
+                                      bg(Color(0xffdcf1fc)),
+                                      bg(Color(0x00ffffff)),
                                     ],
                                   ),
                                 ),
@@ -103,12 +104,12 @@ class _SplashState extends State<Splash> {
                                 semanticsLabel: 'DAWROK',
                               ),
                             ),
-                            const Positioned(
+                            Positioned(
                               top: 485,
                               child: _Dots([
-                                Color(0xFF2196F3),
-                                Color(0xff38bdf8),
-                                Color(0xff10b981),
+                                ac(Color(0xFF2196F3)),
+                                ac(Color(0xff38bdf8)),
+                                ac(Color(0xff10b981)),
                               ]),
                             ),
                             Positioned(
@@ -120,7 +121,7 @@ class _SplashState extends State<Splash> {
                                     style: TextStyle(
                                       fontSize: 11,
                                       letterSpacing: .5,
-                                      color: Color(0xff64748b),
+                                      color: fg(Color(0xff64748b)),
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
@@ -128,17 +129,17 @@ class _SplashState extends State<Splash> {
                                   Icon(
                                     Icons.sync,
                                     size: 15,
-                                    color: Color(0xFF2196F3),
+                                    color: fg(Color(0xFF2196F3)),
                                   ),
                                 ],
                               ),
                             ),
-                            const Positioned(
+                            Positioned(
                               bottom: 109,
                               child: _Dots([
-                                Color(0xff062367),
-                                Color(0xff00695c),
-                                Color(0xff004568),
+                                ac(Color(0xff062367)),
+                                ac(Color(0xff00695c)),
+                                ac(Color(0xff004568)),
                               ]),
                             ),
                             Positioned(
@@ -147,7 +148,7 @@ class _SplashState extends State<Splash> {
                                 tr('Preparing facility services and appointments...'),
                                 style: TextStyle(
                                   fontSize: 14,
-                                  color: Color(0xff454656),
+                                  color: fg(Color(0xff454656)),
                                 ),
                               ),
                             ),
@@ -158,9 +159,9 @@ class _SplashState extends State<Splash> {
                                 height: 6,
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(4),
-                                  child: const LinearProgressIndicator(
-                                    color: Color(0xff09276a),
-                                    backgroundColor: Color(0xffe2e7fb),
+                                  child: LinearProgressIndicator(
+                                    color: fg(Color(0xff09276a)),
+                                    backgroundColor: bg(Color(0xffe2e7fb)),
                                   ),
                                 ),
                               ),

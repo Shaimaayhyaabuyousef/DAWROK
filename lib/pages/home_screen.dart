@@ -11,6 +11,7 @@ import 'citizen_ui.dart';
 import 'facilities_screen.dart';
 import 'package:first_project/l10n/app_language.dart';
 
+import 'package:first_project/theme/app_theme.dart';
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
   @override
@@ -174,7 +175,7 @@ class CitizenHomeView extends StatelessWidget {
         ? 'Good afternoon'
         : 'Good evening';
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: bg(Colors.white),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -188,7 +189,7 @@ class CitizenHomeView extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(12),
                         decoration: citizenPanel(
-                          color: const Color(0xFFF5FBFF),
+                          color: bg(Color(0xFFF5FBFF)),
                           radius: 12,
                         ),
                         child: Row(
@@ -200,8 +201,8 @@ class CitizenHomeView extends StatelessWidget {
                                 tr(name.isEmpty
                                     ? 'C'
                                     : name.characters.first.toUpperCase()),
-                                style: const TextStyle(
-                                  color: Colors.white,
+                                style: TextStyle(
+                                  color: fg(Colors.white),
                                   fontSize: 13,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -215,7 +216,7 @@ class CitizenHomeView extends StatelessWidget {
                                   Text(
                                     tr('Welcome back,'),
                                     style: TextStyle(
-                                      color: Color(0xFF71849F),
+                                      color: fg(Color(0xFF71849F)),
                                       fontSize: 12,
                                     ),
                                   ),
@@ -223,7 +224,7 @@ class CitizenHomeView extends StatelessWidget {
                                     tr('$greeting, $name'),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       color: citizenInk,
                                       fontSize: 13,
                                       fontWeight: FontWeight.w700,
@@ -242,10 +243,10 @@ class CitizenHomeView extends StatelessWidget {
                                   vertical: 7,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                                  color: bg(Colors.white),
                                   borderRadius: BorderRadius.circular(22),
                                   border: Border.all(
-                                    color: const Color(0xFFB2E6FF),
+                                    color: bd(Color(0xFFB2E6FF)),
                                   ),
                                 ),
                                 child: Row(
@@ -259,8 +260,8 @@ class CitizenHomeView extends StatelessWidget {
                                     const SizedBox(width: 4),
                                     Text(
                                       tr('${points ?? '—'} Pts'),
-                                      style: const TextStyle(
-                                        color: Color(0xFF008ED3),
+                                      style: TextStyle(
+                                        color: fg(Color(0xFF008ED3)),
                                         fontSize: 11,
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -278,9 +279,9 @@ class CitizenHomeView extends StatelessWidget {
                       onPressed: onNotifications,
                       icon: Badge(
                         isLabelVisible: unread,
-                        child: const Icon(
+                        child: Icon(
                           Icons.notifications_rounded,
-                          color: Color(0xFF258FE0),
+                          color: fg(Color(0xFF258FE0)),
                           size: 28,
                         ),
                       ),
@@ -312,7 +313,7 @@ class CitizenHomeView extends StatelessWidget {
                       vertical: 17,
                     ),
                     decoration: citizenPanel(
-                      color: const Color(0xFFF5FBFF),
+                      color: bg(Color(0xFFF5FBFF)),
                       radius: 13,
                     ),
                     child: Column(
@@ -341,7 +342,7 @@ class CitizenHomeView extends StatelessWidget {
                     elevation: 3,
                     shadowColor: const Color(0x45000000),
                     borderRadius: BorderRadius.circular(13),
-                    color: Colors.white,
+                    color: bg(Colors.white),
                     child: InkWell(
                       onTap: onSearch,
                       borderRadius: BorderRadius.circular(13),
@@ -357,7 +358,7 @@ class CitizenHomeView extends StatelessWidget {
                             Text(
                               tr('Search facilities'),
                               style: TextStyle(
-                                color: Colors.grey,
+                                color: fg(Colors.grey),
                                 fontSize: 15,
                               ),
                             ),
@@ -373,7 +374,7 @@ class CitizenHomeView extends StatelessWidget {
                                     width: 34,
                                     height: 34,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFE3F2FD),
+                                      color: bg(Color(0xFFE3F2FD)),
                                       borderRadius: BorderRadius.circular(10),
                                     ),
                                     child: Icon(
@@ -406,10 +407,10 @@ class CitizenHomeView extends StatelessWidget {
                 else if (error == null)
                   Container(
                     padding: const EdgeInsets.all(24),
-                    decoration: citizenPanel(color: const Color(0xFFF5FBFF)),
+                    decoration: citizenPanel(color: bg(Color(0xFFF5FBFF))),
                     child: Column(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.event_available_outlined,
                           color: citizenBlue,
                           size: 36,
@@ -427,7 +428,7 @@ class CitizenHomeView extends StatelessWidget {
                         Text(
                           tr('Explore nearby facilities and book your turn when you need it.'),
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: Color(0xFF71849F)),
+                          style: TextStyle(color: fg(Color(0xFF71849F))),
                         ),
                         TextButton(
                           style: TextButton.styleFrom(
@@ -461,8 +462,8 @@ class CitizenHomeView extends StatelessWidget {
         padding: const EdgeInsets.all(17),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(17),
-          gradient: const LinearGradient(
-            colors: [Color(0xFF0085BD), Color(0xFF0CA8E5)],
+          gradient: LinearGradient(
+            colors: [bg(Color(0xFF0085BD)), bg(Color(0xFF0CA8E5))],
           ),
         ),
         child: Column(
@@ -480,13 +481,13 @@ class CitizenHomeView extends StatelessWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white24,
+                        color: bg(Colors.white24),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         tr('ACTIVE RESERVATION'),
                         style: TextStyle(
-                          color: Colors.white,
+                          color: fg(Colors.white),
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),
@@ -500,13 +501,13 @@ class CitizenHomeView extends StatelessWidget {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: bg(Colors.white),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     tr(time == null ? '—' : citizenTime(FacilityTime.wall(time))),
-                    style: const TextStyle(
-                      color: Color(0xFF008ED3),
+                    style: TextStyle(
+                      color: fg(Color(0xFF008ED3)),
                       fontWeight: FontWeight.bold,
                       fontSize: 12,
                     ),
@@ -517,17 +518,17 @@ class CitizenHomeView extends StatelessWidget {
             const SizedBox(height: 7),
             Text(
               tr(data['service'] as String? ?? 'Your reservation'),
-              style: const TextStyle(color: Colors.white, fontSize: 15),
+              style: TextStyle(color: fg(Colors.white), fontSize: 15),
             ),
             const SizedBox(height: 52),
             Text(
               tr('Ticket #$ticketId • ${data['facilityName'] ?? ''}'),
-              style: const TextStyle(color: Color(0xFFC0EDFF), fontSize: 14),
+              style: TextStyle(color: fg(Color(0xFFC0EDFF)), fontSize: 14),
             ),
-            const Divider(height: 34, color: Colors.white30),
+            Divider(height: 34, color: bd(Colors.white30)),
             Row(
               children: [
-                const Icon(Icons.circle, color: Color(0xFF62E7C3), size: 8),
+                Icon(Icons.circle, color: fg(Color(0xFF62E7C3)), size: 8),
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
@@ -536,12 +537,12 @@ class CitizenHomeView extends StatelessWidget {
                         : data['checkedIn'] == true
                         ? 'Checked in • Waiting'
                         : 'Scheduled • Waiting'),
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                    style: TextStyle(color: fg(Colors.white), fontSize: 13),
                   ),
                 ),
                 Text(
                   tr('View'),
-                  style: TextStyle(color: Color(0xFFC0EDFF), fontSize: 12),
+                  style: TextStyle(color: fg(Color(0xFFC0EDFF)), fontSize: 12),
                 ),
               ],
             ),

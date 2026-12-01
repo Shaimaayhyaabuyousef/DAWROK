@@ -6,10 +6,11 @@ import 'action_dialogs.dart';
 import '../services/citizen_preferences.dart';
 import 'package:first_project/l10n/app_language.dart';
 
-const _primary = Color(0xFF2196F3);
-const _softBlue = Color(0xFF64B9FA);
-const _ink = Color(0xFF182235);
-const _muted = Color(0xFF71849F);
+import 'package:first_project/theme/app_theme.dart';
+Color get _primary => ac(Color(0xFF2196F3));
+Color get _softBlue => bg(Color(0xFF64B9FA));
+Color get _ink => fg(Color(0xFF182235));
+Color get _muted => fg(Color(0xFF71849F));
 
 /// Shared settings for citizens, facilities and employees.
 /// The original class name is retained for existing citizen navigation.
@@ -71,10 +72,10 @@ class _CitizenSettingsScreenState extends State<CitizenSettingsScreen> {
   }
 
   BoxDecoration _panelStyle(bool dark) => BoxDecoration(
-        color: dark ? const Color(0xFF1C2A3E) : Colors.white,
+        color: dark ? bg(Color(0xFF1C2A3E)) : bg(Colors.white),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: dark ? const Color(0xFF34445A) : const Color(0xFFEDF4F8)),
+          color: dark ? bd(Color(0xFF34445A)) : bd(Color(0xFFEDF4F8))),
         boxShadow: [BoxShadow(
           color: Colors.black.withValues(alpha: dark ? 0.09 : 0.028),
           offset: const Offset(0, 3),
@@ -86,10 +87,10 @@ class _CitizenSettingsScreenState extends State<CitizenSettingsScreen> {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: dark ? const Color(0xFF21495B) : const Color(0xFFF0F9FF),
+          color: dark ? bg(Color(0xFF21495B)) : bg(Color(0xFFF0F9FF)),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: dark ? const Color(0xFF1D6478) : const Color(0xFFDDF2FE),
+            color: dark ? bd(Color(0xFF1D6478)) : bd(Color(0xFFDDF2FE)),
           ),
         ),
         child: Icon(icon, color: _primary, size: 22),
@@ -120,11 +121,11 @@ class _CitizenSettingsScreenState extends State<CitizenSettingsScreen> {
                 children: [
                   Text(tr(title), maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 16,
-                      color: dark ? Colors.white : _ink)),
+                      color: dark ? fg(Colors.white) : _ink)),
                   const SizedBox(height: 2),
                   Text(tr(subtitle), maxLines: 2,
                     style: TextStyle(fontSize: 11.5,
-                      color: dark ? Colors.white60 : _muted)),
+                      color: dark ? fg(Colors.white60) : _muted)),
                 ],
               ),
             ),
@@ -169,12 +170,12 @@ class _CitizenSettingsScreenState extends State<CitizenSettingsScreen> {
               _smallIcon(icon, dark),
               const SizedBox(width: 14),
               Expanded(child: Text(tr(title), style: TextStyle(
-                color: destructive ? const Color(0xFFF04438)
-                    : (dark ? Colors.white : _ink),
+                color: destructive ? fg(Color(0xFFF04438))
+                    : (dark ? ac(Colors.white) : _ink),
                 fontSize: 16,
               ))),
               if (_busy && destructive)
-                const SizedBox(width: 19, height: 19,
+                SizedBox(width: 19, height: 19,
                   child: CircularProgressIndicator(strokeWidth: 2,
                     color: _primary)),
             ],
@@ -182,22 +183,101 @@ class _CitizenSettingsScreenState extends State<CitizenSettingsScreen> {
         ),
       );
 
+  Widget _appearanceRow() => ValueListenableBuilder<String>(
+        valueListenable: AppTheme.mode,
+        builder: (context, mode, _) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                _smallIcon(Icons.contrast_rounded, false),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(tr('Appearance'), style: TextStyle(
+                        fontSize: 16, color: _ink)),
+                      const SizedBox(height: 2),
+                      Text(tr('Light, dark or as your phone'), maxLines: 2,
+                        style: TextStyle(fontSize: 11.5, color: _muted)),
+                    ],
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: bg(const Color(0xFFF1F6FB)),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Row(children: [
+                  for (final o in const [
+                    ('system', 'System', Icons.phone_iphone_rounded),
+                    ('light', 'Light theme', Icons.light_mode_outlined),
+                    ('dark', 'Dark theme', Icons.dark_mode_outlined),
+                  ])
+                    Expanded(
+                      child: Semantics(
+                        button: true,
+                        selected: mode == o.$1,
+                        child: InkWell(
+                          key: ValueKey('appearance-${o.$1}'),
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => AppTheme.set(o.$1),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: mode == o.$1 ? _primary : Colors.transparent,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(o.$3, size: 17, color: mode == o.$1
+                                    ? Colors.white : _muted),
+                                const SizedBox(width: 6),
+                                Flexible(child: Text(tr(o.$2),
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 13,
+                                    fontWeight: mode == o.$1
+                                        ? FontWeight.w600 : FontWeight.w400,
+                                    color: mode == o.$1 ? Colors.white : _ink))),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
+            ],
+          ),
+        ),
+      );
+
   Widget _divider(bool dark) => Divider(
         height: 1,
-        color: dark ? const Color(0xFF34445A) : const Color(0xFFEDF1F5),
+        color: dark ? bd(Color(0xFF34445A)) : bd(Color(0xFFEDF1F5)),
       );
 
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: CitizenPreferences.instance.darkMode,
-      builder: (context, dark, _) {
-        final bg = dark ? const Color(0xFF101B2A) : Colors.white;
-        final fg = dark ? Colors.white : _ink;
+      builder: (context, _, __) {
+        // The whole app now follows Settings > Appearance (AppTheme), so this
+        // screen draws its light design and lets the theme map it.
+        const dark = false;
+        final pageC = dark ? ac(Color(0xFF101B2A)) : ac(Colors.white);
+        final inkC = dark ? ac(Colors.white) : _ink;
         return PopScope(
           canPop: !_busy,
           child: Scaffold(
-          backgroundColor: bg,
+          backgroundColor: pageC,
           body: SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -212,14 +292,14 @@ class _CitizenSettingsScreenState extends State<CitizenSettingsScreen> {
                         children: [
                           Text(tr('Settings'), style: TextStyle(
                             fontSize: 21,
-                            color: dark ? const Color(0xFF90D5FF) : _softBlue,
+                            color: dark ? fg(Color(0xFF90D5FF)) : _softBlue,
                           )),
                           Align(
                             alignment: AlignmentDirectional.centerStart,
                             child: IconButton(
                               tooltip: tr('Back to Profile'),
                               icon: Icon(Icons.arrow_back_ios_new,
-                                color: fg, size: 24),
+                                color: inkC, size: 24),
                               onPressed: _busy ? null
                                 : () => Navigator.maybePop(context),
                             ),
@@ -228,7 +308,7 @@ class _CitizenSettingsScreenState extends State<CitizenSettingsScreen> {
                             alignment: AlignmentDirectional.centerEnd,
                             child: IconButton(
                               tooltip: tr('About Dawrok'),
-                              icon: Icon(Icons.info_outline, color: fg, size: 24),
+                              icon: Icon(Icons.info_outline, color: inkC, size: 24),
                               onPressed: _info,
                             ),
                           ),
@@ -241,7 +321,7 @@ class _CitizenSettingsScreenState extends State<CitizenSettingsScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                         decoration: BoxDecoration(
-                          color: dark ? const Color(0xFF24465C) : const Color(0xFFE3F4FF),
+                          color: dark ? bg(Color(0xFF24465C)) : bg(Color(0xFFE3F4FF)),
                           borderRadius: BorderRadius.circular(21),
                         ),
                         child: Row(mainAxisSize: MainAxisSize.min,
@@ -249,29 +329,23 @@ class _CitizenSettingsScreenState extends State<CitizenSettingsScreen> {
                             Icon(Icons.circle, color: _primary, size: 8),
                             SizedBox(width: 8),
                             Text(tr('Dawrok Queue System'), style: TextStyle(
-                              color: Color(0xFF0088D1), fontSize: 12)),
+                              color: fg(Color(0xFF0088D1)), fontSize: 12)),
                           ]),
                       ),
                     ),
                     const SizedBox(height: 9),
                     Text(tr('Preferences'), style: TextStyle(
-                      fontSize: 25, fontWeight: FontWeight.w500, color: fg)),
+                      fontSize: 25, fontWeight: FontWeight.w500, color: inkC)),
                     const SizedBox(height: 5),
                     Text(tr('Customize your workflow and display options'),
                       style: TextStyle(fontSize: 13,
-                        color: dark ? Colors.white60 : _muted)),
+                        color: dark ? fg(Colors.white60) : _muted)),
                     const SizedBox(height: 52),
                     Container(
                       decoration: _panelStyle(dark),
                       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                       child: Column(children: [
-                        _toggleRow(
-                          dark: dark, title: tr('Dark Mode'),
-                          subtitle: tr('Enable nighttime contrast'),
-                          icon: Icons.nightlight_round,
-                          state: CitizenPreferences.instance.darkMode,
-                          onChanged: CitizenPreferences.instance.setDarkMode,
-                        ),
+                        _appearanceRow(),
                         _divider(dark),
                         _toggleRow(
                           dark: dark, title: tr('Save Image'),
@@ -314,15 +388,15 @@ class _CitizenSettingsScreenState extends State<CitizenSettingsScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                       decoration: _panelStyle(dark),
                       child: Row(children: [
-                        const Icon(Icons.circle, size: 12,
-                          color: Color(0xFF0EC18C)),
+                        Icon(Icons.circle, size: 12,
+                          color: fg(Color(0xFF0EC18C))),
                         const SizedBox(width: 11),
                         Expanded(child: Text(tr(FirebaseAuth.instance.currentUser == null
                             ? 'Not signed in' : 'Account session active'),
-                          style: TextStyle(fontSize: 12, color: fg))),
+                          style: TextStyle(fontSize: 12, color: inkC))),
                         Text(tr('DAWROK'), style: TextStyle(
                           fontSize: 12,
-                          color: dark ? Colors.white60 : const Color(0xFF93A7C2))),
+                          color: dark ? fg(Colors.white60) : fg(Color(0xFF93A7C2)))),
                       ]),
                     ),
                   ],

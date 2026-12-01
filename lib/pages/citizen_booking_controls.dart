@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:first_project/l10n/app_language.dart';
 
+import 'package:first_project/theme/app_theme.dart';
 /// One service (queue) the citizen can book at a facility.
 typedef ServiceOption = ({
   String id,
@@ -10,9 +11,9 @@ typedef ServiceOption = ({
   bool available,
 });
 
-const _blue = Color(0xFF2196F3);
-const _ink = Color(0xFF0F1E33);
-const _muted = Color(0xFF66758B);
+Color get _blue => ac(Color(0xFF2196F3));
+Color get _ink => fg(Color(0xFF0F1E33));
+Color get _muted => fg(Color(0xFF66758B));
 
 /// Lets the citizen choose the service before booking. Every service of the
 /// facility is shown as a card with its hours and whether a place is left
@@ -50,7 +51,7 @@ class CitizenBookingControls extends StatelessWidget {
         if (services.isNotEmpty) ...[
           Text(
             tr(services.length == 1 ? 'Service' : 'Choose the service you need'),
-            style: const TextStyle(
+            style: TextStyle(
               color: _ink,
               fontSize: 17,
               fontWeight: FontWeight.w700,
@@ -61,7 +62,7 @@ class CitizenBookingControls extends StatelessWidget {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 tr('Each service has its own queue. Book the one that matches what you came for.'),
-                style: const TextStyle(color: _muted, fontSize: 13, height: 1.45),
+                style: TextStyle(color: _muted, fontSize: 13, height: 1.45),
               ),
             ),
           const SizedBox(height: 12),
@@ -95,10 +96,10 @@ class CitizenBookingControls extends StatelessWidget {
           ),
           style: ElevatedButton.styleFrom(
             minimumSize: const Size.fromHeight(56),
-            backgroundColor: const Color(0xFF49AAF2),
-            foregroundColor: Colors.white,
-            disabledBackgroundColor: const Color(0xFFADD8F7),
-            disabledForegroundColor: Colors.white,
+            backgroundColor: bg(Color(0xFF49AAF2)),
+            foregroundColor: fg(Colors.white),
+            disabledBackgroundColor: bg(Color(0xFFADD8F7)),
+            disabledForegroundColor: fg(Colors.white),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(17),
             ),
@@ -121,14 +122,14 @@ class _ServiceTile extends StatelessWidget {
     final border = selected
         ? _blue
         : s.available
-        ? const Color(0xFFDCE6F1)
-        : const Color(0xFFEDF1F5);
+        ? ac(Color(0xFFDCE6F1))
+        : ac(Color(0xFFEDF1F5));
     return Material(
       color: selected
-          ? const Color(0xFFEAF5FE)
+          ? bg(Color(0xFFEAF5FE))
           : s.available
-          ? Colors.white
-          : const Color(0xFFF7F9FB),
+          ? bg(Colors.white)
+          : bg(Color(0xFFF7F9FB)),
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -143,7 +144,7 @@ class _ServiceTile extends StatelessWidget {
             children: [
               Icon(
                 selected ? Icons.radio_button_checked : Icons.radio_button_off,
-                color: s.available ? _blue : const Color(0xFFB8C4D2),
+                color: s.available ? _blue : fg(Color(0xFFB8C4D2)),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -174,13 +175,13 @@ class _ServiceTile extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: s.available ? const Color(0xFFE8F5E9) : const Color(0xFFF1F3F6),
+                  color: s.available ? bg(Color(0xFFE8F5E9)) : bg(Color(0xFFF1F3F6)),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   tr(s.available ? 'Available' : 'Unavailable today'),
                   style: TextStyle(
-                    color: s.available ? const Color(0xFF2E7D32) : _muted,
+                    color: s.available ? fg(Color(0xFF2E7D32)) : _muted,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -198,7 +199,7 @@ class _ServiceTile extends StatelessWidget {
     children: [
       Icon(icon, size: 14, color: _muted),
       const SizedBox(width: 4),
-      Text(tr(text), style: const TextStyle(color: _muted, fontSize: 12.5)),
+      Text(tr(text), style: TextStyle(color: _muted, fontSize: 12.5)),
     ],
   );
 }

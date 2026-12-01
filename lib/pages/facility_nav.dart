@@ -4,10 +4,11 @@ import 'package:flutter/material.dart';
 import 'action_dialogs.dart';
 import 'package:first_project/l10n/app_language.dart';
 
-const facilityBlue = Color(0xFF4FAAF4);
-const facilityDark = Color(0xFF222E43);
-const facilityMuted = Color(0xFF94A5BE);
-const facilityBorder = Color(0xFFDCE9F4);
+import 'package:first_project/theme/app_theme.dart';
+Color get facilityBlue => ac(Color(0xFF4FAAF4));
+Color get facilityDark => fg(Color(0xFF222E43));
+Color get facilityMuted => fg(Color(0xFF94A5BE));
+Color get facilityBorder => bd(Color(0xFFDCE9F4));
 
 void goToFacilityTab(BuildContext context, int index, int current) {
   if (index == current) return;
@@ -38,9 +39,9 @@ class FacilityBottomNav extends StatelessWidget {
     return BottomNavigationBar(
       type: BottomNavigationBarType.fixed,
       currentIndex: selected,
-      backgroundColor: Colors.white,
-      selectedItemColor: const Color(0xff087cc2),
-      unselectedItemColor: const Color(0xff586c83),
+      backgroundColor: bg(Colors.white),
+      selectedItemColor: fg(Color(0xff087cc2)),
+      unselectedItemColor: fg(Color(0xff586c83)),
       selectedFontSize: 12,
       unselectedFontSize: 12,
       showUnselectedLabels: true,
@@ -58,8 +59,8 @@ class FacilityBottomNav extends StatelessWidget {
               child: WorkspaceIcon(
                 icons[i],
                 color: i == selected
-                    ? const Color(0xff087cc2)
-                    : const Color(0xff586c83),
+                    ? fg(Color(0xff087cc2))
+                    : fg(Color(0xff586c83)),
               ),
             ),
           ),

@@ -13,11 +13,12 @@ import 'facility_nav.dart';
 import 'action_dialogs.dart';
 import 'package:first_project/l10n/app_language.dart';
 
-const _primary = Color(0xFF4FAAF3);
-const _brightBlue = Color(0xFF069FEA);
-const _dark = Color(0xFF222E43);
-const _muted = Color(0xFF92A4BE);
-const _border = Color(0xFFD9EEFC);
+import 'package:first_project/theme/app_theme.dart';
+Color get _primary => ac(Color(0xFF4FAAF3));
+Color get _brightBlue => ac(Color(0xFF069FEA));
+Color get _dark => fg(Color(0xFF222E43));
+Color get _muted => fg(Color(0xFF92A4BE));
+Color get _border => bd(Color(0xFFD9EEFC));
 
 /// Facility-side queue management. Navigation index 1 in the facility tab bar.
 class FacilityQueuesScreen extends StatefulWidget {
@@ -127,7 +128,7 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: WorkspaceStyle(child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: bg(Colors.white),
         body: SafeArea(
           bottom: false,
           child: AnimatedBuilder(
@@ -156,8 +157,8 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
                               const SizedBox(height: 12),
                               Text(
                                 tr(store.error!),
-                                style: const TextStyle(
-                                  color: Color(0xFFB42318), fontSize: 12),
+                                style: TextStyle(
+                                  color: fg(Color(0xFFB42318)), fontSize: 12),
                               ),
                             ],
                             const SizedBox(height: 16),
@@ -187,7 +188,7 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
       constraints: const BoxConstraints(minHeight: 61),
       padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFFF1FAFF),
+        color: bg(Color(0xFFF1FAFF)),
         border: Border.all(color: _border),
         borderRadius: BorderRadius.circular(13),
         boxShadow: const [BoxShadow(color: Color(0x0D39719A), blurRadius: 4, offset: Offset(0, 2))],
@@ -196,9 +197,9 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
         children: [
           _stat('TOTAL QUEUES', store.totalQueues.toString().padLeft(2, '0'), _dark),
           Container(height: 39, width: 1, color: _border),
-          _stat('IN WAITING', '${store.totalWaiting}', const Color(0xFFE48A00)),
+          _stat('IN WAITING', '${store.totalWaiting}', ac(Color(0xFFE48A00))),
           Container(height: 39, width: 1, color: _border),
-          _stat('AVG WAIT', '~${store.averageWaitMinutes}m', const Color(0xFF00A07B)),
+          _stat('AVG WAIT', '~${store.averageWaitMinutes}m', ac(Color(0xFF00A07B))),
         ],
       ),
     );
@@ -209,7 +210,7 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(tr(label), textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: _muted)),
+          Text(tr(label), textAlign: TextAlign.center, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: _muted)),
           const SizedBox(height: 5),
           Text(tr(value), style: TextStyle(color: valueColor, fontSize: 14, fontWeight: FontWeight.w700)),
         ],
@@ -267,7 +268,7 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
       child: Container(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 21),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: bg(Colors.white),
         borderRadius: BorderRadius.circular(17),
         border: Border.all(color: _border),
         boxShadow: const [BoxShadow(color: Color(0x09296DA4), blurRadius: 10, offset: Offset(0, 5))],
@@ -289,16 +290,16 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                         decoration: BoxDecoration(
-                          color: active ? const Color(0xFFD5FAE7) : const Color(0xFFFFF4E5),
+                          color: active ? bg(Color(0xFFD5FAE7)) : bg(Color(0xFFFFF4E5)),
                           borderRadius: BorderRadius.circular(28),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            CircleAvatar(radius: 3, backgroundColor: active ? const Color(0xFF0EBC85) : const Color(0xFFFFAE32)),
+                            CircleAvatar(radius: 3, backgroundColor: active ? bg(Color(0xFF0EBC85)) : bg(Color(0xFFFFAE32))),
                             const SizedBox(width: 7),
                             Flexible(child: Text(tr(active ? 'Active' : 'Stopped'),
-                              style: TextStyle(color: active ? const Color(0xFF008A68) : const Color(0xFFFF9917), fontWeight: FontWeight.w600, fontSize: 11))),
+                              style: TextStyle(color: active ? fg(Color(0xFF008A68)) : fg(Color(0xFFFF9917)), fontWeight: FontWeight.w600, fontSize: 11))),
                           ],
                         ),
                       ))),
@@ -315,11 +316,11 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
                       ]),
                       const SizedBox(height: 6),
                       Row(children: [
-                        Flexible(child: Text(tr(queue.service), style: const TextStyle(color: _dark, fontWeight: FontWeight.w600))),
+                        Flexible(child: Text(tr(queue.service), style: TextStyle(color: _dark, fontWeight: FontWeight.w600))),
                         Icon(Icons.chevron_right, size: 18, color: _brightBlue, semanticLabel: tr('Manage queue')),
                       ]),
                       Text(tr('Queue #${queue.windowNumber.toString().padLeft(2, '0')}'),
-                        style: const TextStyle(color: _muted, fontSize: 12)),
+                        style: TextStyle(color: _muted, fontSize: 12)),
                       const SizedBox(height: 10),
                     ],
                   ),
@@ -328,38 +329,38 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
                   constraints: const BoxConstraints(minHeight: 72),
                   width: 109,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE5F5FF),
-                    border: Border.all(color: const Color(0xFFB6E3FF)),
+                    color: bg(Color(0xFFE5F5FF)),
+                    border: Border.all(color: bd(Color(0xFFB6E3FF))),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const WorkspaceIcon('windows', color: Color(0xFF008EDE)),
+                      WorkspaceIcon('windows', color: fg(Color(0xFF008EDE))),
                       const SizedBox(height: 5),
-                      Text(tr(queue.windowCount == 0 ? 'SERVICE' : 'WINDOWS'), style: TextStyle(color: Color(0xFF006FAE), fontSize: 10, fontWeight: FontWeight.w700)),
-                      Text(tr(queue.windowCount == 0 ? 'Direct' : '${queue.windowCount}'), style: const TextStyle(color: Color(0xFF006FAE), fontSize: 11, fontWeight: FontWeight.bold)),
+                      Text(tr(queue.windowCount == 0 ? 'SERVICE' : 'WINDOWS'), style: TextStyle(color: fg(Color(0xFF006FAE)), fontSize: 10, fontWeight: FontWeight.w700)),
+                      Text(tr(queue.windowCount == 0 ? 'Direct' : '${queue.windowCount}'), style: TextStyle(color: fg(Color(0xFF006FAE)), fontSize: 11, fontWeight: FontWeight.bold)),
                     ],
                   ),
                 ),
               ],
             ),
           ),
-          const Divider(color: Color(0xFFEBF0F5), height: 9),
+          Divider(color: bd(Color(0xFFEBF0F5)), height: 9),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: QueueWaitSummary(count: queue.beneficiaries, minutes: queue.waitingMinutes),
           ),
 
-          const Divider(color: Color(0xFFEBF0F5), height: 1),
+          Divider(color: bd(Color(0xFFEBF0F5)), height: 1),
           const SizedBox(height: 6),
           Row(
             children: [
-              Expanded(child: _actionButton('Delete', Icons.delete_outline_rounded, const Color(0xFFE71E49), const Color(0xFFFFF1F2), () => _delete(context, queue))),
+              Expanded(child: _actionButton('Delete', Icons.delete_outline_rounded, ac(Color(0xFFE71E49)), ac(Color(0xFFFFF1F2)), () => _delete(context, queue))),
               const SizedBox(width: 6),
-              Expanded(child: _actionButton('Edit', Icons.edit_square, Colors.white, const Color(0xFF354258), () => _edit(context, queue))),
+              Expanded(child: _actionButton('Edit', Icons.edit_square, ac(Colors.white), ac(Color(0xFF354258)), () => _edit(context, queue))),
               const SizedBox(width: 6),
-              Expanded(child: _actionButton(active ? 'Pause booking' : 'Open booking', null, const Color(0xFFFF9000), const Color(0xFFFFDEAF), () {
+              Expanded(child: _actionButton(active ? 'Pause booking' : 'Open booking', null, ac(Color(0xFFFF9000)), ac(Color(0xFFFFDEAF)), () {
                 FacilityQueueStore.instance.setActive(queue.windowNumber, !active).catchError((Object e) {
                   if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('$e'))));
                 });
@@ -400,13 +401,13 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
         icon: Container(
           height: 26,
           width: 26,
-          decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x556DBEFF)),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: bg(Color(0x556DBEFF))),
           child: const Icon(Icons.add, size: 22),
         ),
         label: Text(tr('Add Queue'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
         style: ElevatedButton.styleFrom(
           backgroundColor: _primary,
-          foregroundColor: Colors.white,
+          foregroundColor: fg(Colors.white),
           elevation: 10,
           shadowColor: const Color(0x4545BAF3),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
@@ -425,10 +426,10 @@ class QueueWaitSummary extends StatelessWidget {
     alignment: WrapAlignment.spaceBetween, spacing: 6, runSpacing: 4,
     children: [
       Text.rich(TextSpan(children: [
-        const WidgetSpan(alignment: PlaceholderAlignment.middle, child: WorkspaceIcon('beneficiaries',color:_brightBlue)),
+        WidgetSpan(alignment: PlaceholderAlignment.middle, child: WorkspaceIcon('beneficiaries',color:_brightBlue)),
         TextSpan(text:tr('  $count Beneficiaries in queue')),
-      ]), style:const TextStyle(color:Color(0xFF35445C),fontSize:11.5)),
-      Text(tr('~$minutes min wait'), style:const TextStyle(color:Color(0xFF008DE2),fontSize:11,fontWeight:FontWeight.w600)),
+      ]), style:TextStyle(color:fg(Color(0xFF35445C)),fontSize:11.5)),
+      Text(tr('~$minutes min wait'), style:TextStyle(color:fg(Color(0xFF008DE2)),fontSize:11,fontWeight:FontWeight.w600)),
     ],
   ));
 }

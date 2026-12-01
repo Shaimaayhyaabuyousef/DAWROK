@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:first_project/l10n/app_language.dart';
 
-const _blue = Color(0xFF008FD4);
-const _ink = Color(0xFF182235);
-const _body = Color(0xFF52627B);
-const _border = Color(0xFFE3EBF4);
+import 'package:first_project/theme/app_theme.dart';
+Color get _blue => ac(Color(0xFF008FD4));
+Color get _ink => fg(Color(0xFF182235));
+Color get _body => fg(Color(0xFF52627B));
+Color get _border => bd(Color(0xFFE3EBF4));
 
 /// Public product information, shared by every account role.
 class WhoWeAreScreen extends StatelessWidget {
@@ -13,24 +14,24 @@ class WhoWeAreScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.white,
+    backgroundColor: bg(Colors.white),
     appBar: AppBar(
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.white,
+      backgroundColor: bg(Colors.white),
+      surfaceTintColor: bg(Colors.white),
       centerTitle: true,
       leading: IconButton(
         tooltip: tr('Back'),
         onPressed: () => Navigator.maybePop(context),
-        icon: const Icon(
+        icon: Icon(
           Icons.arrow_back_ios_new,
-          color: Colors.black,
+          color: fg(Colors.black),
           size: 24,
         ),
       ),
       title: Text(
         tr('Who are we?'),
         style: TextStyle(
-          color: Color(0xFF64B9FA),
+          color: fg(Color(0xFF64B9FA)),
           fontSize: 22,
           fontWeight: FontWeight.w400,
         ),
@@ -56,7 +57,7 @@ class WhoWeAreScreen extends StatelessWidget {
                 tr('DAWROK • Smart Queue'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: Color(0xFF7C7D8B),
+                  color: fg(Color(0xFF7C7D8B)),
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                 ),
@@ -101,8 +102,8 @@ class WhoWeAreScreen extends StatelessWidget {
                     _ValueCard(
                       label: tr('Dignity'),
                       icon: Icons.favorite_border,
-                      color: Color(0xFF00A884),
-                      background: Color(0xFFD0FBE9),
+                      color: bg(Color(0xFF00A884)),
+                      background: bg(Color(0xFFD0FBE9)),
                     ),
                     _ValueCard(label: tr('Speed'), icon: Icons.bolt_outlined),
                   ];
@@ -153,10 +154,10 @@ class _PurposeCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: bg(Colors.white),
       borderRadius: BorderRadius.circular(16),
       border: Border.all(
-        color: highlighted ? const Color(0xFFDDF2FF) : _border,
+        color: highlighted ? bd(Color(0xFFDDF2FF)) : _border,
       ),
       boxShadow: const [
         BoxShadow(
@@ -175,9 +176,9 @@ class _PurposeCard extends StatelessWidget {
               width: 32,
               height: 32,
               decoration: BoxDecoration(
-                color: const Color(0xFFF0FAFF),
+                color: bg(Color(0xFFF0FAFF)),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFDDF2FF)),
+                border: Border.all(color: bd(Color(0xFFDDF2FF))),
               ),
               child: Icon(icon, size: 20, color: _blue),
             ),
@@ -188,7 +189,7 @@ class _PurposeCard extends StatelessWidget {
                 children: [
                   Text(
                     tr(title),
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _ink,
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -197,7 +198,7 @@ class _PurposeCard extends StatelessWidget {
                   const SizedBox(height: 7),
                   Text(
                     tr(subtitle),
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _blue,
                       fontSize: 11,
                       height: 1.3,
@@ -212,7 +213,7 @@ class _PurposeCard extends StatelessWidget {
         const SizedBox(height: 12),
         Text(
           tr(body),
-          style: const TextStyle(
+          style: TextStyle(
             color: _body,
             fontSize: 12,
             height: 1.5,
@@ -228,12 +229,13 @@ class _ValueCard extends StatelessWidget {
   final String label;
   final IconData icon;
   final Color color, background;
-  const _ValueCard({
+  _ValueCard({
     required this.label,
     required this.icon,
-    this.color = _blue,
-    this.background = const Color(0xFFE0F3FF),
-  });
+    Color? color,
+    Color? background,
+  }) : color = color ?? _blue,
+       background = background ?? bg(const Color(0xFFE0F3FF));
   @override
   Widget build(BuildContext context) => Container(
     constraints: const BoxConstraints(minHeight: 63),
@@ -241,10 +243,10 @@ class _ValueCard extends StatelessWidget {
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(12),
       border: Border.all(color: _border),
-      gradient: const LinearGradient(
+      gradient: LinearGradient(
         begin: AlignmentDirectional.topStart,
         end: AlignmentDirectional.bottomEnd,
-        colors: [Colors.white, Color(0xFFF7FAFD)],
+        colors: [bg(Colors.white), bg(Color(0xFFF7FAFD))],
       ),
       boxShadow: const [
         BoxShadow(
@@ -266,7 +268,7 @@ class _ValueCard extends StatelessWidget {
         Text(
           tr(label),
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             color: _ink,
             fontSize: 12,
             fontWeight: FontWeight.w600,

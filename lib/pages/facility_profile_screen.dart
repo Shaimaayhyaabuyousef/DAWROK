@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'facility_nav.dart';
 import 'package:first_project/l10n/app_language.dart';
 
+import 'package:first_project/theme/app_theme.dart';
 class FacilityProfileScreen extends StatefulWidget {
   const FacilityProfileScreen({super.key});
 
@@ -96,7 +97,7 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: bg(Colors.white),
       body: SafeArea(
         bottom: false,
         child: ListView(
@@ -107,9 +108,9 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
               child: IconButton(
                 tooltip: tr('Settings'),
                 onPressed: () => Navigator.pushNamed(context, 'app_settings'),
-                icon: const Icon(
+                icon: Icon(
                   Icons.settings_outlined,
-                  color: Color(0xFF4B5C77),
+                  color: fg(Color(0xFF4B5C77)),
                   size: 29,
                 ),
               ),
@@ -124,16 +125,16 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
                     height: 142,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: const Color(0xFFE5F5FF),
+                      color: bg(Color(0xFFE5F5FF)),
                       border: Border.all(
-                        color: const Color(0xFFABE2FF),
+                        color: bd(Color(0xFFABE2FF)),
                         width: 3,
                       ),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.business_rounded,
                       size: 66,
-                      color: Color(0xFF88C9F3),
+                      color: fg(Color(0xFF88C9F3)),
                     ),
                   ),
                   PositionedDirectional(
@@ -141,17 +142,17 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
                     bottom: 2,
                     child: CircleAvatar(
                       radius: 19,
-                      backgroundColor: const Color(0xFF00A7EB),
+                      backgroundColor: bg(Color(0xFF00A7EB)),
                       child: IconButton(
                         tooltip: tr('Change photo'),
                         padding: EdgeInsets.zero,
                         onPressed: () => _showComingSoon(
                           'Photo picker is not connected yet',
                         ),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.edit_outlined,
                           size: 18,
-                          color: Colors.white,
+                          color: fg(Colors.white),
                         ),
                       ),
                     ),
@@ -169,13 +170,13 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   enabledBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Color(0xFF00A6EB)),
+                    borderSide: BorderSide(color: bd(Color(0xFF00A6EB))),
                   ),
                   focusedBorder: UnderlineInputBorder(
                     borderSide: BorderSide(
-                      color: Color(0xFF00A6EB),
+                      color: bd(Color(0xFF00A6EB)),
                       width: 2,
                     ),
                   ),
@@ -188,7 +189,7 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
               badge: facilityNumber == null ? null : '✔ Registered',
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.badge_outlined,
                     color: facilityMuted,
                     size: 21,
@@ -197,7 +198,7 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
                   Expanded(
                     child: Text(
                       tr(facilityNumber ?? (loaded ? 'Awaiting number from admin' : 'Loading…')),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 17,
                         color: facilityDark,
                       ),
@@ -216,16 +217,16 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
               child: TextField(
                 controller: phone,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   prefixIcon: Icon(
                     Icons.phone_outlined,
-                    color: Color(0xFF00A6EB),
+                    color: fg(Color(0xFF00A6EB)),
                   ),
                   enabledBorder: UnderlineInputBorder(
                     borderSide: BorderSide(color: facilityBorder),
                   ),
                   focusedBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Color(0xFF00A6EB)),
+                    borderSide: BorderSide(color: bd(Color(0xFF00A6EB))),
                   ),
                 ),
               ),
@@ -235,7 +236,7 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
               title: tr('Address Of Facility'),
               child: TextField(
                 controller: address,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   prefixIcon: Icon(
                     Icons.location_on_outlined,
                     color: Colors.redAccent,
@@ -244,7 +245,7 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
                     borderSide: BorderSide(color: facilityBorder),
                   ),
                   focusedBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Color(0xFF00A6EB)),
+                    borderSide: BorderSide(color: bd(Color(0xFF00A6EB))),
                   ),
                 ),
               ),
@@ -255,8 +256,8 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
               child: ElevatedButton(
                 onPressed: _save,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF06A9EA),
-                  foregroundColor: Colors.white,
+                  backgroundColor: bg(Color(0xFF06A9EA)),
+                  foregroundColor: fg(Colors.white),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -286,8 +287,8 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
       padding: const EdgeInsetsDirectional.fromSTEB(15, 14, 15, 12),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: const Color(0xFFD3ECFC)),
-        color: Colors.white,
+        border: Border.all(color: bd(Color(0xFFD3ECFC))),
+        color: bg(Colors.white),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0B0D5388),
@@ -304,9 +305,9 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
               Expanded(
                 child: Text(
                   tr(title),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF394962),
+                    color: fg(Color(0xFF394962)),
                     fontSize: 15,
                   ),
                 ),
@@ -316,8 +317,8 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
                   tr(badge),
                   style: TextStyle(
                     color: badge.contains('Registered')
-                        ? const Color(0xFF009B72)
-                        : const Color(0xFF008FD3),
+                        ? fg(Color(0xFF009B72))
+                        : fg(Color(0xFF008FD3)),
                     fontSize: 12,
                   ),
                 ),

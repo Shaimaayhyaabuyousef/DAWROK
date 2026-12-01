@@ -7,9 +7,10 @@ import 'employee_login_screen.dart';
 import 'employee_register_screen.dart';
 import 'package:first_project/l10n/app_language.dart';
 
-const _blue = Color(0xFF2196F3);
-const _ink = Color(0xFF243149);
-const _border = Color(0xFFE0E8F1);
+import 'package:first_project/theme/app_theme.dart';
+Color get _blue => ac(Color(0xFF2196F3));
+Color get _ink => fg(Color(0xFF243149));
+Color get _border => bd(Color(0xFFE0E8F1));
 
 /// First-time employee invitation form, matching the supplied reference.
 //// The pairing code only submits a request; it never grants access by itself.
@@ -56,17 +57,17 @@ class _EmployeeJoinScreenState extends State<EmployeeJoinScreen> {
   InputDecoration _decoration(String hint, {bool shaded = false}) =>
       InputDecoration(
         hintText: trOpt(hint),
-        hintStyle: const TextStyle(color: Color(0xFF9AA9BD)),
+        hintStyle: TextStyle(color: fg(Color(0xFF9AA9BD))),
         filled: true,
-        fillColor: shaded ? const Color(0xFFF6F8FB) : Colors.white,
+        fillColor: shaded ? bg(Color(0xFFF6F8FB)) : bg(Colors.white),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 13, vertical: 16),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
-          borderSide: BorderSide(color: shaded ? Colors.transparent : const Color(0xFFA7DCFA))),
+          borderSide: BorderSide(color: shaded ? Colors.transparent : bd(Color(0xFFA7DCFA)))),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
-          borderSide: BorderSide(color: shaded ? Colors.transparent : const Color(0xFFA7DCFA))),
+          borderSide: BorderSide(color: shaded ? Colors.transparent : bd(Color(0xFFA7DCFA)))),
       );
 
   Widget _panel({
@@ -77,7 +78,7 @@ class _EmployeeJoinScreenState extends State<EmployeeJoinScreen> {
     width: double.infinity,
     padding: const EdgeInsetsDirectional.fromSTEB(15, 15, 15, 14),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: bg(Colors.white),
       borderRadius: BorderRadius.circular(16),
       border: Border.all(color: _border),
       boxShadow: const [
@@ -88,8 +89,8 @@ class _EmployeeJoinScreenState extends State<EmployeeJoinScreen> {
       Row(children: [
         Icon(icon, color: _blue, size: 20),
         const SizedBox(width: 10),
-        Text(tr(title), style: const TextStyle(
-          color: Color(0xFF384960),
+        Text(tr(title), style: TextStyle(
+          color: fg(Color(0xFF384960)),
           fontWeight: FontWeight.w600,
           fontSize: 15,
         )),
@@ -101,7 +102,7 @@ class _EmployeeJoinScreenState extends State<EmployeeJoinScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.white,
+    backgroundColor: bg(Colors.white),
     body: SafeArea(
       child: LayoutBuilder(builder: (context, constraints) =>
         SingleChildScrollView(
@@ -118,7 +119,7 @@ class _EmployeeJoinScreenState extends State<EmployeeJoinScreen> {
                 IconButton(
                   padding: EdgeInsets.zero,
                   onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black, size: 23),
+                  icon: Icon(Icons.arrow_back_ios_new, color: fg(Colors.black), size: 23),
                 ),
                 SizedBox(height: constraints.maxHeight > 700 ? 77 : 34),
                 _panel(
@@ -148,8 +149,8 @@ class _EmployeeJoinScreenState extends State<EmployeeJoinScreen> {
                     TextButton.icon(
                       onPressed: _pasteCode,
                       style: TextButton.styleFrom(
-                        foregroundColor: const Color(0xFF53647E),
-                        backgroundColor: const Color(0xFFF1F5F9),
+                        foregroundColor: fg(Color(0xFF53647E)),
+                        backgroundColor: bg(Color(0xFFF1F5F9)),
                         minimumSize: const Size(66, 48),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(13))),
@@ -177,7 +178,7 @@ class _EmployeeJoinScreenState extends State<EmployeeJoinScreen> {
                     onPressed: _verify,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _blue,
-                      foregroundColor: Colors.white,
+                      foregroundColor: fg(Colors.white),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(15)),
                       elevation: 7,
@@ -202,7 +203,7 @@ class _EmployeeJoinScreenState extends State<EmployeeJoinScreen> {
                         const EmployeeLoginScreen()),
                   ),
                   child: Text(tr('Already joined? Sign in'),
-                    style: TextStyle(color: Color(0xFF63748D))),
+                    style: TextStyle(color: fg(Color(0xFF63748D)))),
                 )),
                 const SizedBox(height: 25),
               ]),

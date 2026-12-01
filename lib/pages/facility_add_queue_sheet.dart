@@ -6,12 +6,13 @@ import 'package:flutter/services.dart';
 import 'facility_queue_store.dart';
 import 'package:first_project/l10n/app_language.dart';
 
-const _blue = Color(0xFF04A7EF);
-const _lightBlue = Color(0xFF4FAAF3);
-const _dark = Color(0xFF192337);
-const _muted = Color(0xFF94A5BE);
-const _border = Color(0xFFDEE6F0);
-const _field = Color(0xFFF7F9FC);
+import 'package:first_project/theme/app_theme.dart';
+Color get _blue => ac(Color(0xFF04A7EF));
+Color get _lightBlue => bg(Color(0xFF4FAAF3));
+Color get _dark => fg(Color(0xFF192337));
+Color get _muted => fg(Color(0xFF94A5BE));
+Color get _border => bd(Color(0xFFDEE6F0));
+Color get _field => bg(Color(0xFFF7F9FC));
 
 /// Modal used for both Add Queue and Edit Queue.
 /// On a phone wide enough for the reference it is 393 x 753 logical pixels.
@@ -152,8 +153,8 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: bg(Colors.white),
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: Column(
@@ -163,15 +164,15 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
               width: 100,
               height: 5,
               decoration: BoxDecoration(
-                color: Colors.black,
+                color: bg(Colors.black),
                 borderRadius: BorderRadius.circular(20),
               ),
             ),
             const SizedBox(height: 34),
             Text(
               tr(widget.editing == null ? 'Add Queue' : 'Edit Queue'),
-              style: const TextStyle(
-                color: Color(0xFF6BB8FA),
+              style: TextStyle(
+                color: fg(Color(0xFF6BB8FA)),
                 fontSize: 21,
                 fontWeight: FontWeight.w400,
               ),
@@ -187,10 +188,10 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
                     if (_showServiceError) ...[
                       const SizedBox(height: 5),
                       Text(tr('Please choose a service'),
-                        style: TextStyle(fontSize: 11, color: Color(0xFFD73E4B))),
+                        style: TextStyle(fontSize: 11, color: fg(Color(0xFFD73E4B)))),
                     ],
                     const SizedBox(height: 17),
-                    Text(tr('Capacity:'), style: TextStyle(fontSize: 14.5, color: Colors.black)),
+                    Text(tr('Capacity:'), style: TextStyle(fontSize: 14.5, color: fg(Colors.black))),
                     const SizedBox(height: 8),
                     _capacityCard(),
                     const SizedBox(height: 12),
@@ -200,7 +201,7 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
                       Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text(tr('$_windowCount'))),
                       _stepButton(Icons.add, () => setState(() => _windowCount = math.min(20, _windowCount + 1)), blue: true),
                     ]),
-                    Text(tr(_windowCount == 0 ? 'No windows — direct queue service' : 'Employees are assigned automatically to vacant windows'), style: const TextStyle(color: _muted, fontSize: 12)),
+                    Text(tr(_windowCount == 0 ? 'No windows — direct queue service' : 'Employees are assigned automatically to vacant windows'), style: TextStyle(color: _muted, fontSize: 12)),
                     const SizedBox(height: 10),
                     Row(children: [
                       Expanded(child: Text(tr('Extra reward places'), style: TextStyle(color: _muted))),
@@ -211,7 +212,7 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
                     const SizedBox(height: 17),
                     Text(
                       tr('Approximate waiting time:'),
-                      style: TextStyle(fontSize: 14.5, color: Colors.black),
+                      style: TextStyle(fontSize: 14.5, color: fg(Colors.black)),
                     ),
                     const SizedBox(height: 8),
                     _waitingTimeCard(),
@@ -234,7 +235,7 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
                   ),
                   style: ElevatedButton.styleFrom(
-                    foregroundColor: Colors.white,
+                    foregroundColor: fg(Colors.white),
                     backgroundColor: _lightBlue,
                     elevation: 8,
                     shadowColor: const Color(0x4542BAE9),
@@ -256,7 +257,7 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
       decoration: BoxDecoration(
         color: _field,
         borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: _showServiceError ? const Color(0xFFD73E4B) : _border),
+        border: Border.all(color: _showServiceError ? bd(Color(0xFFD73E4B)) : _border),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
@@ -267,7 +268,7 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
             style: TextStyle(color: _dark, fontSize: 14, fontWeight: FontWeight.w500),
             overflow: TextOverflow.ellipsis,
           ),
-          icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF607087)),
+          icon: Icon(Icons.keyboard_arrow_down_rounded, color: fg(Color(0xFF607087))),
           items: services.map((service) => DropdownMenuItem(
             value: service,
             child: Text(tr(service), overflow: TextOverflow.ellipsis),
@@ -288,7 +289,7 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
         children: [
           _circleIcon(Icons.groups_outlined),
           const SizedBox(width: 14),
-          Text(tr('$_capacity'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: _dark)),
+          Text(tr('$_capacity'), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: _dark)),
           const Spacer(),
           Flexible(
             flex: 2,
@@ -297,7 +298,7 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
           const SizedBox(width: 8),
           Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: bg(Colors.white),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: _border),
             ),
@@ -319,7 +320,7 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
       height: 33,
       width: 33,
       child: IconButton(
-        icon: Icon(icon, size: 19, color: blue ? _blue : const Color(0xFF536179)),
+        icon: Icon(icon, size: 19, color: blue ? _blue : fg(Color(0xFF536179))),
         padding: EdgeInsets.zero,
         splashRadius: 19,
         onPressed: onPressed,
@@ -335,9 +336,9 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
         children: [
           _circleIcon(Icons.access_time_rounded),
           const SizedBox(width: 13),
-          Text(tr('$_waitingMinutes'), style: const TextStyle(color: _dark, fontSize: 18, fontWeight: FontWeight.w700)),
+          Text(tr('$_waitingMinutes'), style: TextStyle(color: _dark, fontSize: 18, fontWeight: FontWeight.w700)),
           const Spacer(),
-          Text(tr('mins'), style: TextStyle(fontSize: 13, color: Color(0xFF63748E))),
+          Text(tr('mins'), style: TextStyle(fontSize: 13, color: fg(Color(0xFF63748E)))),
           const SizedBox(width: 7),
           for (final minutes in [10, 15, 30]) ...[
             _quickTimeButton(minutes),
@@ -358,13 +359,13 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
         height: 29,
         width: 39,
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFEAF8FF) : Colors.white,
+          color: selected ? bg(Color(0xFFEAF8FF)) : bg(Colors.white),
           borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: selected ? const Color(0xFFADE1FD) : _border),
+          border: Border.all(color: selected ? bd(Color(0xFFADE1FD)) : _border),
         ),
         child: Text(
           tr('${minutes}m'),
-          style: TextStyle(fontSize: 12, color: selected ? _blue : const Color(0xFF4D5C76), fontWeight: FontWeight.w600),
+          style: TextStyle(fontSize: 12, color: selected ? _blue : fg(Color(0xFF4D5C76)), fontWeight: FontWeight.w600),
         ),
       ),
     );
@@ -374,9 +375,9 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
     return Container(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: bg(Colors.white),
         borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: const Color(0xFFA9E5FD), width: 2),
+        border: Border.all(color: bd(Color(0xFFA9E5FD)), width: 2),
         boxShadow: const [BoxShadow(color: Color(0x0E00B7FF), blurRadius: 18, offset: Offset(0, 6))],
       ),
       child: Column(
@@ -388,8 +389,8 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
                 width: 24,
                 height: 27,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: const Color(0xFFE2F5FE), borderRadius: BorderRadius.circular(9)),
-                child: const Icon(Icons.punch_clock_rounded, color: Color(0xFF008BD3), size: 18),
+                decoration: BoxDecoration(color: bg(Color(0xFFE2F5FE)), borderRadius: BorderRadius.circular(9)),
+                child: Icon(Icons.punch_clock_rounded, color: fg(Color(0xFF008BD3)), size: 18),
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -413,9 +414,9 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
           Container(
             padding: const EdgeInsetsDirectional.fromSTEB(11, 12, 11, 12),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: bg(Colors.white),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFD9EEFA)),
+              border: Border.all(color: bd(Color(0xFFD9EEFA))),
             ),
             child: Row(
               children: [
@@ -425,8 +426,8 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
                   child: Container(
                     width: 27,
                     height: 27,
-                    decoration: BoxDecoration(color: const Color(0xFFF3FAFF), shape: BoxShape.circle, border: Border.all(color: const Color(0xFFA4E2FB))),
-                    child: const Icon(Icons.arrow_forward_rounded, color: _lightBlue, size: 19),
+                    decoration: BoxDecoration(color: bg(Color(0xFFF3FAFF)), shape: BoxShape.circle, border: Border.all(color: bd(Color(0xFFA4E2FB)))),
+                    child: Icon(Icons.arrow_forward_rounded, color: _lightBlue, size: 19),
                   ),
                 ),
                 Expanded(child: _timeBox('To Time', _to, () => _pickTime(start: false))),
@@ -441,7 +442,7 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
   Widget _timeBox(String title, TimeOfDay time, VoidCallback onTap) {
     return Column(
       children: [
-        Text(tr(title), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF657690))),
+        Text(tr(title), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg(Color(0xFF657690)))),
         const SizedBox(height: 6),
         InkWell(
           onTap: onTap,
@@ -459,10 +460,10 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
               children: [
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(tr(facilityTimeText(time)), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: _dark)),
+                  child: Text(tr(facilityTimeText(time)), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: _dark)),
                 ),
                 const SizedBox(height: 3),
-                Text(tr(facilityTimeText(time)), style: const TextStyle(fontSize: 10, color: Color(0xFF008FE2))),
+                Text(tr(facilityTimeText(time)), style: TextStyle(fontSize: 10, color: fg(Color(0xFF008FE2)))),
               ],
             ),
           ),
@@ -482,23 +483,23 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
           height: 47,
           padding: const EdgeInsets.symmetric(horizontal: 5),
           decoration: BoxDecoration(
-            color: selected ? _blue : Colors.white,
+            color: selected ? _blue : bg(Colors.white),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: selected ? _blue : _border),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 15, color: selected ? Colors.white : const Color(0xFF53637D)),
+              Icon(icon, size: 15, color: selected ? fg(Colors.white) : fg(Color(0xFF53637D))),
               const SizedBox(width: 4),
               Flexible(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(tr(label), maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: selected ? Colors.white : const Color(0xFF52627A))),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: selected ? fg(Colors.white) : fg(Color(0xFF52627A)))),
                     Text(tr(hours), maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: selected ? Colors.white : const Color(0xFF52627A))),
+                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: selected ? fg(Colors.white) : fg(Color(0xFF52627A)))),
                   ],
                 ),
               ),
@@ -513,7 +514,7 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
     return Container(
       width: 32,
       height: 32,
-      decoration: const BoxDecoration(color: Color(0xFFE8F6FE), shape: BoxShape.circle),
+      decoration: BoxDecoration(color: bg(Color(0xFFE8F6FE)), shape: BoxShape.circle),
       child: Icon(icon, color: _blue, size: 19),
     );
   }

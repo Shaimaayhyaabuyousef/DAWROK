@@ -7,6 +7,7 @@ import 'package:first_project/l10n/app_language.dart';
 
 import 'queue_booking.dart';
 
+import 'package:first_project/theme/app_theme.dart';
 /// Shows the citizen's turn alerts above every screen: when a window calls
 /// their ticket, and when only a few people are ahead of them.
 class TurnAlertHost extends StatefulWidget {
@@ -91,7 +92,7 @@ class _TurnAlertHostState extends State<TurnAlertHost> {
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 0),
         child: Material(
-          color: a.called ? const Color(0xFF2196F3) : Colors.white,
+          color: a.called ? bg(Color(0xFF2196F3)) : bg(Colors.white),
           elevation: 8,
           shadowColor: const Color(0x332196F3),
           borderRadius: BorderRadius.circular(20),
@@ -104,15 +105,15 @@ class _TurnAlertHostState extends State<TurnAlertHost> {
                   height: 42,
                   decoration: BoxDecoration(
                     color: a.called
-                        ? Colors.white.withValues(alpha: 0.2)
-                        : const Color(0xFFE3F2FD),
+                        ? bg(Colors.white).withValues(alpha: 0.2)
+                        : bg(Color(0xFFE3F2FD)),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     a.called
                         ? Icons.notifications_active_rounded
                         : Icons.hourglass_bottom_rounded,
-                    color: a.called ? Colors.white : const Color(0xFF2196F3),
+                    color: a.called ? fg(Colors.white) : fg(Color(0xFF2196F3)),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -126,7 +127,7 @@ class _TurnAlertHostState extends State<TurnAlertHost> {
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: a.called ? Colors.white : const Color(0xFF0F1E33),
+                          color: a.called ? fg(Colors.white) : fg(Color(0xFF0F1E33)),
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -136,8 +137,8 @@ class _TurnAlertHostState extends State<TurnAlertHost> {
                           fontSize: 13.5,
                           height: 1.35,
                           color: a.called
-                              ? Colors.white.withValues(alpha: 0.92)
-                              : const Color(0xFF5B6B82),
+                              ? fg(Colors.white).withValues(alpha: 0.92)
+                              : fg(Color(0xFF5B6B82)),
                         ),
                       ),
                     ],
@@ -148,7 +149,7 @@ class _TurnAlertHostState extends State<TurnAlertHost> {
                   onPressed: _dismiss,
                   icon: Icon(
                     Icons.close_rounded,
-                    color: a.called ? Colors.white : const Color(0xFF5B6B82),
+                    color: a.called ? fg(Colors.white) : fg(Color(0xFF5B6B82)),
                   ),
                 ),
               ],

@@ -9,6 +9,7 @@ import 'citizen_ui.dart';
 import 'facilities_screen.dart';
 import 'package:first_project/l10n/app_language.dart';
 
+import 'package:first_project/theme/app_theme.dart';
 class CitizenPointsScreen extends StatefulWidget {
   const CitizenPointsScreen({super.key});
   @override
@@ -62,7 +63,7 @@ class _CitizenPointsScreenState extends State<CitizenPointsScreen> {
               ),
               Text(
                 tr('100 points are returned if you cancel before being called or the facility cancels service.'),
-                style: TextStyle(color: Colors.blueGrey),
+                style: TextStyle(color: fg(Colors.blueGrey)),
               ),
             ],
           ),
@@ -78,11 +79,11 @@ class _CitizenPointsScreenState extends State<CitizenPointsScreen> {
 
   Widget _term(String title, String body) => Container(
     padding: const EdgeInsets.all(16),
-    decoration: citizenPanel(color: const Color(0xFFF8FBFF), radius: 14),
+    decoration: citizenPanel(color: bg(Color(0xFFF8FBFF)), radius: 14),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.circle, color: citizenBlue, size: 9),
+        Icon(Icons.circle, color: citizenBlue, size: 9),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -90,14 +91,14 @@ class _CitizenPointsScreenState extends State<CitizenPointsScreen> {
             children: [
               Text(
                 tr(title),
-                style: const TextStyle(fontSize: 15, color: citizenInk),
+                style: TextStyle(fontSize: 15, color: citizenInk),
               ),
               const SizedBox(height: 5),
               Text(
                 tr(body),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: Color(0xFF71849F),
+                  color: fg(Color(0xFF71849F)),
                   height: 1.4,
                 ),
               ),
@@ -111,9 +112,9 @@ class _CitizenPointsScreenState extends State<CitizenPointsScreen> {
   Widget build(BuildContext context) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: bg(Colors.white),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: bg(Colors.white),
         title: Text(
           tr('YOUR POINTS BALANCE'),
           style: TextStyle(color: citizenSoftBlue, fontSize: 20),
@@ -153,7 +154,7 @@ class _CitizenPointsScreenState extends State<CitizenPointsScreen> {
                         Container(
                           padding: const EdgeInsetsDirectional.fromSTEB(18, 24, 18, 45),
                           decoration: citizenPanel(
-                            color: const Color(0xFFF5FBFF),
+                            color: bg(Color(0xFFF5FBFF)),
                           ),
                           child: Column(
                             children: [
@@ -164,8 +165,8 @@ class _CitizenPointsScreenState extends State<CitizenPointsScreen> {
                                 ),
                                 decoration: citizenPanel(
                                   color: blocked
-                                      ? const Color(0xFFFFF4DF)
-                                      : const Color(0xFFECFDF5),
+                                      ? bg(Color(0xFFFFF4DF))
+                                      : bg(Color(0xFFECFDF5)),
                                   radius: 24,
                                 ),
                                 child: Text(
@@ -173,7 +174,7 @@ class _CitizenPointsScreenState extends State<CitizenPointsScreen> {
                                   style: TextStyle(
                                     color: blocked
                                         ? Colors.orange.shade800
-                                        : const Color(0xFF00846C),
+                                        : fg(Color(0xFF00846C)),
                                     fontSize: 15,
                                   ),
                                 ),
@@ -184,7 +185,7 @@ class _CitizenPointsScreenState extends State<CitizenPointsScreen> {
                                 children: [
                                   Text(
                                     tr('${policy.points}'),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 34,
                                       fontWeight: FontWeight.bold,
                                       color: citizenInk,
@@ -194,7 +195,7 @@ class _CitizenPointsScreenState extends State<CitizenPointsScreen> {
                                   Container(
                                     padding: const EdgeInsets.all(8),
                                     decoration: citizenPanel(
-                                      color: const Color(0xFFF0FAFF),
+                                      color: bg(Color(0xFFF0FAFF)),
                                       radius: 7,
                                     ),
                                     child: Text(
@@ -214,14 +215,14 @@ class _CitizenPointsScreenState extends State<CitizenPointsScreen> {
                                     child: Text(
                                       tr('Reward Booking Eligibility'),
                                       style: TextStyle(
-                                        color: Color(0xFF52647C),
+                                        color: fg(Color(0xFF52647C)),
                                         fontSize: 12,
                                       ),
                                     ),
                                   ),
                                   Text(
                                     tr('${(progress * 100).round()}% Achieved'),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       color: citizenBlue,
                                       fontSize: 15,
                                     ),
@@ -235,7 +236,7 @@ class _CitizenPointsScreenState extends State<CitizenPointsScreen> {
                                   value: progress,
                                   minHeight: 8,
                                   color: citizenBlue,
-                                  backgroundColor: const Color(0xFFE7EEF5),
+                                  backgroundColor: bg(Color(0xFFE7EEF5)),
                                 ),
                               ),
                             ],
@@ -247,7 +248,7 @@ class _CitizenPointsScreenState extends State<CitizenPointsScreen> {
                             tr(policy.reviewRequired
                                 ? 'Booking is restricted until administration reviews your report.'
                                 : 'Booking is restricted until ${policy.blockedUntil!.toLocal()}.'),
-                            style: const TextStyle(color: citizenInk),
+                            style: TextStyle(color: citizenInk),
                           ),
                           TextButton(
                             onPressed: () =>
@@ -297,7 +298,7 @@ class _CitizenPointsScreenState extends State<CitizenPointsScreen> {
                         const SizedBox(height: 32),
                         FilledButton.icon(
                           style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF49AAF2),
+                            backgroundColor: bg(Color(0xFF49AAF2)),
                             minimumSize: const Size.fromHeight(55),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(18),
@@ -322,7 +323,7 @@ class _CitizenPointsScreenState extends State<CitizenPointsScreen> {
                               tr('Reach 100 points to redeem a booking reward.'),
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                color: Colors.blueGrey,
+                                color: fg(Colors.blueGrey),
                                 fontSize: 12,
                               ),
                             ),

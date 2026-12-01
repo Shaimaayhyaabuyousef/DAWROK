@@ -6,8 +6,9 @@ import '../services/employee_access_service.dart';
 import '../services/staff_pairing_service.dart';
 import 'package:first_project/l10n/app_language.dart';
 
-const _blue = Color(0xFF2196F3);
-const _ink = Color(0xFF22334D);
+import 'package:first_project/theme/app_theme.dart';
+Color get _blue => ac(Color(0xFF2196F3));
+Color get _ink => fg(Color(0xFF22334D));
 
 /// An employee reaches this screen only after entering a facility number,
 /// single-use link code and phone number on EmployeeJoinScreen.
@@ -98,21 +99,21 @@ class _EmployeeRegisterScreenState extends State<EmployeeRegisterScreen> {
     labelText: trOpt(label),
     prefixIcon: Icon(icon, color: _blue),
     filled: true,
-    fillColor: const Color(0xFFF9FCFF),
+    fillColor: bg(Color(0xFFF9FCFF)),
     contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 17),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(15),
-      borderSide: const BorderSide(color: Color(0xFFD6E8F4)),
+      borderSide: BorderSide(color: bd(Color(0xFFD6E8F4))),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(15),
-      borderSide: const BorderSide(color: Color(0xFFD6E8F4)),
+      borderSide: BorderSide(color: bd(Color(0xFFD6E8F4))),
     ),
   );
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.white,
+    backgroundColor: bg(Colors.white),
     body: SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsetsDirectional.fromSTEB(25, 15, 25, 40),
@@ -127,13 +128,13 @@ class _EmployeeRegisterScreenState extends State<EmployeeRegisterScreen> {
                   alignment: AlignmentDirectional.centerStart,
                   child: IconButton(
                     onPressed: _busy ? null : () => Navigator.pop(context),
-                    icon: const Icon(Icons.arrow_back_ios_new, color: _ink),
+                    icon: Icon(Icons.arrow_back_ios_new, color: _ink),
                   ),
                 ),
                 const SizedBox(height: 36),
-                const CircleAvatar(
+                CircleAvatar(
                   radius: 41,
-                  backgroundColor: Color(0xFFE8F7FF),
+                  backgroundColor: bg(Color(0xFFE8F7FF)),
                   child: Icon(Icons.person_add_alt_1_outlined,
                     color: _blue, size: 43),
                 ),
@@ -147,7 +148,7 @@ class _EmployeeRegisterScreenState extends State<EmployeeRegisterScreen> {
                   tr('Your facility number and link code were entered in the previous step. '
                   'Provide your account details to submit the request for approval.'),
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Color(0xFF7C8DA7),
+                  style: TextStyle(color: fg(Color(0xFF7C8DA7)),
                     fontSize: 13, height: 1.5),
                 ),
                 const SizedBox(height: 25),
@@ -188,12 +189,12 @@ class _EmployeeRegisterScreenState extends State<EmployeeRegisterScreen> {
                     onPressed: _busy ? null : _submit,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _blue,
-                      foregroundColor: Colors.white,
+                      foregroundColor: fg(Colors.white),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14)),
                     ),
                     child: _busy
-                      ? const CircularProgressIndicator(color: Colors.white)
+                      ? CircularProgressIndicator(color: fg(Colors.white))
                       : Text(tr('Verify invitation'),
                         style: TextStyle(fontSize: 16,
                           fontWeight: FontWeight.bold)),
@@ -204,7 +205,7 @@ class _EmployeeRegisterScreenState extends State<EmployeeRegisterScreen> {
                   tr('Your request stays saved in Firebase. After approval, '
                   'future sign-ins require your phone number and password only.'),
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Color(0xFF8C9CB4),
+                  style: TextStyle(color: fg(Color(0xFF8C9CB4)),
                     fontSize: 12, height: 1.5),
                 ),
               ],
@@ -226,15 +227,15 @@ class _EmployeeRegisterScreenState extends State<EmployeeRegisterScreen> {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: _existingAccount == existing
-          ? const Color(0xFFE8F7FF) : Colors.white,
+          ? bg(Color(0xFFE8F7FF)) : bg(Colors.white),
         border: Border.all(
           color: _existingAccount == existing
-            ? _blue : const Color(0xFFDDE9F2)),
+            ? _blue : bd(Color(0xFFDDE9F2))),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(tr(label), style: TextStyle(
         color: _existingAccount == existing
-          ? _blue : const Color(0xFF7C8DA7),
+          ? _blue : fg(Color(0xFF7C8DA7)),
         fontWeight: FontWeight.w600,
       )),
     ),

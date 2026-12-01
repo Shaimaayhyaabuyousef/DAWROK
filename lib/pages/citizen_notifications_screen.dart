@@ -6,14 +6,15 @@ import '../services/citizen_account_service.dart';
 import 'citizen_ui.dart';
 import 'package:first_project/l10n/app_language.dart';
 
+import 'package:first_project/theme/app_theme.dart';
 class CitizenNotificationsScreen extends StatelessWidget {
   const CitizenNotificationsScreen({super.key});
   @override
   Widget build(BuildContext context) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(backgroundColor: Colors.white),
+      backgroundColor: bg(Colors.white),
+      appBar: AppBar(backgroundColor: bg(Colors.white)),
       body: uid == null
           ? Center(child: Text(tr('Please sign in.')))
           : Center(
@@ -50,7 +51,7 @@ class CitizenNotificationsScreen extends StatelessWidget {
                             Text(
                               tr('Account updates'),
                               style: TextStyle(
-                                color: Colors.blueGrey,
+                                color: fg(Colors.blueGrey),
                                 fontSize: 11,
                               ),
                             ),
@@ -68,7 +69,7 @@ class CitizenNotificationsScreen extends StatelessWidget {
                           final positive = type == 'served';
                           final absent = type == 'absent';
                           final color = positive
-                              ? const Color(0xFF08B990)
+                              ? ac(Color(0xFF08B990))
                               : absent
                               ? Colors.orange
                               : citizenBlue;
@@ -146,17 +147,17 @@ class CitizenNotificationsScreen extends StatelessWidget {
                                       const SizedBox(height: 7),
                                       Text(
                                         tr(title),
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 18,
                                           fontWeight: FontWeight.bold,
-                                          color: Color(0xFF082B36),
+                                          color: fg(Color(0xFF082B36)),
                                         ),
                                       ),
                                       const SizedBox(height: 8),
                                       Text(
                                         tr(body),
-                                        style: const TextStyle(
-                                          color: Color(0xFF52647C),
+                                        style: TextStyle(
+                                          color: fg(Color(0xFF52647C)),
                                           height: 1.5,
                                           fontSize: 14,
                                         ),
@@ -168,8 +169,8 @@ class CitizenNotificationsScreen extends StatelessWidget {
                                           ),
                                           child: Text(
                                             tr('${date.day}/${date.month}/${date.year} • ${citizenTime(date)}'),
-                                            style: const TextStyle(
-                                              color: Colors.blueGrey,
+                                            style: TextStyle(
+                                              color: fg(Colors.blueGrey),
                                               fontSize: 11,
                                             ),
                                           ),

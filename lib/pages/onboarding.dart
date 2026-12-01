@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:first_project/l10n/app_language.dart';
 
+import 'package:first_project/theme/app_theme.dart';
 class Onboarding extends StatefulWidget {
   const Onboarding({super.key});
   @override
@@ -21,7 +22,7 @@ class _OnboardingState extends State<Onboarding> {
     'Choose the service and center, pick a time that suits you, and get your digital ticket in seconds.',
     'Present your ticket at the counter and receive service in less than two minutes—with complete transparency.',
   ];
-  static const _blue = Color(0xFF2196F3);
+  static Color get _blue => ac(Color(0xFF2196F3));
   void _move(int page) => _controller.animateToPage(
     page,
     duration: const Duration(milliseconds: 260),
@@ -40,7 +41,7 @@ class _OnboardingState extends State<Onboarding> {
         statusBarColor: Colors.transparent,
       ),
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: bg(Colors.white),
         body: LayoutBuilder(
           builder: (context, layout) {
             final heroHeight = layout.maxHeight * .6185;
@@ -58,10 +59,10 @@ class _OnboardingState extends State<Onboarding> {
                         fit: StackFit.expand,
                         children: [
                           ColoredBox(
-                            color: const [
-                              Color(0xfffff6ee),
-                              Color(0xffeff6fe),
-                              Color(0xfff1faf2),
+                            color: [
+                              ac(Color(0xfffff6ee)),
+                              ac(Color(0xffeff6fe)),
+                              ac(Color(0xfff1faf2)),
                             ][i],
                             child: Image.asset(
                               'assets/images/onboarding_${i + 1}.png',
@@ -81,9 +82,9 @@ class _OnboardingState extends State<Onboarding> {
                                       IconButton(
                                         tooltip: tr('Back'),
                                         onPressed: () => _move(i - 1),
-                                        icon: const Icon(
+                                        icon: Icon(
                                           Icons.arrow_back_ios_new,
-                                          color: Colors.black,
+                                          color: fg(Colors.black),
                                         ),
                                       ),
                                     if (i == 0) const _LanguageSwitch(),
@@ -96,7 +97,7 @@ class _OnboardingState extends State<Onboarding> {
                                               'login',
                                             ),
                                         style: TextButton.styleFrom(
-                                          foregroundColor: Colors.black,
+                                          foregroundColor: fg(Colors.black),
                                         ),
                                         child: Text(tr('Skip')),
                                       ),
@@ -130,7 +131,7 @@ class _OnboardingState extends State<Onboarding> {
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(4),
                                     color: j == _page
-                                        ? const Color(0xff202020)
+                                        ? bg(Color(0xff202020))
                                         : Colors.blue,
                                   ),
                                 ),
@@ -157,10 +158,10 @@ class _OnboardingState extends State<Onboarding> {
                       padding: const EdgeInsetsDirectional.fromSTEB(21, 24, 12, 0),
                       child: Text(
                         tr(_descriptions[i]),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 17.5,
                           height: 1.48,
-                          color: Color(0xff757575),
+                          color: fg(Color(0xff757575)),
                         ),
                       ),
                     ),
@@ -180,7 +181,7 @@ class _OnboardingState extends State<Onboarding> {
                                       ),
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: _blue,
-                                    side: const BorderSide(color: _blue),
+                                    side: BorderSide(color: _blue),
                                     minimumSize: const Size(0, 50),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(12),
@@ -202,7 +203,7 @@ class _OnboardingState extends State<Onboarding> {
                                       ),
                                   style: FilledButton.styleFrom(
                                     backgroundColor: _blue,
-                                    foregroundColor: Colors.white,
+                                    foregroundColor: fg(Colors.white),
                                     minimumSize: const Size(0, 50),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(12),
@@ -241,7 +242,7 @@ class _LanguageSwitch extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.92),
+          color: bg(Colors.white).withValues(alpha: 0.92),
           borderRadius: BorderRadius.circular(22),
           boxShadow: const [
             BoxShadow(
@@ -254,9 +255,9 @@ class _LanguageSwitch extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsetsDirectional.only(start: 8, end: 4),
-              child: Icon(Icons.language_rounded, size: 18, color: Color(0xFF2196F3)),
+              child: Icon(Icons.language_rounded, size: 18, color: fg(Color(0xFF2196F3))),
             ),
             _option('en', 'EN'),
             _option('ar', 'عربي'),
@@ -279,7 +280,7 @@ class _LanguageSwitch extends StatelessWidget {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
           decoration: BoxDecoration(
-            color: selected ? const Color(0xFF2196F3) : Colors.transparent,
+            color: selected ? bg(Color(0xFF2196F3)) : Colors.transparent,
             borderRadius: BorderRadius.circular(18),
           ),
           child: Text(
@@ -287,7 +288,7 @@ class _LanguageSwitch extends StatelessWidget {
             style: TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.w600,
-              color: selected ? Colors.white : const Color(0xFF475870),
+              color: selected ? fg(Colors.white) : fg(Color(0xFF475870)),
             ),
           ),
         ),

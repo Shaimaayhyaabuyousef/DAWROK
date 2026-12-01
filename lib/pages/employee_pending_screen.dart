@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 import '../services/employee_access_service.dart';
 import 'package:first_project/l10n/app_language.dart';
 
-const _primary = Color(0xFF2196F3);
+import 'package:first_project/theme/app_theme.dart';
+Color get _primary => ac(Color(0xFF2196F3));
 
 /// Waiting is persisted in Firestore; this page is just a live viewer.
 /// Closing the app never cancels the request or approval.
@@ -76,18 +77,18 @@ class _EmployeePendingScreenState extends State<EmployeePendingScreen> {
             final approved = status == 'approved' ||
                 membership.data?.data()?['state'] == 'active';
             return Scaffold(
-              backgroundColor: Colors.white,
+              backgroundColor: bg(Colors.white),
               body: SafeArea(child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 27),
                 child: Column(children: [
                   Align(alignment: AlignmentDirectional.centerStart,
                     child: IconButton(
                       onPressed: _logout,
-                      icon: const Icon(Icons.logout, color: Color(0xFF8EA1B9)))),
+                      icon: Icon(Icons.logout, color: fg(Color(0xFF8EA1B9))))),
                   const Spacer(),
                   CircleAvatar(
                     radius: 64,
-                    backgroundColor: const Color(0xFFE8F7FF),
+                    backgroundColor: bg(Color(0xFFE8F7FF)),
                     child: Icon(rejected
                       ? Icons.cancel_outlined
                       : approved ? Icons.verified_user_outlined
@@ -99,30 +100,30 @@ class _EmployeePendingScreenState extends State<EmployeePendingScreen> {
                     : approved ? 'Approval Received'
                     : 'Waiting for Approval'),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 27, fontWeight: FontWeight.w700,
-                      color: Color(0xFF24334B))),
+                      color: fg(Color(0xFF24334B)))),
                   const SizedBox(height: 14),
                   Text(tr(rejected
                       ? 'Your facility did not approve the request. Ask the facility for a new invitation code.'
                       : approved
                         ? 'Your facility has approved you. Your employee profile will open now.'
                         : 'Your request was sent to the facility. Once the facility accepts, your account will become available.'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       height: 1.6, fontSize: 14,
-                      color: Color(0xFF8594AC)),
+                      color: fg(Color(0xFF8594AC))),
                     textAlign: TextAlign.center),
                   const SizedBox(height: 23),
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(17),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F9FF),
-                      border: Border.all(color: const Color(0xFFD5EBFC)),
+                      color: bg(Color(0xFFF1F9FF)),
+                      border: Border.all(color: bd(Color(0xFFD5EBFC))),
                       borderRadius: BorderRadius.circular(16)),
                     child: Column(children: [
                       Text(tr('ACCOUNT STATUS'),
-                        style: TextStyle(color: Color(0xFF92A7C1),
+                        style: TextStyle(color: fg(Color(0xFF92A7C1)),
                           fontSize: 11, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 8),
                       Text(tr(rejected ? 'Rejected' :
@@ -132,8 +133,8 @@ class _EmployeePendingScreenState extends State<EmployeePendingScreen> {
                           fontWeight: FontWeight.w700)),
                       const SizedBox(height: 9),
                       if (claims.isNotEmpty) Text(tr(claims.first.data()['phone'] as String? ?? ''),
-                        style: const TextStyle(fontSize: 12,
-                          color: Color(0xFF7487A3))),
+                        style: TextStyle(fontSize: 12,
+                          color: fg(Color(0xFF7487A3)))),
                     ]),
                   ),
                   if (membership.hasError || joins.hasError) ...[
@@ -145,7 +146,7 @@ class _EmployeePendingScreenState extends State<EmployeePendingScreen> {
                   Text(tr('You can close the application. Approval will remain saved and be checked at your next sign-in.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: Color(0xFF8CA2B8), fontSize: 12)),
+                      color: fg(Color(0xFF8CA2B8)), fontSize: 12)),
                   const Spacer(),
                   SizedBox(
                     height: 53, width: double.infinity,
@@ -153,7 +154,7 @@ class _EmployeePendingScreenState extends State<EmployeePendingScreen> {
                       onPressed: rejected ? _logout : _continueAfterApproval,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _primary,
-                        foregroundColor: Colors.white,
+                        foregroundColor: fg(Colors.white),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(13))),
                       child: Text(tr(rejected ? 'Return to Staff Login'

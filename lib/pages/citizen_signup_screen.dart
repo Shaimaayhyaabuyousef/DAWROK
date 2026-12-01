@@ -11,11 +11,12 @@ import '../services/local_card_check.dart';
 import 'citizen_id_verification_screen.dart';
 import 'package:first_project/l10n/app_language.dart';
 
-const _primary = Color(0xFF2196F3);
-const _titleBlue = Color(0xFF4FAAF4);
-const _lightBlue = Color(0xFFE3F2FC);
-const _grey = Color(0xFF8F9299);
-const _ink = Color(0xFF455771);
+import 'package:first_project/theme/app_theme.dart';
+Color get _primary => ac(Color(0xFF2196F3));
+Color get _titleBlue => fg(Color(0xFF4FAAF4));
+Color get _lightBlue => bg(Color(0xFFE3F2FC));
+Color get _grey => fg(Color(0xFF8F9299));
+Color get _ink => fg(Color(0xFF455771));
 
 /// Step 1/3: UI + validation only. No Firebase account is created here.
 /// The layout is based on the 393-point Figma reference, with scrolling
@@ -147,7 +148,7 @@ class _CitizenSignUpScreenState extends State<CitizenSignUpScreen> {
     final outline = OutlineInputBorder(
       borderRadius: BorderRadius.circular(13),
       borderSide: BorderSide(
-        color: featured ? const Color(0xFF60C8F7) : _lightBlue,
+        color: featured ? bd(Color(0xFF60C8F7)) : _lightBlue,
         width: featured ? 2 : 1,
       ),
     );
@@ -164,21 +165,21 @@ class _CitizenSignUpScreenState extends State<CitizenSignUpScreen> {
         enableSuggestions: !obscure,
         inputFormatters: formatters,
         onSubmitted: action == TextInputAction.done ? (_) => _next() : null,
-        style: const TextStyle(fontSize: 15.5, color: Color(0xFF23354A)),
+        style: TextStyle(fontSize: 15.5, color: fg(Color(0xFF23354A))),
         decoration: InputDecoration(
           hintText: trOpt(hint),
-          hintStyle: const TextStyle(color: _grey, fontSize: 15.5),
+          hintStyle: TextStyle(color: _grey, fontSize: 15.5),
           prefixIcon: prefix,
           suffixIcon: suffix ?? Icon(icon, color: featured ? _titleBlue : _grey, size: 23),
           suffixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 38),
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(horizontal: 16),
           filled: true,
-          fillColor: featured ? const Color(0xFFF0FAFF) : Colors.white,
+          fillColor: featured ? bg(Color(0xFFF0FAFF)) : bg(Colors.white),
           border: outline,
           enabledBorder: outline,
           focusedBorder: outline.copyWith(
-            borderSide: const BorderSide(color: _primary, width: 2),
+            borderSide: BorderSide(color: _primary, width: 2),
           ),
         ),
       ),
@@ -202,7 +203,7 @@ class _CitizenSignUpScreenState extends State<CitizenSignUpScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: bg(Colors.white),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -223,7 +224,7 @@ class _CitizenSignUpScreenState extends State<CitizenSignUpScreen> {
                       child: IconButton(
                         onPressed: _back,
                         icon: Icon(Icons.arrow_back_ios_new,
-                            size: 24 * scale, color: Colors.black),
+                            size: 24 * scale, color: fg(Colors.black)),
                       ),
                     ),
                     _position(
@@ -259,7 +260,7 @@ class _CitizenSignUpScreenState extends State<CitizenSignUpScreen> {
                         tr('Full Name'),
                         style: TextStyle(
                           fontSize: 13.5 * scale,
-                          color: const Color(0xFF0087D0),
+                          color: fg(Color(0xFF0087D0)),
                         ),
                       ),
                     ),
@@ -301,7 +302,7 @@ class _CitizenSignUpScreenState extends State<CitizenSignUpScreen> {
                         prefix: Container(
                           width: 65 * scale,
                           alignment: Alignment.center,
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             border: Border(
                               right: BorderSide(color: _lightBlue),
                             ),
@@ -364,7 +365,7 @@ class _CitizenSignUpScreenState extends State<CitizenSignUpScreen> {
                           Checkbox(
                             value: _agreed,
                             activeColor: _titleBlue,
-                            side: const BorderSide(color: _titleBlue),
+                            side: BorderSide(color: _titleBlue),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(4),
                             ),
@@ -392,7 +393,7 @@ class _CitizenSignUpScreenState extends State<CitizenSignUpScreen> {
                                     tr('Terms and Conditions'),
                                     style: TextStyle(
                                       fontSize: 13 * scale,
-                                      color: const Color(0xFF0087D0),
+                                      color: fg(Color(0xFF0087D0)),
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
@@ -412,7 +413,7 @@ class _CitizenSignUpScreenState extends State<CitizenSignUpScreen> {
                           onPressed: _next,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: _titleBlue,
-                            foregroundColor: Colors.white,
+                            foregroundColor: fg(Colors.white),
                             elevation: 0,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12 * scale),
@@ -437,7 +438,7 @@ class _CitizenSignUpScreenState extends State<CitizenSignUpScreen> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(tr('Are you Staff? '),
-                              style: TextStyle(color: const Color(0xFF70829D),
+                              style: TextStyle(color: fg(Color(0xFF70829D)),
                                   fontSize: 13.5 * scale)),
                           GestureDetector(
                             onTap: () => _information(
@@ -450,7 +451,7 @@ class _CitizenSignUpScreenState extends State<CitizenSignUpScreen> {
                               tr('Join with code'),
                               style: TextStyle(
                                 fontSize: 13.5 * scale,
-                                color: const Color(0xFF0087D0),
+                                color: fg(Color(0xFF0087D0)),
                                 decoration: TextDecoration.underline,
                               ),
                             ),
@@ -475,7 +476,7 @@ class _CitizenSignUpScreenState extends State<CitizenSignUpScreen> {
                             child: Text(tr('Signin'),
                               style: TextStyle(
                                 fontSize: 13.5 * scale,
-                                color: const Color(0xFF19283F),
+                                color: fg(Color(0xFF19283F)),
                                 fontWeight: FontWeight.w700,
                               )),
                           ),

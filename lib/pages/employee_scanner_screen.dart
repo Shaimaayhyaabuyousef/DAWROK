@@ -397,7 +397,7 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: _action(
-                        'Post',
+                        'Postpone',
                         current == null
                             ? null
                             : () => _run(

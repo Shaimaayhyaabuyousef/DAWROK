@@ -478,7 +478,6 @@ const Map<String, String> arabicStrings = {
   'Please sign in to view your profile.': 'يرجى تسجيل الدخول لعرض ملفك.',
   'Please sign in.': 'يرجى تسجيل الدخول.',
   'Please use the Android app for the on-device card check.': 'يرجى استخدام تطبيق أندرويد لفحص البطاقة على الجهاز.',
-  'Post': 'نشر',
   'Postponed': 'مؤجَّل',
   'Preference for future media saving': 'تفضيل لحفظ الوسائط مستقبلًا',
   'Preference only · SMS not enabled yet': 'تفضيل فقط · الرسائل النصية غير مفعّلة بعد',

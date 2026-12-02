@@ -11,6 +11,7 @@ import 'employee_profile_screen.dart';
 import 'package:first_project/l10n/app_language.dart';
 
 import 'package:first_project/theme/app_theme.dart';
+import 'work_notifications_screen.dart';
 Color get _blue => ac(Color(0xFF2196F3));
 Color get _ink => fg(Color(0xFF27344D));
 Color get _muted => fg(Color(0xFF899BB4));
@@ -300,6 +301,11 @@ class _EmployeeHomeScreenState extends State<EmployeeHomeScreen> {
                                   ? fg(Color(0xFF00A47A))
                                   : Colors.orange,
                             ),
+                          ),
+                          const Spacer(),
+                          WorkNotificationBell(
+                            facilityId: fid,
+                            queueId: assignment?['queueId'] as String?,
                           ),
                         ],
                       ),

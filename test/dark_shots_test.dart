@@ -9,6 +9,7 @@ import 'package:first_project/pages/citizen_signup_screen.dart';
 import 'package:first_project/pages/employee_login_screen.dart';
 import 'package:first_project/pages/facility_add_staff_screen.dart';
 import 'package:first_project/pages/facility_add_queue_sheet.dart';
+import 'package:first_project/pages/notification_tile.dart';
 import 'package:first_project/pages/facility_queues_screen.dart';
 import 'package:first_project/pages/facility_scan_store.dart';
 import 'package:first_project/pages/facility_search_screen.dart';
@@ -115,6 +116,34 @@ void main() {
     'add_staff': () => const FacilityAddStaffScreen(),
     'who_we_are': () => const WhoWeAreScreen(),
     'queue_sheet': () => const _OpenQueueSheet(),
+    'notifications': () {
+      final now = DateTime.now().toUtc();
+      final rows = [
+        (Icons.confirmation_number_outlined, const Color(0xFF2196F3),
+            'New booking', 'Ticket 14 booked in خبز', now.subtract(const Duration(minutes: 3)), true),
+        (Icons.update_rounded, const Color(0xFFE48A00), 'Ticket postponed',
+            'Ticket 6 in خبز moved to the end as number 15', now.subtract(const Duration(minutes: 25)), true),
+        (Icons.running_with_errors_rounded, const Color(0xFFE48A00), 'Late cancellation',
+            'Ticket 9 in خبز was cancelled less than 15 minutes before arrival', now.subtract(const Duration(hours: 2)), false),
+        (Icons.groups_rounded, const Color(0xFF7A5AF8), 'Queue fully booked',
+            'خبز has no places left for today', now.subtract(const Duration(hours: 3)), false),
+        (Icons.nightlight_outlined, const Color(0xFF64748B), 'Service hours ended',
+            '3 tickets in خبز closed without penalty', now.subtract(const Duration(days: 1)), false),
+        (Icons.person_off_outlined, const Color(0xFFE48A00), 'Visitor absent',
+            'Ticket 4 in طحين did not arrive in time', now.subtract(const Duration(days: 2)), false),
+      ];
+      return Scaffold(
+        appBar: AppBar(title: Text(tr('Notifications'))),
+        body: ListView(
+          children: sectionedNotifications(
+            rows,
+            (r) => r.$5,
+            (r) => NotificationTile(icon: r.$1, color: r.$2, title: r.$3,
+                body: r.$4, at: r.$5, unread: r.$6),
+          ),
+        ),
+      );
+    },
     'facility_cards': () => Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(

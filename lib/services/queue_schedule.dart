@@ -58,16 +58,16 @@ class QueueSchedule {
         .toList();
   }
 
-  /// The day's arrival windows: from the first quarter hour at or after
+  /// The day's arrival windows: from the first five-minute mark at or after
   /// [start], every [arrival] minutes, each ending by [end].
   static List<DateTime> _windows(int start, int end, DateTime on, int arrival) {
-    if (start < 0 || end > 1440 || start >= end || arrival < 15) return [];
+    if (start < 0 || end > 1440 || start >= end || arrival < 5) return [];
     final wall = FacilityTime.wall(on);
     final midnight = DateTime.utc(wall.year, wall.month, wall.day);
     final slots = <DateTime>[];
     int? first;
     // Iterate absolute instants so skipped/repeated wall hours follow the zone.
-    for (int m = -180; m < 1440 - 120; m += 15) {
+    for (int m = -180; m < 1440 - 120; m += 5) {
       final instant = midnight.add(Duration(minutes: m));
       final local = FacilityTime.wall(instant);
       final minute = local.hour * 60 + local.minute;

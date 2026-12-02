@@ -345,17 +345,17 @@ service cloud.firestore {
     function inServiceHours(q,b) {
       let wall = facilityWall(b.slotStart);
       let minute = wall.hours()*60 + wall.minutes();
-      return minute >= q.get('startsAtMinutes',0) && minute+q.get('arrivalMinutes',30) <= q.get('endsAtMinutes',1440)
+      return minute >= q.get('startsAtMinutes',0) && minute+q.get('arrivalMinutes',15) <= q.get('endsAtMinutes',1440)
         && wall.dayOfWeek() in q.get('openDays',[1,2,3,4,5,6,7]);
     }
     // Booking rules a facility chooses for each service.
     function validQueuePolicy(q) {
-      return q.get('arrivalMinutes',30) in [15,30,45,60]
+      return q.get('arrivalMinutes',15) in [5,10,15,30,45,60]
         && q.get('graceMinutes',10) is int && q.get('graceMinutes',10) >= 0 && q.get('graceMinutes',10) <= 60
         && q.get('bookAheadDays',0) is int && q.get('bookAheadDays',0) >= 0 && q.get('bookAheadDays',0) <= 7
         && q.get('openDays',[1,2,3,4,5,6,7]) is list && q.get('openDays',[1,2,3,4,5,6,7]).size() >= 1
         && q.get('openDays',[1,2,3,4,5,6,7]).hasOnly([1,2,3,4,5,6,7])
-        && q.endsAtMinutes - q.startsAtMinutes >= q.get('arrivalMinutes',30);
+        && q.endsAtMinutes - q.startsAtMinutes >= q.get('arrivalMinutes',15);
     }
     // The service day of this ticket has ended (its day passed, or its hours did).
     function shiftOver(b) {
@@ -370,7 +370,7 @@ service cloud.firestore {
       let q = get(queuePath(b.facilityId,b.queueId)).data;
       let g = q.get('graceMinutes',10);
       return b.calledAt + duration.value(g,'m') <= request.time
-        && b.slotStart + duration.value(q.get('arrivalMinutes',30) + g,'m') <= request.time;
+        && b.slotStart + duration.value(q.get('arrivalMinutes',15) + g,'m') <= request.time;
     }
     function lateCancel(b) {
       return request.time >= b.slotStart - duration.value(15,'m');
@@ -945,7 +945,7 @@ service cloud.firestore {
           'slotStart','queuePosition','status','checkedIn','postponements','createdAt','reward','routingVersion','windowCount','priorityTarget','dispatchPosition','offersPriority',
           'arrivalMinutes','endsAtMinutes'
         ])
-        && request.resource.data.get('arrivalMinutes',30) == get(queuePath(request.resource.data.facilityId,request.resource.data.queueId)).data.get('arrivalMinutes',30)
+        && request.resource.data.get('arrivalMinutes',15) == get(queuePath(request.resource.data.facilityId,request.resource.data.queueId)).data.get('arrivalMinutes',15)
         && request.resource.data.get('endsAtMinutes',0) in [0, get(queuePath(request.resource.data.facilityId,request.resource.data.queueId)).data.get('endsAtMinutes',1440)]
         && request.resource.data.citizenId == request.auth.uid
         && request.resource.data.citizenName == userDoc(request.auth.uid).get('displayName','')
@@ -958,7 +958,7 @@ service cloud.firestore {
         && request.resource.data.slotStart >= request.time
         && request.resource.data.slotStart < request.time + duration.value(
           get(queuePath(request.resource.data.facilityId,request.resource.data.queueId)).data.get('bookAheadDays',0) + 1,'d')
-        && request.resource.data.slotStart.minutes() % 15 == 0
+        && request.resource.data.slotStart.minutes() % 5 == 0
         && request.resource.data.slotStart.seconds() == 0
         && request.resource.data.dayKey == dayKey(facilityWall(request.resource.data.slotStart))
         && !closed(request.resource.data.facilityId,request.resource.data.queueId,request.resource.data.dayKey)

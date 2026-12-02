@@ -24,8 +24,15 @@ void main() {
 
     test('an hour-long window must fit before closing', () {
       final slots = QueueSchedule.availableSlots(490, 600, now, arrival: 60);
-      // 08:15–09:15 fits; 09:15–10:15 would pass 10:00.
-      expect(slots, [DateTime.utc(2026, 11, 18, 6, 15)]);
+      // 08:10–09:10 fits; 09:10–10:10 would pass 10:00.
+      expect(slots, [DateTime.utc(2026, 11, 18, 6, 10)]);
+    });
+
+    test('5-minute windows start on five-minute marks', () {
+      final slots = QueueSchedule.availableSlots(482, 505, now, arrival: 5);
+      // 08:05, 08:10, 08:15, 08:20 (08:25–08:30 would pass 08:25).
+      expect(slots.length, 4);
+      expect(slots.first, DateTime.utc(2026, 11, 18, 6, 5));
     });
 
     test('30-minute windows keep the earlier behaviour', () {
@@ -85,7 +92,7 @@ void main() {
   test('queue policy defaults and limits', () {
     final p = QueuePolicy.of({'arrivalMinutes': 20, 'graceMinutes': 90,
       'bookAheadDays': 12, 'openDays': <int>[]});
-    expect(p.arrivalMinutes, 30);
+    expect(p.arrivalMinutes, 15);
     expect(p.graceMinutes, 60);
     expect(p.bookAheadDays, 7);
     expect(p.openDays, QueuePolicy.allDays);

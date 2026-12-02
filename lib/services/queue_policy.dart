@@ -13,7 +13,10 @@ class QueuePolicy {
   /// Weekdays the service works, as DateTime.weekday (Monday = 1 … Sunday = 7).
   final List<int> openDays;
 
-  static const arrivalChoices = [15, 30, 45, 60];
+  static const arrivalChoices = [5, 10, 15];
+
+  /// Values saved by earlier versions; still honoured until edited.
+  static const _arrivalAllowed = [5, 10, 15, 30, 45, 60];
   static const graceChoices = [5, 10, 15, 20];
   static const allDays = [1, 2, 3, 4, 5, 6, 7];
 
@@ -22,14 +25,14 @@ class QueuePolicy {
   static const lateCancelPoints = 2;
 
   const QueuePolicy({
-    this.arrivalMinutes = 30,
+    this.arrivalMinutes = 15,
     this.graceMinutes = 10,
     this.bookAheadDays = 0,
     this.openDays = allDays,
   });
 
   factory QueuePolicy.of(Map<String, dynamic>? q) {
-    final arrival = (q?['arrivalMinutes'] as num?)?.toInt() ?? 30;
+    final arrival = (q?['arrivalMinutes'] as num?)?.toInt() ?? 15;
     final days = (q?['openDays'] as List?)
             ?.whereType<num>()
             .map((d) => d.toInt())
@@ -39,7 +42,7 @@ class QueuePolicy {
         [...allDays];
     days.sort();
     return QueuePolicy(
-      arrivalMinutes: arrivalChoices.contains(arrival) ? arrival : 30,
+      arrivalMinutes: _arrivalAllowed.contains(arrival) ? arrival : 15,
       graceMinutes: ((q?['graceMinutes'] as num?)?.toInt() ?? 10).clamp(0, 60),
       bookAheadDays: ((q?['bookAheadDays'] as num?)?.toInt() ?? 0).clamp(0, 7),
       openDays: days.isEmpty ? allDays : days,

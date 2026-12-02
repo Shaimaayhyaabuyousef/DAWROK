@@ -70,7 +70,7 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
   TimeOfDay _to = const TimeOfDay(hour: 13, minute: 30);
   bool _saving = false;
   bool _showServiceError = false;
-  int _arrival = 30;
+  int _arrival = 15;
   int _grace = 10;
   int _ahead = 0;
   Set<int> _days = {...QueuePolicy.allDays};
@@ -88,7 +88,9 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
       _shift = queue.shift;
       _from = queue.startsAt;
       _to = queue.endsAt;
-      _arrival = queue.policy.arrivalMinutes;
+      _arrival = QueuePolicy.arrivalChoices.contains(queue.policy.arrivalMinutes)
+          ? queue.policy.arrivalMinutes
+          : 15;
       _grace = queue.policy.graceMinutes;
       _ahead = queue.policy.bookAheadDays;
       _days = {...queue.policy.openDays};

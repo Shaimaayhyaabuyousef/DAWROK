@@ -15,6 +15,7 @@ import 'facility_nav.dart';
 import 'package:first_project/l10n/app_language.dart';
 
 import 'package:first_project/theme/app_theme.dart';
+import 'work_notifications_screen.dart';
 // Home Facility - Dawrok
 // This screen is a UI prototype. Its online status and QR session are local
 // until they are connected to Firebase/the facility management backend.
@@ -184,14 +185,22 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  tr('Home Facility'),
-                  style: TextStyle(
-                    color: _titleBlue,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w400,
-                    height: 1.18,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        tr('Home Facility'),
+                        style: TextStyle(
+                          color: _titleBlue,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w400,
+                          height: 1.18,
+                        ),
+                      ),
+                    ),
+                    if (_facilityId.isNotEmpty)
+                      WorkNotificationBell(facilityId: _facilityId),
+                  ],
                 ),
                 const SizedBox(height: 17),
                 _buildStatusCard(),

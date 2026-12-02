@@ -85,7 +85,8 @@ void main() {
         heldSlots: {'0600'},
       );
       expect(plan.moved, isTrue);
-      expect(plan.slot, DateTime.utc(2026, 11, 18, 6, 30));
+      // Default windows are 15 minutes long.
+      expect(plan.slot, DateTime.utc(2026, 11, 18, 6, 15));
     });
   });
 

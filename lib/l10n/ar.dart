@@ -869,7 +869,7 @@ const Map<String, String> arabicPatterns = {
   r'Ticket (\d+) in (.+) moved to the end as number (\d+)': 'انتقلت التذكرة \$1 في \$2 إلى آخر الطابور برقم \$3',
   r'Ticket (\d+) in (.+) did not arrive in time': 'لم يحضر صاحب التذكرة \$1 في \$2 في الوقت المحدد',
   r'(\d+) tickets in (.+) closed without penalty': 'أُغلقت \$1 تذاكر في \$2 دون أي خصم',
-  r'(.+) has no places left for (.+)': 'اكتمل الحجز في \$1 (\$2)',
+  r'(.+) has no places left for (.+)': 'لا أماكن متبقية في \$1 (\$2)',
   r'Up to (\d+) days ahead': 'حتى \$1 أيام مقدمًا',
   r'Your expected arrival time: (.+)\.': 'موعد وصولك المتوقع: \$1.',
   r'You already have a ticket at that time, so your arrival time will be (.+)\.': 'لديك تذكرة أخرى في الموعد نفسه، لذلك سيكون موعد وصولك \$1.',

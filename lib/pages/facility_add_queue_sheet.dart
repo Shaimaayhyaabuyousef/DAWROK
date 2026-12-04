@@ -4,13 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'facility_queue_store.dart';
+import '../services/queue_policy.dart';
+import 'package:first_project/l10n/app_language.dart';
 
-const _blue = Color(0xFF04A7EF);
-const _lightBlue = Color(0xFF4FAAF3);
-const _dark = Color(0xFF192337);
-const _muted = Color(0xFF94A5BE);
-const _border = Color(0xFFDEE6F0);
-const _field = Color(0xFFF7F9FC);
+import 'package:first_project/theme/app_theme.dart';
+Color get _blue => ac(Color(0xFF04A7EF));
+Color get _lightBlue => bg(Color(0xFF4FAAF3));
+Color get _dark => fg(Color(0xFF192337));
+Color get _muted => fg(Color(0xFF94A5BE));
+Color get _border => bd(Color(0xFFDEE6F0));
+Color get _field => bg(Color(0xFFF7F9FC));
 
 /// Modal used for both Add Queue and Edit Queue.
 /// On a phone wide enough for the reference it is 393 x 753 logical pixels.
@@ -59,12 +62,18 @@ class _QueueSheetContent extends StatefulWidget {
 class _QueueSheetContentState extends State<_QueueSheetContent> {
   String? _service;
   int _capacity = 50;
+  int _rewardCapacity = 0;
   int _waitingMinutes = 15;
+  int _windowCount = 0;
   FacilityQueueShift _shift = FacilityQueueShift.morning;
   TimeOfDay _from = const TimeOfDay(hour: 8, minute: 0);
   TimeOfDay _to = const TimeOfDay(hour: 13, minute: 30);
   bool _saving = false;
   bool _showServiceError = false;
+  int _arrival = 15;
+  int _grace = 10;
+  int _ahead = 0;
+  Set<int> _days = {...QueuePolicy.allDays};
 
   @override
   void initState() {
@@ -73,10 +82,18 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
     if (queue != null) {
       _service = queue.service;
       _capacity = queue.capacity;
+      _rewardCapacity = queue.rewardCapacity;
       _waitingMinutes = queue.waitingMinutes;
+      _windowCount = queue.windowCount;
       _shift = queue.shift;
       _from = queue.startsAt;
       _to = queue.endsAt;
+      _arrival = QueuePolicy.arrivalChoices.contains(queue.policy.arrivalMinutes)
+          ? queue.policy.arrivalMinutes
+          : 15;
+      _grace = queue.policy.graceMinutes;
+      _ahead = queue.policy.bookAheadDays;
+      _days = {...queue.policy.openDays};
     }
   }
 
@@ -121,14 +138,34 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
     }
     if (facilityTimeInMinutes(_to) <= facilityTimeInMinutes(_from)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('End time must be later than start time')),
+        SnackBar(content: Text(tr('End time must be later than start time'))),
+      );
+      return;
+    }
+    if (facilityTimeInMinutes(_to) - facilityTimeInMinutes(_from) < _arrival) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Working hours must fit at least one arrival window'))),
+      );
+      return;
+    }
+    if (_days.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Choose at least one working day'))),
       );
       return;
     }
     setState(() => _saving = true);
     Navigator.of(context).pop(FacilityQueueDraft(
+      policy: QueuePolicy(
+        arrivalMinutes: _arrival,
+        graceMinutes: _grace,
+        bookAheadDays: _ahead,
+        openDays: (_days.toList()..sort()),
+      ),
       service: _service!,
+      windowCount: _windowCount,
       capacity: _capacity,
+      rewardCapacity: _rewardCapacity,
       waitingMinutes: _waitingMinutes,
       shift: _shift,
       startsAt: _from,
@@ -145,8 +182,8 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: bg(Colors.white),
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: Column(
@@ -156,15 +193,15 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
               width: 100,
               height: 5,
               decoration: BoxDecoration(
-                color: Colors.black,
+                color: bg(Colors.black),
                 borderRadius: BorderRadius.circular(20),
               ),
             ),
             const SizedBox(height: 34),
             Text(
-              widget.editing == null ? 'Add Queue' : 'Edit Queue',
-              style: const TextStyle(
-                color: Color(0xFF6BB8FA),
+              tr(widget.editing == null ? 'Add Queue' : 'Edit Queue'),
+              style: TextStyle(
+                color: fg(Color(0xFF6BB8FA)),
                 fontSize: 21,
                 fontWeight: FontWeight.w400,
               ),
@@ -172,35 +209,52 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
             const SizedBox(height: 28),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(35, 0, 35, 12),
+                padding: const EdgeInsetsDirectional.fromSTEB(35, 0, 35, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _servicePicker(availableServices.toList()),
                     if (_showServiceError) ...[
                       const SizedBox(height: 5),
-                      const Text('Please choose a service',
-                        style: TextStyle(fontSize: 11, color: Color(0xFFD73E4B))),
+                      Text(tr('Please choose a service'),
+                        style: TextStyle(fontSize: 11, color: fg(Color(0xFFD73E4B)))),
                     ],
                     const SizedBox(height: 17),
-                    const Text('Capacity:', style: TextStyle(fontSize: 14.5, color: Colors.black)),
+                    Text(tr('Capacity:'), style: TextStyle(fontSize: 14.5, color: fg(Colors.black))),
                     const SizedBox(height: 8),
                     _capacityCard(),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      Expanded(child: Text(tr('Service windows'))),
+                      _stepButton(Icons.remove, () => setState(() => _windowCount = math.max(0, _windowCount - 1))),
+                      Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text(tr('$_windowCount'))),
+                      _stepButton(Icons.add, () => setState(() => _windowCount = math.min(20, _windowCount + 1)), blue: true),
+                    ]),
+                    Text(tr(_windowCount == 0 ? 'No windows — direct queue service' : 'Employees are assigned automatically to vacant windows'), style: TextStyle(color: _muted, fontSize: 12)),
+                    const SizedBox(height: 10),
+                    Row(children: [
+                      Expanded(child: Text(tr('Extra reward places'), style: TextStyle(color: _muted))),
+                      _stepButton(Icons.remove, () => setState(() => _rewardCapacity = math.max(0, _rewardCapacity - 1))),
+                      Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text(tr('$_rewardCapacity'))),
+                      _stepButton(Icons.add, () => setState(() => _rewardCapacity = math.min(1000, _rewardCapacity + 1)), blue: true),
+                    ]),
                     const SizedBox(height: 17),
-                    const Text(
-                      'Approximate waiting time:',
-                      style: TextStyle(fontSize: 14.5, color: Colors.black),
+                    Text(
+                      tr('Approximate waiting time:'),
+                      style: TextStyle(fontSize: 14.5, color: fg(Colors.black)),
                     ),
                     const SizedBox(height: 8),
                     _waitingTimeCard(),
                     const SizedBox(height: 8),
                     _bookingWindowCard(),
+                    const SizedBox(height: 18),
+                    _policyCard(),
                   ],
                 ),
               ),
             ),
             Padding(
-              padding: EdgeInsets.fromLTRB(35, 13, 35, keyboard > 0 ? 12 : 30),
+              padding: EdgeInsetsDirectional.fromSTEB(35, 13, 35, keyboard > 0 ? 12 : 30),
               child: SizedBox(
                 width: double.infinity,
                 height: 52,
@@ -208,11 +262,11 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
                   onPressed: _saving ? null : _save,
                   icon: Icon(widget.editing == null ? Icons.add : Icons.check, size: 23),
                   label: Text(
-                    widget.editing == null ? 'Create Queue' : 'Save Changes',
+                    tr(widget.editing == null ? 'Create Queue' : 'Save Changes'),
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
                   ),
                   style: ElevatedButton.styleFrom(
-                    foregroundColor: Colors.white,
+                    foregroundColor: fg(Colors.white),
                     backgroundColor: _lightBlue,
                     elevation: 8,
                     shadowColor: const Color(0x4542BAE9),
@@ -234,21 +288,21 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
       decoration: BoxDecoration(
         color: _field,
         borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: _showServiceError ? const Color(0xFFD73E4B) : _border),
+        border: Border.all(color: _showServiceError ? bd(Color(0xFFD73E4B)) : _border),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           isExpanded: true,
           value: _service,
-          hint: const Text(
-            'choose the service to be organized',
+          hint: Text(
+            tr('choose the service to be organized'),
             style: TextStyle(color: _dark, fontSize: 14, fontWeight: FontWeight.w500),
             overflow: TextOverflow.ellipsis,
           ),
-          icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF607087)),
+          icon: Icon(Icons.keyboard_arrow_down_rounded, color: fg(Color(0xFF607087))),
           items: services.map((service) => DropdownMenuItem(
             value: service,
-            child: Text(service, overflow: TextOverflow.ellipsis),
+            child: Text(tr(service), overflow: TextOverflow.ellipsis),
           )).toList(),
           onChanged: (value) => setState(() {
             _service = value;
@@ -266,16 +320,16 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
         children: [
           _circleIcon(Icons.groups_outlined),
           const SizedBox(width: 14),
-          Text('$_capacity', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: _dark)),
+          Text(tr('$_capacity'), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: _dark)),
           const Spacer(),
-          const Flexible(
+          Flexible(
             flex: 2,
-            child: Text('Beneficiaries', style: TextStyle(fontSize: 13, color: _muted), overflow: TextOverflow.ellipsis),
+            child: Text(tr('Beneficiaries'), style: TextStyle(fontSize: 13, color: _muted), overflow: TextOverflow.ellipsis),
           ),
           const SizedBox(width: 8),
           Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: bg(Colors.white),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: _border),
             ),
@@ -297,11 +351,11 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
       height: 33,
       width: 33,
       child: IconButton(
-        icon: Icon(icon, size: 19, color: blue ? _blue : const Color(0xFF536179)),
+        icon: Icon(icon, size: 19, color: blue ? _blue : fg(Color(0xFF536179))),
         padding: EdgeInsets.zero,
         splashRadius: 19,
         onPressed: onPressed,
-        tooltip: blue ? 'Increase' : 'Decrease',
+        tooltip: trOpt(blue ? 'Increase' : 'Decrease'),
       ),
     );
   }
@@ -313,9 +367,9 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
         children: [
           _circleIcon(Icons.access_time_rounded),
           const SizedBox(width: 13),
-          Text('$_waitingMinutes', style: const TextStyle(color: _dark, fontSize: 18, fontWeight: FontWeight.w700)),
+          Text(tr('$_waitingMinutes'), style: TextStyle(color: _dark, fontSize: 18, fontWeight: FontWeight.w700)),
           const Spacer(),
-          const Text('mins', style: TextStyle(fontSize: 13, color: Color(0xFF63748E))),
+          Text(tr('mins'), style: TextStyle(fontSize: 13, color: fg(Color(0xFF63748E)))),
           const SizedBox(width: 7),
           for (final minutes in [10, 15, 30]) ...[
             _quickTimeButton(minutes),
@@ -336,13 +390,13 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
         height: 29,
         width: 39,
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFEAF8FF) : Colors.white,
+          color: selected ? bg(Color(0xFFEAF8FF)) : bg(Colors.white),
           borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: selected ? const Color(0xFFADE1FD) : _border),
+          border: Border.all(color: selected ? bd(Color(0xFFADE1FD)) : _border),
         ),
         child: Text(
-          '${minutes}m',
-          style: TextStyle(fontSize: 12, color: selected ? _blue : const Color(0xFF4D5C76), fontWeight: FontWeight.w600),
+          tr('${minutes}m'),
+          style: TextStyle(fontSize: 12, color: selected ? _blue : fg(Color(0xFF4D5C76)), fontWeight: FontWeight.w600),
         ),
       ),
     );
@@ -350,11 +404,11 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
 
   Widget _bookingWindowCard() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: bg(Colors.white),
         borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: const Color(0xFFA9E5FD), width: 2),
+        border: Border.all(color: bd(Color(0xFFA9E5FD)), width: 2),
         boxShadow: const [BoxShadow(color: Color(0x0E00B7FF), blurRadius: 18, offset: Offset(0, 6))],
       ),
       child: Column(
@@ -366,13 +420,13 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
                 width: 24,
                 height: 27,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: const Color(0xFFE2F5FE), borderRadius: BorderRadius.circular(9)),
-                child: const Icon(Icons.punch_clock_rounded, color: Color(0xFF008BD3), size: 18),
+                decoration: BoxDecoration(color: bg(Color(0xFFE2F5FE)), borderRadius: BorderRadius.circular(9)),
+                child: Icon(Icons.punch_clock_rounded, color: fg(Color(0xFF008BD3)), size: 18),
               ),
               const SizedBox(width: 6),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Available Booking Window (Hourly)',
+                  tr('Available Booking Window (Hourly)'),
                   style: TextStyle(fontSize: 12.5, color: _dark, fontWeight: FontWeight.bold),
                   maxLines: 2,
                 ),
@@ -389,22 +443,22 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
           ),
           const SizedBox(height: 14),
           Container(
-            padding: const EdgeInsets.fromLTRB(11, 12, 11, 12),
+            padding: const EdgeInsetsDirectional.fromSTEB(11, 12, 11, 12),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: bg(Colors.white),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFD9EEFA)),
+              border: Border.all(color: bd(Color(0xFFD9EEFA))),
             ),
             child: Row(
               children: [
                 Expanded(child: _timeBox('From Time', _from, () => _pickTime(start: true))),
                 Padding(
-                  padding: const EdgeInsets.only(left: 0, right: 0, top: 22),
+                  padding: const EdgeInsetsDirectional.only(start: 0, end: 0, top: 22),
                   child: Container(
                     width: 27,
                     height: 27,
-                    decoration: BoxDecoration(color: const Color(0xFFF3FAFF), shape: BoxShape.circle, border: Border.all(color: const Color(0xFFA4E2FB))),
-                    child: const Icon(Icons.arrow_forward_rounded, color: _lightBlue, size: 19),
+                    decoration: BoxDecoration(color: bg(Color(0xFFF3FAFF)), shape: BoxShape.circle, border: Border.all(color: bd(Color(0xFFA4E2FB)))),
+                    child: Icon(Icons.arrow_forward_rounded, color: _lightBlue, size: 19),
                   ),
                 ),
                 Expanded(child: _timeBox('To Time', _to, () => _pickTime(start: false))),
@@ -416,10 +470,104 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
     );
   }
 
+  /// Arrival window, grace time, days ahead and working days.
+  Widget _policyCard() {
+    // Saturday first, as the working week starts locally.
+    const week = [6, 7, 1, 2, 3, 4, 5];
+    const names = {
+      1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat', 7: 'Sun',
+    };
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: bg(Colors.white),
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('Booking rules'), style: TextStyle(fontSize: 14.5,
+              color: _dark, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 14),
+          _ruleTitle('Arrival window length',
+              'Each ticket gets a time window of this length to arrive.'),
+          _chips<int>(QueuePolicy.arrivalChoices, _arrival, (v) => '${v}m',
+              (v) => setState(() => _arrival = v), key: 'arrival'),
+          const SizedBox(height: 14),
+          _ruleTitle('Grace time',
+              'Extra minutes after the arrival window before a called visitor counts as absent.'),
+          _chips<int>(QueuePolicy.graceChoices, _grace, (v) => '${v}m',
+              (v) => setState(() => _grace = v), key: 'grace'),
+          const SizedBox(height: 14),
+          _ruleTitle('Book ahead', null),
+          Row(children: [
+            Expanded(child: Text(
+              tr(_ahead == 0 ? 'Today only' : 'Up to $_ahead days ahead'),
+              style: TextStyle(color: _dark, fontSize: 13.5))),
+            _stepButton(Icons.remove, () => setState(() => _ahead = math.max(0, _ahead - 1))),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text(tr('$_ahead'))),
+            _stepButton(Icons.add, () => setState(() => _ahead = math.min(7, _ahead + 1)), blue: true),
+          ]),
+          const SizedBox(height: 14),
+          _ruleTitle('Working days', null),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final d in week)
+                FilterChip(
+                  key: ValueKey('day-$d'),
+                  label: Text(tr(names[d]!)),
+                  selected: _days.contains(d),
+                  showCheckmark: false,
+                  onSelected: (on) => setState(() {
+                    if (on) {
+                      _days.add(d);
+                    } else if (_days.length > 1) {
+                      _days.remove(d);
+                    }
+                  }),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _ruleTitle(String title, String? help) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tr(title), style: TextStyle(fontSize: 13, color: _dark,
+                fontWeight: FontWeight.w600)),
+            if (help != null)
+              Text(tr(help), style: TextStyle(fontSize: 11.5, color: _muted)),
+          ],
+        ),
+      );
+
+  Widget _chips<T>(List<T> values, T selected, String Function(T) label,
+          ValueChanged<T> onTap, {required String key}) =>
+      Wrap(
+        spacing: 6,
+        children: [
+          for (final v in values)
+            ChoiceChip(
+              key: ValueKey('$key-$v'),
+              label: Text(tr(label(v))),
+              selected: v == selected,
+              onSelected: (_) => onTap(v),
+            ),
+        ],
+      );
+
   Widget _timeBox(String title, TimeOfDay time, VoidCallback onTap) {
     return Column(
       children: [
-        Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF657690))),
+        Text(tr(title), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg(Color(0xFF657690)))),
         const SizedBox(height: 6),
         InkWell(
           onTap: onTap,
@@ -437,10 +585,10 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
               children: [
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(facilityTimeText(time), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: _dark)),
+                  child: Text(tr(facilityTimeText(time)), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: _dark)),
                 ),
                 const SizedBox(height: 3),
-                Text(facilityTimeText(time), style: const TextStyle(fontSize: 10, color: Color(0xFF008FE2))),
+                Text(tr(facilityTimeText(time)), style: TextStyle(fontSize: 10, color: fg(Color(0xFF008FE2)))),
               ],
             ),
           ),
@@ -460,23 +608,23 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
           height: 47,
           padding: const EdgeInsets.symmetric(horizontal: 5),
           decoration: BoxDecoration(
-            color: selected ? _blue : Colors.white,
+            color: selected ? _blue : bg(Colors.white),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: selected ? _blue : _border),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 15, color: selected ? Colors.white : const Color(0xFF53637D)),
+              Icon(icon, size: 15, color: selected ? fg(Colors.white) : fg(Color(0xFF53637D))),
               const SizedBox(width: 4),
               Flexible(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: selected ? Colors.white : const Color(0xFF52627A))),
-                    Text(hours, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: selected ? Colors.white : const Color(0xFF52627A))),
+                    Text(tr(label), maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: selected ? fg(Colors.white) : fg(Color(0xFF52627A)))),
+                    Text(tr(hours), maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: selected ? fg(Colors.white) : fg(Color(0xFF52627A)))),
                   ],
                 ),
               ),
@@ -491,7 +639,7 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
     return Container(
       width: 32,
       height: 32,
-      decoration: const BoxDecoration(color: Color(0xFFE8F6FE), shape: BoxShape.circle),
+      decoration: BoxDecoration(color: bg(Color(0xFFE8F6FE)), shape: BoxShape.circle),
       child: Icon(icon, color: _blue, size: 19),
     );
   }

@@ -1,23 +1,44 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../services/booking_cancellation.dart';
+import '../services/facility_time.dart';
+import '../services/server_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'save_ticket_button.dart';
+import 'action_dialogs.dart';
+import 'package:first_project/l10n/app_language.dart';
 
-const Color _ticketPrimary = Color(0xFF0EA5FF);
-const Color _ticketDark = Color(0xFF1E2235);
+import 'package:first_project/theme/app_theme.dart';
+import 'photo_picker_sheet.dart';
+Color get _ticketPrimary => ac(Color(0xFF0EA5FF));
+Color get _ticketDark => fg(Color(0xFF1E2235));
 
 class QueueTicketScreen extends StatelessWidget {
+  final bool liveTicket;
   final String ticketNumber;
   final int queueNumber;
+  final int? windowNumber;
+  final int? windowCount;
+  final DateTime? scheduledAt;
   final String facilityName;
   final String idNumber;
   final DateTime createdAt;
   final String estimatedWaiting;
   final String qrPayload;
 
+  /// Length of the arrival window; shown as a time range when known.
+  final int? arrivalMinutes;
+
   const QueueTicketScreen({
     super.key,
+    this.arrivalMinutes,
+    this.liveTicket = true,
     required this.ticketNumber,
     required this.queueNumber,
+    this.windowNumber,
+    this.windowCount,
+    this.scheduledAt,
     required this.facilityName,
     required this.idNumber,
     required this.createdAt,
@@ -26,18 +47,30 @@ class QueueTicketScreen extends StatelessWidget {
   });
 
   String get _formattedDate {
-    final date = createdAt;
+    final date = FacilityTime.wall(scheduledAt ?? createdAt);
     final day = date.day.toString().padLeft(2, '0');
     final month = date.month.toString().padLeft(2, '0');
     return '$day/$month/${date.year}';
   }
 
   String get _formattedTime {
-    final hour = createdAt.hour % 12 == 0 ? 12 : createdAt.hour % 12;
-    final minute = createdAt.minute.toString().padLeft(2, '0');
-    final period = createdAt.hour >= 12 ? 'PM' : 'AM';
+    final from = _clockOf(FacilityTime.wall(scheduledAt ?? createdAt));
+    final minutes = arrivalMinutes;
+    if (minutes == null || scheduledAt == null) return from;
+    final to = _clockOf(FacilityTime.wall(
+        scheduledAt!.add(Duration(minutes: minutes))));
+    return '$from – $to';
+  }
+
+  static String _clockOf(DateTime time) {
+    final hour = time.hour % 12 == 0 ? 12 : time.hour % 12;
+    final minute = time.minute.toString().padLeft(2, '0');
+    final period = time.hour >= 12 ? 'PM' : 'AM';
     return '$hour:$minute $period';
   }
+
+  String? get _facilityId =>
+      RegExp(r'facility=([^|]+)').firstMatch(qrPayload)?.group(1);
 
   String get _maskedId {
     if (idNumber.length <= 4) return idNumber;
@@ -47,34 +80,52 @@ class QueueTicketScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDemo = qrPayload.startsWith('DAWROK-DEMO|');
+    if (isDemo || !liveTicket) return _content(context,isDemo,'waiting');
+    return StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('bookings').doc(ticketNumber).snapshots(),
+      builder:(context,snapshot) {
+        final row = snapshot.data?.data();
+        if (row == null) return Scaffold(appBar:AppBar(),body:Center(child:
+          snapshot.hasError ? Text(tr('Unable to verify ticket status.')) : const CircularProgressIndicator()));
+        final status = row['status'] as String;
+        if (!['waiting','called'].contains(status)) {
+          return Scaffold(appBar:AppBar(title:Text(tr('Ticket'))),body:Center(
+            child:Text(tr('Ticket #$queueNumber · $status'))));
+        }
+        return _content(context,false,status,paid:['extra','priority'].contains(row['reward']));
+      });
+  }
+
+  Widget _content(BuildContext context,bool isDemo,String status,{bool paid=false}) {
+    final cardKey = GlobalKey();
     return Scaffold(
-      backgroundColor: const Color(0xFFF7FAFD),
+      backgroundColor: bg(Color(0xFFF7FAFD)),
       body: SafeArea(
         child: Column(
           children: [
             _buildHeader(context),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 20, 24),
                 child: Column(
                   children: [
                     const SizedBox(height: 12),
                     Container(
                       width: 76,
                       height: 76,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFE6F8F0),
+                      decoration: BoxDecoration(
+                        color: bg(Color(0xFFE6F8F0)),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.check_rounded,
-                        color: Color(0xFF12A875),
+                        color: fg(Color(0xFF12A875)),
                         size: 44,
                       ),
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      isDemo ? 'Demo ticket created' : 'Your ticket is ready!',
+                      tr(isDemo ? 'Demo ticket created' : 'Your ticket is ready!'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: _ticketDark,
@@ -84,33 +135,73 @@ class QueueTicketScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      isDemo ? 'TEST ONLY — no real reservation was created.' : 'Your queue reservation has been created.',
+                      tr(isDemo
+                          ? 'TEST ONLY — no real reservation was created.'
+                          : 'Your queue reservation has been created.'),
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
+                      style: TextStyle(
+                        color: fg(Colors.grey.shade600),
+                        fontSize: 14,
+                      ),
                     ),
                     const SizedBox(height: 24),
-                    _buildTicketCard(),
+                    RepaintBoundary(
+                      key: cardKey,
+                      child: ColoredBox(color: bg(Colors.white), child: _buildTicketCard()),
+                    ),
+                    if (!isDemo)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: SaveTicketButton(cardKey: cardKey, ticketNumber: ticketNumber),
+                      ),
+                    if (!isDemo && liveTicket && status == 'waiting') TextButton(onPressed: () async {
+                          final confirmed = await confirmAction(context,
+                            title: 'Cancel this booking?',
+                            message: scheduledAt != null &&
+                                    BookingCancellation.isLate({'slotStart': Timestamp.fromDate(scheduledAt!)}, ServerClock.estimate)
+                                ? (paid
+                                    ? 'Your arrival time is less than 15 minutes away. Cancelling now deducts 2 commitment points and the 100 reward points are not returned.'
+                                    : 'Your arrival time is less than 15 minutes away. Cancelling now deducts 2 commitment points.')
+                                : paid ? 'Your place will be released and 100 points returned.' : 'Your place will be released. No points will be deducted.',
+                            confirmLabel: 'Cancel booking',
+                            cancelLabel: 'Keep ticket',
+                            icon: Icons.event_busy_rounded,
+                            destructive: true);
+                          if(!confirmed || !context.mounted) return;
+                          try {
+                            await BookingCancellation.cancel(ticketNumber);
+                            if(context.mounted) await showSuccess(context, 'Booking cancelled successfully');
+                            if(context.mounted) Navigator.maybePop(context);
+                          } catch(e) {
+                            if(context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('$e'))));
+                          }
+                        },child:Text(tr('Cancel booking'))),
+
                     const SizedBox(height: 16),
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(15),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEAF7FF),
+                        color: bg(Color(0xFFEAF7FF)),
                         borderRadius: BorderRadius.circular(15),
-                        border: Border.all(color: const Color(0xFFB9E6FF)),
+                        border: Border.all(color: bd(Color(0xFFB9E6FF))),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.info_outline, color: _ticketPrimary, size: 21),
+                          Icon(
+                            Icons.info_outline,
+                            color: _ticketPrimary,
+                            size: 21,
+                          ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              isDemo
+                              tr(isDemo
                                   ? 'DEMO MODE: this QR is NOT valid for real check-in. Do not present it at a facility.'
-                                  : 'Keep this ticket and present the QR code at the facility when you arrive.',
-                              style: const TextStyle(
-                                color: Color(0xFF34445A),
+                                  : 'Keep this ticket and present the QR code at the facility when you arrive.'),
+                              style: TextStyle(
+                                color: fg(Color(0xFF34445A)),
                                 fontSize: 13,
                                 height: 1.45,
                               ),
@@ -124,7 +215,7 @@ class QueueTicketScreen extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 20, 18),
               child: SizedBox(
                 height: 54,
                 width: double.infinity,
@@ -138,14 +229,14 @@ class QueueTicketScreen extends StatelessWidget {
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _ticketPrimary,
-                    foregroundColor: Colors.white,
+                    foregroundColor: fg(Colors.white),
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(15),
                     ),
                   ),
-                  child: const Text(
-                    'Back to Home',
+                  child: Text(
+                    tr('Back to Home'),
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -159,16 +250,16 @@ class QueueTicketScreen extends StatelessWidget {
 
   Widget _buildHeader(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 5, 16, 5),
+      padding: const EdgeInsetsDirectional.fromSTEB(8, 5, 16, 5),
       child: Row(
         children: [
           IconButton(
             onPressed: () => Navigator.pop(context),
             icon: const Icon(Icons.arrow_back_ios_new, size: 20),
           ),
-          const Expanded(
+          Expanded(
             child: Text(
-              'Queue Ticket',
+              tr('Queue Ticket'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: _ticketPrimary,
@@ -178,14 +269,18 @@ class QueueTicketScreen extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'Copy ticket number',
+            tooltip: tr('Copy ticket number'),
             onPressed: () {
               Clipboard.setData(ClipboardData(text: ticketNumber));
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Ticket number copied')),
+                SnackBar(content: Text(tr('Ticket number copied'))),
               );
             },
-            icon: const Icon(Icons.copy_rounded, size: 19, color: _ticketPrimary),
+            icon: Icon(
+              Icons.copy_rounded,
+              size: 19,
+              color: _ticketPrimary,
+            ),
           ),
         ],
       ),
@@ -196,9 +291,9 @@ class QueueTicketScreen extends StatelessWidget {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: bg(Colors.white),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFE2EAF2)),
+        border: Border.all(color: bd(Color(0xFFE2EAF2))),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.035),
@@ -210,17 +305,26 @@ class QueueTicketScreen extends StatelessWidget {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+            padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 20, 18),
             child: Column(
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.apartment_rounded, color: _ticketPrimary, size: 23),
+                    FacilityLogo(
+                      facilityId: _facilityId,
+                      size: 30,
+                      radius: 8,
+                      fallback: Icon(
+                        Icons.apartment_rounded,
+                        color: _ticketPrimary,
+                        size: 23,
+                      ),
+                    ),
                     const SizedBox(width: 9),
                     Expanded(
                       child: Text(
-                        facilityName,
-                        style: const TextStyle(
+                        tr(facilityName),
+                        style: TextStyle(
                           color: _ticketDark,
                           fontSize: 17,
                           fontWeight: FontWeight.bold,
@@ -228,15 +332,18 @@ class QueueTicketScreen extends StatelessWidget {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8FBF3),
+                        color: bg(Color(0xFFE8FBF3)),
                         borderRadius: BorderRadius.circular(20),
                       ),
-                      child: const Text(
-                        'CONFIRMED',
+                      child: Text(
+                        tr('CONFIRMED'),
                         style: TextStyle(
-                          color: Color(0xFF13976D),
+                          color: fg(Color(0xFF13976D)),
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
                         ),
@@ -245,10 +352,10 @@ class QueueTicketScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 22),
-                const Text(
-                  'YOUR QUEUE NUMBER',
+                Text(
+                  tr('YOUR QUEUE NUMBER'),
                   style: TextStyle(
-                    color: Color(0xFF8290A3),
+                    color: fg(Color(0xFF8290A3)),
                     fontSize: 11,
                     letterSpacing: 1.1,
                     fontWeight: FontWeight.bold,
@@ -256,8 +363,10 @@ class QueueTicketScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  queueNumber.toString().padLeft(2, '0'),
-                  style: const TextStyle(
+                  tr(queueNumber > 0
+                      ? queueNumber.toString().padLeft(2, '0')
+                      : '—'),
+                  style: TextStyle(
                     color: _ticketPrimary,
                     fontSize: 58,
                     height: 1.1,
@@ -266,9 +375,9 @@ class QueueTicketScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  'Ticket $ticketNumber',
-                  style: const TextStyle(
-                    color: Color(0xFF66758B),
+                  tr('Ticket $ticketNumber${windowNumber == null ? '' : (windowNumber == 0 ? (windowCount == 0 ? ' · Direct service' : ' · Window assigned when called') : ' · Window $windowNumber')}'),
+                  style: TextStyle(
+                    color: fg(Color(0xFF66758B)),
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
@@ -278,30 +387,55 @@ class QueueTicketScreen extends StatelessWidget {
           ),
           _buildDashedDivider(),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+            padding: const EdgeInsetsDirectional.fromSTEB(20, 18, 20, 20),
             child: Column(
               children: [
                 Row(
                   children: [
-                    Expanded(child: _detailItem('DATE', _formattedDate, Icons.calendar_today_outlined)),
+                    Expanded(
+                      child: _detailItem(
+                        'DATE',
+                        _formattedDate,
+                        Icons.calendar_today_outlined,
+                      ),
+                    ),
                     const SizedBox(width: 12),
-                    Expanded(child: _detailItem('TIME', _formattedTime, Icons.access_time_rounded)),
+                    Expanded(
+                      child: _detailItem(
+                        'TIME',
+                        _formattedTime,
+                        Icons.access_time_rounded,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 17),
                 Row(
                   children: [
-                    Expanded(child: _detailItem('ESTIMATED WAIT', estimatedWaiting, Icons.hourglass_bottom_rounded)),
+                    Expanded(
+                      child: _detailItem(
+                        'ESTIMATED WAIT',
+                        estimatedWaiting,
+                        Icons.hourglass_bottom_rounded,
+                      ),
+                    ),
                     const SizedBox(width: 12),
-                    Expanded(child: _detailItem('ID NUMBER', _maskedId, Icons.badge_outlined)),
+                    Expanded(
+                      child: _detailItem(
+                        'ID NUMBER',
+                        _maskedId,
+                        Icons.badge_outlined,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 22),
                 Container(
                   padding: const EdgeInsets.all(13),
                   decoration: BoxDecoration(
+                    // QR codes stay dark-on-white so every scanner reads them.
                     color: Colors.white,
-                    border: Border.all(color: const Color(0xFFE6EDF4)),
+                    border: Border.all(color: bd(Color(0xFFE6EDF4))),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: QrImageView(
@@ -313,11 +447,11 @@ class QueueTicketScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 10),
-                const Text(
-                  'SCAN YOUR TICKET AT THE CENTER',
+                Text(
+                  tr('SCAN YOUR TICKET AT THE CENTER'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: Color(0xFF66758B),
+                    color: fg(Color(0xFF66758B)),
                     fontSize: 10,
                     letterSpacing: 0.8,
                     fontWeight: FontWeight.bold,
@@ -342,19 +476,19 @@ class QueueTicketScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                label,
-                style: const TextStyle(
-                  color: Color(0xFF94A0B1),
+                tr(label),
+                style: TextStyle(
+                  color: fg(Color(0xFF94A0B1)),
                   fontSize: 9,
                   fontWeight: FontWeight.bold,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
-                value,
+                tr(value),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   color: _ticketDark,
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -375,7 +509,11 @@ class QueueTicketScreen extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: List.generate(
             dashCount,
-            (_) => Container(width: 5, height: 1.5, color: const Color(0xFFDCE5EF)),
+            (_) => Container(
+              width: 5,
+              height: 1.5,
+              color: bg(Color(0xFFDCE5EF)),
+            ),
           ),
         );
       },

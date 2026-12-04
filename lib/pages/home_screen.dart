@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'citizen_bottom_nav.dart';
+import 'agent_chat_screen.dart';
 import '../services/profile_photo.dart';
 import '../services/booking_cancellation.dart';
 import '../services/facility_time.dart';
@@ -99,6 +100,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           : _welcomeError,
                       unread: events.hasData && events.data!.docs.isNotEmpty,
                       onScan: () => openFacilityScanner(context),
+                      onAssistant: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const AgentChatScreen(),
+                        ),
+                      ),
                       onSearch: () => Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -145,6 +152,9 @@ class CitizenHomeView extends StatelessWidget {
   final bool loading, unread;
   /// Opens the camera to scan a facility QR. Hidden when null.
   final VoidCallback? onScan;
+
+  /// Opens the booking assistant. Hidden when null.
+  final VoidCallback? onAssistant;
   final VoidCallback onSearch,
       onPoints,
       onNotifications,
@@ -169,6 +179,7 @@ class CitizenHomeView extends StatelessWidget {
     required this.onProfile,
     required this.onRetry,
     this.onScan,
+    this.onAssistant,
   });
   @override
   Widget build(BuildContext context) {
@@ -403,6 +414,54 @@ class CitizenHomeView extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (onAssistant != null) ...[
+                  const SizedBox(height: 14),
+                  InkWell(
+                    key: const ValueKey('open-assistant'),
+                    onTap: onAssistant,
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                      decoration: BoxDecoration(
+                        color: citizenBlue.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: citizenBlue.withValues(alpha: 0.35)),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: citizenBlue.withValues(alpha: 0.15),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(Icons.auto_awesome_rounded, color: citizenBlue, size: 21),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(tr('Ask the DAWROK assistant'),
+                                    style: TextStyle(color: citizenInk, fontSize: 15, fontWeight: FontWeight.w700)),
+                                const SizedBox(height: 2),
+                                Text(tr('Write what you need and it finds and books your turn'),
+                                    style: TextStyle(color: fg(const Color(0xFF66788F)), fontSize: 12.5)),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Directionality.of(context) == TextDirection.rtl
+                                ? Icons.chevron_left_rounded
+                                : Icons.chevron_right_rounded,
+                            color: citizenBlue,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Padding(
                   padding: EdgeInsetsDirectional.only(start: 10),

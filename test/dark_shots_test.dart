@@ -10,6 +10,8 @@ import 'package:first_project/pages/employee_login_screen.dart';
 import 'package:first_project/pages/facility_add_staff_screen.dart';
 import 'package:first_project/pages/facility_add_queue_sheet.dart';
 import 'package:first_project/pages/notification_tile.dart';
+import 'package:first_project/pages/agent_chat_screen.dart';
+import 'package:first_project/services/booking_agent.dart';
 import 'package:first_project/pages/facility_queues_screen.dart';
 import 'package:first_project/pages/facility_scan_store.dart';
 import 'package:first_project/pages/facility_search_screen.dart';
@@ -116,6 +118,17 @@ void main() {
     'add_staff': () => const FacilityAddStaffScreen(),
     'who_we_are': () => const WhoWeAreScreen(),
     'queue_sheet': () => const _OpenQueueSheet(),
+    'assistant': () {
+      final agent = BookingAgent(brain: _QuietBrain(), tools: _NoTools())
+        ..add(AgentEntry(AgentEntryKind.user, 'بدي دور خبز بكرا الصبح'))
+        ..add(AgentEntry(AgentEntryKind.agent,
+            'لقيت 3 مخابز، وأقربها مخبز العائلة. عنده مكان غدًا، وموعد وصولك المتوقع 8:10 – 8:25. اضغط تأكيد الحجز إذا ناسبك.'))
+        ..add(AgentEntry(AgentEntryKind.booking, '',
+            booking: const BookingProposal(facilityId: 'f', queueId: 'q',
+                facilityName: 'مخبز العائلة', service: 'خبز', dayOffset: 1,
+                dayLabel: 'غدًا', from: '08:10', to: '08:25')));
+      return AgentChatScreen(agent: agent);
+    },
     'notifications': () {
       final now = DateTime.now().toUtc();
       final rows = [
@@ -250,4 +263,26 @@ class _OpenQueueSheetState extends State<_OpenQueueSheet> {
 
   @override
   Widget build(BuildContext context) => const Scaffold();
+}
+
+
+class _QuietBrain implements AgentBrain {
+  @override
+  Future<AgentModelReply> send({String? text, List<AgentToolResult>? results}) async =>
+      const AgentModelReply(text: '');
+  @override
+  void reset() {}
+}
+
+class _NoTools implements AgentTools {
+  @override
+  Future<Map<String, Object?>> searchFacilities(String? query) async => {};
+  @override
+  Future<Map<String, Object?>> checkAvailability(String f, String q, int d) async => {};
+  @override
+  Future<(BookingProposal?, Map<String, Object?>)> proposeBooking(String f, String q, int d) async => (null, <String, Object?>{});
+  @override
+  Future<Map<String, Object?>> myTickets() async => {};
+  @override
+  Future<(CancelProposal?, Map<String, Object?>)> proposeCancel(String id) async => (null, <String, Object?>{});
 }

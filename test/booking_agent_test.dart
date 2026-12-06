@@ -152,7 +152,7 @@ void main() {
     expect(normalizeArabic('إستشارة'), 'استشاره');
   });
 
-  test('an App Check refusal asks for this device's code', () {
+  test('an App Check refusal asks for the device code', () {
     expect(BookingAgent.describeError(Exception('Firebase App Check token is invalid.')), contains('device code'));
   });
   test('device codes are version 4 UUIDs', () {

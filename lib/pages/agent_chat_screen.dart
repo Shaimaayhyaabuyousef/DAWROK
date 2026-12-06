@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:first_project/l10n/app_language.dart';
 import 'package:first_project/theme/app_theme.dart';
+import '../services/app_check_setup.dart';
 import '../services/booking_agent.dart';
 import '../services/booking_cancellation.dart';
 import '../services/booking_service.dart';
@@ -257,7 +259,12 @@ class _AgentChatScreenState extends State<AgentChatScreen> {
   Widget _entry(AgentEntry e) => switch (e.kind) {
     AgentEntryKind.user => _userBubble(e.text),
     AgentEntryKind.agent => _agentBubble(e.text),
-    AgentEntryKind.error => _agentBubble(tr(e.text), error: true),
+    AgentEntryKind.error => e.text == BookingAgent.appCheckMessage && AppCheckSetup.deviceCode != null
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _agentBubble(tr(e.text), error: true),
+            _deviceCode(AppCheckSetup.deviceCode!),
+          ])
+        : _agentBubble(tr(e.text), error: true),
     AgentEntryKind.booking => _bookingCard(e),
     AgentEntryKind.cancel => _cancelCard(e),
     AgentEntryKind.done => _doneCard(e),
@@ -279,6 +286,43 @@ class _AgentChatScreenState extends State<AgentChatScreen> {
             ).resolve(Directionality.of(context)),
           ),
           child: Text(text, style: TextStyle(fontSize: 14.5, color: _ink, height: 1.4)),
+        ),
+      );
+
+  Widget _deviceCode(String code) => Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 6, 8),
+          constraints: const BoxConstraints(maxWidth: 320),
+          decoration: BoxDecoration(color: _soft, borderRadius: BorderRadius.circular(14)),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr('Device code'), style: TextStyle(fontSize: 12, color: _muted)),
+                    const SizedBox(height: 2),
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: SelectableText(code,
+                          style: TextStyle(fontSize: 12.5, color: _ink, fontFamily: 'monospace')),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: code));
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(tr('Copied'))));
+                },
+                child: Text(tr('Copy')),
+              ),
+            ],
+          ),
         ),
       );
 

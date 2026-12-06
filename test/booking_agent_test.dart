@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import 'package:first_project/services/app_check_setup.dart';
 import 'package:first_project/services/booking_agent.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -149,7 +152,12 @@ void main() {
     expect(normalizeArabic('إستشارة'), 'استشاره');
   });
 
-  test('an App Check refusal says the assistant is not switched on', () {
-    expect(BookingAgent.describeError(Exception('Firebase App Check token is invalid.')), contains('not switched on'));
+  test('an App Check refusal asks for this device's code', () {
+    expect(BookingAgent.describeError(Exception('Firebase App Check token is invalid.')), contains('device code'));
+  });
+  test('device codes are version 4 UUIDs', () {
+    for (var i = 0; i < 50; i++) {
+      expect(AppCheckSetup.isUuid(AppCheckSetup.newUuid(Random(i))), isTrue);
+    }
   });
 }

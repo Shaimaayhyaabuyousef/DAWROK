@@ -233,11 +233,18 @@ class BookingAgent extends ChangeNotifier {
   }
 
   /// A message the citizen can act on, without technical details.
+  /// Shown when Firebase App Check has not accepted this device yet.
+  static const appCheckMessage =
+      'This device is not allowed to use the assistant yet. The project owner adds the device code below in Firebase App Check.';
+
   static String describeError(Object e) {
     final s = e.toString().toLowerCase();
     if (s.contains('quota') || s.contains('resource_exhausted') ||
         s.contains('429') || s.contains('rate')) {
       return 'The assistant is busy right now. Try again in a little while, or book from the facility page.';
+    }
+    if (s.contains('app check') || s.contains('appcheck')) {
+      return appCheckMessage;
     }
     if (s.contains('api has not been used') || s.contains('not enabled') ||
         s.contains('permission_denied') || s.contains('ai logic') ||

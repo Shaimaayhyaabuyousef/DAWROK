@@ -27,6 +27,7 @@ import 'facility_scan_screen.dart';
 import 'facility_search_screen.dart';
 import 'facility_staff_screen.dart';
 import 'home_screen.dart';
+import '../services/app_check_setup.dart';
 import 'login.dart';
 import 'onboarding.dart';
 import 'profile_screen.dart';
@@ -39,6 +40,7 @@ void main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  await AppCheckSetup.activate();
   await AppLanguage.load();
   await AppTheme.load();
   AppTheme.watchSystem();

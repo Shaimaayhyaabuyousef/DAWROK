@@ -264,6 +264,8 @@ const Map<String, String> arabicStrings = {
   'Write what you need and it finds and books your turn': 'اكتب ما تحتاجه، فيبحث ويحجز دورك',
   'Sorry, I could not finish this. Please try again in other words.': 'عذرًا، لم أستطع إكمال الطلب. جرّب بكلمات أخرى.',
   'The assistant is busy right now. Try again in a little while, or book from the facility page.': 'المساعد مشغول الآن. حاول بعد قليل، أو احجز من صفحة المنشأة.',
+  'This device is not allowed to use the assistant yet. The project owner adds the device code below in Firebase App Check.': 'هذا الجهاز غير مسموح له باستخدام المساعد بعد. يضيف صاحب المشروع رمز الجهاز التالي في Firebase App Check.',
+  'Device code': 'رمز الجهاز',
   'The assistant is not switched on yet. You can still book from the facility page.': 'المساعد غير مفعّل بعد. يمكنك الحجز من صفحة المنشأة.',
   'No connection. Check the internet and try again.': 'لا يوجد اتصال. تحقّق من الإنترنت وحاول مجددًا.',
   'Something went wrong. Please try again.': 'حدث خطأ. حاول مرة أخرى.',

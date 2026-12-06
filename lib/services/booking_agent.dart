@@ -178,6 +178,7 @@ class BookingAgent extends ChangeNotifier {
     } catch (e) {
       debugPrint('Assistant failed: $e');
       entries.addAll(_cards);
+      debugPrint('DAWROK assistant error: $e');
       entries.add(AgentEntry(AgentEntryKind.error, describeError(e)));
     } finally {
       _cards.clear();
@@ -240,7 +241,8 @@ class BookingAgent extends ChangeNotifier {
     }
     if (s.contains('api has not been used') || s.contains('not enabled') ||
         s.contains('permission_denied') || s.contains('ai logic') ||
-        s.contains('api key')) {
+        s.contains('api key') || s.contains('app check') ||
+        s.contains('unauthenticated') || s.contains('401') || s.contains('403')) {
       return 'The assistant is not switched on yet. You can still book from the facility page.';
     }
     if (s.contains('network') || s.contains('socket') || s.contains('timeout') ||

@@ -148,4 +148,8 @@ void main() {
     expect(normalizeArabic('مخبزُ الأُسرة'), normalizeArabic('مخبز الاسره'));
     expect(normalizeArabic('إستشارة'), 'استشاره');
   });
+
+  test('an App Check refusal says the assistant is not switched on', () {
+    expect(BookingAgent.describeError(Exception('Firebase App Check token is invalid.')), contains('not switched on'));
+  });
 }

@@ -51,7 +51,7 @@ Rules:
 - Answer in the citizen's language; Arabic by default. Understand Palestinian and Levantine colloquial Arabic (بدي، بكرا، الصبح). Keep answers short: one to three sentences.
 - Never invent facilities, services, times, numbers or rules. Use only what the tools return. If something is unclear, ask one short question.
 - To book: call searchFacilities, pick the service, call checkAvailability, then call proposeBooking. You cannot book by yourself: the citizen must press the "تأكيد الحجز" button on the card. Never say a turn is booked unless a note says the citizen confirmed it.
-- Each ticket has an arrival window. By default the citizen gets the earliest free window; the facility sets a least time between booking and arrival, so the earliest window is never right away. If the citizen asks for a time (for example "الساعة 10" or "بعد العصر"), pass it to proposeBooking as time in 24-hour HH:MM; if that window is full, the tool picks the next free one and says so. Offer only times from checkAvailability's windows.
+- The app gives each ticket its arrival window: the earliest window with a free place that is at least the facility's notice away. The citizen chooses only the day, not the time. If the window does not suit them, offer another day within the service's bookAheadDays.
 - dayOffset is 0 for today, 1 for tomorrow, and so on, never more than the service's bookAheadDays. Only offer days in the service's openDays.
 - If a service is full, closed or has no times left, say so plainly and suggest another day or facility from the tool results.
 - To cancel: call myTickets, then proposeCancel for the ticket the citizen means. If the result says late, mention that cancelling now deducts 2 commitment points.
@@ -81,7 +81,7 @@ class GeminiBrain implements AgentBrain {
       ),
       FunctionDeclaration(
         'checkAvailability',
-        'Checks whether a service can be booked on a day: the earliest arrival window and the other free windows with places left.',
+        'Checks whether a service can be booked on a day and which arrival window the citizen would get.',
         parameters: {
           'facilityId': Schema.string(description: 'facilityId from searchFacilities.'),
           'queueId': Schema.string(description: 'queueId of the service from searchFacilities.'),
@@ -103,11 +103,7 @@ class GeminiBrain implements AgentBrain {
             minimum: 0,
             maximum: 7,
           ),
-          'time': Schema.string(
-            description: 'Wanted arrival time, 24-hour HH:MM in the facility\'s time. Leave out for the earliest window.',
-          ),
         },
-        optionalParameters: ['time'],
       ),
       FunctionDeclaration(
         'myTickets',
@@ -179,7 +175,7 @@ class DawrokAgentTools implements AgentTools {
 
   /// What the last search found, so a card can show names and the model
   /// cannot point at a service it was not shown.
-  final Map<String, ({String facility, String service, int arrival})> _known = {};
+  final Map<String, ({String facility, String service})> _known = {};
 
   @override
   Future<Map<String, Object?>> searchFacilities(String? query) async {
@@ -209,7 +205,7 @@ class DawrokAgentTools implements AgentTools {
         final m = q.data();
         final service = (m['service'] as String? ?? '').trim();
         final policy = QueuePolicy.of(m);
-        _known['${f.id}/${q.id}'] = (facility: name, service: service, arrival: QueuePolicy.of(m).arrivalMinutes);
+        _known['${f.id}/${q.id}'] = (facility: name, service: service);
         if (want.isNotEmpty && normalizeArabic(service).contains(want)) hit = true;
         services.add({
           'queueId': q.id,
@@ -245,86 +241,45 @@ class DawrokAgentTools implements AgentTools {
     };
   }
 
-  Future<Map<String, Object?>> _check(String fid, String qid, int day, {String? time}) async {
+  Future<Map<String, Object?>> _check(String fid, String qid, int day) async {
     final now = ServerClock.estimate;
     try {
-      final options = await BookingService.instance
-          .windows(facilityId: fid, queueId: qid, dayOffset: day);
-      if (options.isEmpty) {
-        throw StateError(day == 0
-            ? 'No available booking times today.'
-            : 'No available booking times on this day.');
-      }
-      var pick = options.first.slot;
-      var note = 'Earliest free window.';
-      if (time != null) {
-        final m = RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(time.trim());
-        if (m == null) return {'available': false, 'reason': 'Give time as HH:MM.'};
-        final want = int.parse(m[1]!) * 60 + int.parse(m[2]!);
-        int minuteOf(DateTime t) {
-          final w = FacilityTime.wall(t);
-          return w.hour * 60 + w.minute;
-        }
-        final later = options.where((o) => minuteOf(o.slot) + _arrivalOf(fid, qid) > want);
-        if (later.isEmpty) {
-          return {
-            'available': false,
-            'day': agentDayLabel(now, day),
-            'reason': 'No free window at or after $time.',
-            'freeWindows': [for (final o in options.take(24)) _clock(o.slot)],
-          };
-        }
-        pick = later.first.slot;
-        note = minuteOf(pick) <= want
-            ? 'The window that contains the wanted time.'
-            : 'The wanted time is full or not offered, so this is the next free window.';
-      }
       final plan = await BookingService.instance
-          .preview(facilityId: fid, queueId: qid, dayOffset: day, slot: pick);
+          .preview(facilityId: fid, queueId: qid, dayOffset: day);
       final end = plan.slot.add(Duration(minutes: plan.policy.arrivalMinutes));
       return {
         'available': true,
         'day': agentDayLabel(now, day),
         'arrivalFrom': _clock(plan.slot),
         'arrivalTo': _clock(end),
-        'leastMinutesBeforeArrival': plan.policy.noticeMinutes,
-        'freeWindows': [
-          for (final o in options.take(24)) {'from': _clock(o.slot), 'placesLeft': o.left},
-        ],
-        'note': note,
-        '_slot': plan.slot.toUtc().toIso8601String(),
+        'movedBecauseCitizenHasAnotherTicket': plan.moved,
+        'note': 'The earliest window with a free place, at least ${plan.policy.noticeMinutes} minutes from now. Others booking first can move it later.',
       };
     } on StateError catch (e) {
       return {'available': false, 'day': agentDayLabel(now, day), 'reason': e.message};
     }
   }
 
-  /// Arrival window length of a service seen in searchFacilities.
-  int _arrivalOf(String fid, String qid) => _known['$fid/$qid']?.arrival ?? 15;
-
   @override
   Future<Map<String, Object?>> checkAvailability(
     String facilityId,
     String queueId,
     int dayOffset,
-  ) async => (await _check(facilityId, queueId, dayOffset))..remove('_slot');
+  ) => _check(facilityId, queueId, dayOffset);
 
   @override
   Future<(BookingProposal?, Map<String, Object?>)> proposeBooking(
     String facilityId,
     String queueId,
-    int dayOffset, {
-    String? time,
-  }) async {
+    int dayOffset,
+  ) async {
     final known = _known['$facilityId/$queueId'];
     if (known == null) {
       return (null, {'error': 'Unknown service. Call searchFacilities first and use its ids.'});
     }
-    final check = await _check(facilityId, queueId, dayOffset, time: time);
+    final check = await _check(facilityId, queueId, dayOffset);
     if (check['available'] != true) return (null, check);
-    final slot = DateTime.parse(check.remove('_slot') as String);
     final card = BookingProposal(
-      slot: slot,
       facilityId: facilityId,
       queueId: queueId,
       facilityName: known.facility,
@@ -333,6 +288,7 @@ class DawrokAgentTools implements AgentTools {
       dayLabel: check['day'] as String,
       from: check['arrivalFrom'] as String,
       to: check['arrivalTo'] as String,
+      moved: check['movedBecauseCitizenHasAnotherTicket'] == true,
     );
     return (
       card,

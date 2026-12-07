@@ -25,9 +25,6 @@ const Map<String, String> arabicStrings = {
   'BOOKED AT': 'وقت الحجز',
   'Least time before arrival': 'أقل مدة قبل الوصول',
   'The earliest arrival time is at least this long after booking, so citizens have time to get here.': 'يكون أقرب موعد وصول بعد هذه المدة على الأقل من وقت الحجز، ليتمكن المواطن من الوصول.',
-  'When will you arrive?': 'متى ستصل؟',
-  'Earliest time': 'أقرب موعد',
-  'Choose another time': 'اختيار وقت آخر',
   'That time is no longer available. Choose another time.': 'هذا الوقت لم يعد متاحًا. اختر وقتًا آخر.',
   'Stopped for today': 'أُوقف اليوم',
   'Not open for booking yet': 'الحجز لم يُفتح بعد',
@@ -910,9 +907,6 @@ const Map<String, String> arabicStrings = {
 /// final English text; \$1, \$2 receive the captured (translated) values.
 /// Ticket IDs are wrapped in left-to-right isolates so '#' stays attached.
 const Map<String, String> arabicPatterns = {
-  r'(.+) · The earliest time is at least (\d+) minutes from now\.': '\$1 · أقرب موعد بعد \$2 دقيقة على الأقل من الآن.',
-  r'(\d+) times available': 'عدد المواعيد المتاحة: \$1',
-  r'(\d+) left': 'متبقي \$1',
   r'(\d+) min': '\$1 د',
   r'(\d+) h': '\$1 س',
   r'Ticket (\d+) booked in (.+)': 'حُجزت التذكرة \$1 في \$2',

@@ -9,7 +9,6 @@ import '../services/booking_service.dart';
 import '../services/queue_policy.dart';
 import '../services/booking_waitlist.dart';
 import '../services/facility_time.dart';
-import 'arrival_time_sheet.dart';
 import 'citizen_booking_controls.dart';
 import 'citizen_ui.dart';
 import 'queue_ticket_screen.dart';
@@ -320,42 +319,42 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
     final fid = widget.facilityId;
     if (_busy.value || fid == null) return;
     final offset = _day.value;
-    // The citizen chooses when to arrive: the earliest time or a later one.
-    DateTime? slot;
+    // The app gives the arrival time: the earliest window with a place that
+    // is at least the facility's notice away. The citizen only picks the day.
+    String message = 'Do you want to book a turn at ${widget.name}?';
     try {
-      _busy.value = true;
-      final options = await BookingService.instance.windows(
-        facilityId: fid, queueId: queueId, dayOffset: offset, extra: reward == 'extra',
+      final plan = await BookingService.instance.preview(
+        facilityId: fid, queueId: queueId, dayOffset: offset,
       );
-      if (options.isEmpty) {
-        throw StateError(offset == 0
-            ? 'No available booking times today.'
-            : 'No available booking times on this day.');
-      }
-      final queue = await FirebaseFirestore.instance
-          .doc('facilities/$fid/queues/$queueId').get();
-      final policy = QueuePolicy.of(queue.data());
-      if (!mounted) return;
-      _busy.value = false;
-      slot = await showArrivalTimeSheet(
-        context,
-        options: options,
-        arrivalMinutes: policy.arrivalMinutes,
-        noticeMinutes: policy.noticeMinutes,
-        dayLabel: offset <= 1 ? _dayLabel(offset) : _localDay(offset),
-      );
-    } catch (e) {
-      _busy.value = false;
+      final from = FacilityTime.wall(plan.slot);
+      final to = FacilityTime.wall(
+          plan.slot.add(Duration(minutes: plan.policy.arrivalMinutes)));
+      String clock(DateTime t) => _clock(t.hour * 60 + t.minute);
+      final day = offset <= 1 ? tr(_dayLabel(offset)) : _localDay(offset);
+      final when = '$day ${clock(from)} – ${clock(to)}';
+      message = plan.moved
+          ? 'You already have a ticket at that time, so your arrival time will be $when.'
+          : 'Your expected arrival time: $when.';
+    } on StateError catch (e) {
       _showError(e);
       return;
+    } catch (_) {
+      // Without a preview the booking itself still decides the time.
     }
-    if (slot == null || !mounted) return;
+    if (!mounted) return;
+    final sure = await confirmAction(
+      context,
+      title: 'Confirm booking?',
+      message: message,
+      confirmLabel: 'Confirm',
+      icon: Icons.event_available_rounded,
+    );
+    if (!sure || !mounted) return;
     _busy.value = true;
     _requestQueue = queueId;
     try {
       final receipt = await BookingService.instance.reserve(
         facilityId: fid, queueId: queueId, reward: reward, dayOffset: offset,
-        slot: slot,
       );
       unawaited(BookingWaitlist.leave(fid, queueId, receipt.dayKey));
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;

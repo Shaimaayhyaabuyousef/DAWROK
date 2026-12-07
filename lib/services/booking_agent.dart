@@ -41,11 +41,7 @@ class BookingProposal {
   final int dayOffset;
   final String dayLabel, from, to;
   final bool moved;
-
-  /// The arrival window the citizen asked for; null books the earliest.
-  final DateTime? slot;
   const BookingProposal({
-    this.slot,
     required this.facilityId,
     required this.queueId,
     required this.facilityName,
@@ -84,9 +80,8 @@ abstract class AgentTools {
   Future<(BookingProposal?, Map<String, Object?>)> proposeBooking(
     String facilityId,
     String queueId,
-    int dayOffset, {
-    String? time,
-  });
+    int dayOffset,
+  );
   Future<Map<String, Object?>> myTickets();
   Future<(CancelProposal?, Map<String, Object?>)> proposeCancel(String ticketId);
 }
@@ -212,10 +207,8 @@ class BookingAgent extends ChangeNotifier {
           return await tools.checkAvailability(
               str('facilityId'), str('queueId'), day());
         case 'proposeBooking':
-          final wanted = str('time');
           final (card, result) = await tools.proposeBooking(
-              str('facilityId'), str('queueId'), day(),
-              time: wanted.isEmpty ? null : wanted);
+              str('facilityId'), str('queueId'), day());
           if (card != null) {
             // One proposal at a time: a newer one replaces the last.
             _cards.removeWhere((e) => e.kind == AgentEntryKind.booking);

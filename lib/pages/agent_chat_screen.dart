@@ -125,7 +125,6 @@ class _AgentChatScreenState extends State<AgentChatScreen> {
         facilityId: p.facilityId,
         queueId: p.queueId,
         dayOffset: p.dayOffset,
-        slot: p.slot,
       );
       unawaited(BookingWaitlist.leave(p.facilityId, p.queueId, receipt.dayKey));
       await BookingService.instance

@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_ai/firebase_ai.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../pages/queue_booking.dart';
 import 'booking_agent.dart';
@@ -11,7 +14,23 @@ import 'queue_schedule.dart';
 import 'server_clock.dart';
 
 /// Stable Gemini model on the no-cost Gemini Developer API tier.
-const agentModelName = 'gemini-3.8-flash';
+/// Models the assistant tries in order. Each has its own free daily quota,
+/// so when one is busy or used up the next answers instead.
+const agentModels = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+
+/// The first choice, shown in documentation and tests.
+const agentModelName = 'gemini-4-hydrogen';
+
+/// Whether [e] means this model cannot answer right now (busy, out of quota
+/// or not offered), so the next model should be tried.
+bool modelUnavailable(Object e) {
+  if (e is TimeoutException) return true;
+  final s = '$e'.toLowerCase();
+  return s.contains('overloaded') || s.contains('503') || s.contains('unavailable') ||
+      s.contains('429') || s.contains('resource_exhausted') || s.contains('quota') ||
+      s.contains('rate limit') || s.contains('404') || s.contains('not found') ||
+      s.contains('not supported');
+}
 
 const _weekdaysAr = ['الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
 
@@ -120,16 +139,19 @@ class GeminiBrain implements AgentBrain {
     ]),
   ];
 
-  ChatSession _session() {
+  /// Which of [agentModels] is answering now.
+  int _index = 0;
+
+  ChatSession _session([List<Content>? history]) {
     final chat = _chat;
     if (chat != null) return chat;
     final model = _model = FirebaseAI.googleAI().generativeModel(
-      model: agentModelName,
+      model: agentModels[_index],
       systemInstruction: Content.system(agentInstruction(ServerClock.estimate)),
       tools: _tools,
       generationConfig: GenerationConfig(temperature: 0.2),
     );
-    return _chat = model.startChat();
+    return _chat = model.startChat(history: history);
   }
 
   @override
@@ -137,16 +159,30 @@ class GeminiBrain implements AgentBrain {
     String? text,
     List<AgentToolResult>? results,
   }) async {
-    final chat = _session();
     final message = text != null
         ? Content.text(text)
         : Content.functionResponses([
             for (final r in results ?? const <AgentToolResult>[])
               FunctionResponse(r.name, r.response, id: r.id),
           ]);
-    final response = await chat
-        .sendMessage(message)
-        .timeout(const Duration(seconds: 45));
+    late GenerateContentResponse response;
+    for (;;) {
+      final chat = _session();
+      try {
+        response = await chat
+            .sendMessage(message)
+            .timeout(const Duration(seconds: 45));
+        break;
+      } catch (e) {
+        if (!modelUnavailable(e) || _index >= agentModels.length - 1) rethrow;
+        // Keep the conversation and ask the next model.
+        final history = chat.history.toList();
+        debugPrint('DAWROK assistant: ${agentModels[_index]} unavailable ($e); trying ${agentModels[_index + 1]}');
+        _index++;
+        _chat = null;
+        _session(history);
+      }
+    }
     String? words;
     try {
       words = response.text;
@@ -165,6 +201,7 @@ class GeminiBrain implements AgentBrain {
   void reset() {
     _chat = null;
     _model = null;
+    _index = 0;
   }
 }
 

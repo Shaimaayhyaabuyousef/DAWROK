@@ -245,7 +245,8 @@ class BookingAgent extends ChangeNotifier {
   static String describeError(Object e) {
     final s = e.toString().toLowerCase();
     if (s.contains('quota') || s.contains('resource_exhausted') ||
-        s.contains('429') || s.contains('rate')) {
+        s.contains('429') || s.contains('rate') || s.contains('overloaded') ||
+        s.contains('503')) {
       return 'The assistant is busy right now. Try again in a little while, or book from the facility page.';
     }
     if (s.contains('app check') || s.contains('appcheck') ||

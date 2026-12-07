@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:first_project/services/app_check_setup.dart';
 import 'package:first_project/services/booking_agent.dart';
+import 'package:first_project/services/dawrok_agent.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Answers from a script, and remembers what the app sent.
@@ -159,5 +160,13 @@ void main() {
     for (var i = 0; i < 50; i++) {
       expect(AppCheckSetup.isUuid(AppCheckSetup.newUuid(Random(i))), isTrue);
     }
+  });
+
+  test('a busy or used-up model hands over to the next one', () {
+    expect(agentModels.first, 'gemini-4-hydrogen');
+    expect(modelUnavailable(Exception('Gemini Developer API is overloaded. Please try again later.')), isTrue);
+    expect(modelUnavailable(Exception('RESOURCE_EXHAUSTED: quota')), isTrue);
+    expect(modelUnavailable(Exception('Firebase App Check token is invalid.')), isFalse);
+    expect(BookingAgent.describeError(Exception('Gemini Developer API is overloaded.')), contains('busy'));
   });
 }

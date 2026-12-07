@@ -101,11 +101,15 @@ class AgentEntry {
   /// A card stops offering its buttons once used.
   bool used;
 
+  /// For errors while testing (debug builds): what actually failed.
+  final String? detail;
+
   AgentEntry(
     this.kind,
     this.text, {
     this.booking,
     this.cancel,
+    this.detail,
     this.ticketId,
     this.used = false,
   });
@@ -179,7 +183,8 @@ class BookingAgent extends ChangeNotifier {
       debugPrint('Assistant failed: $e');
       entries.addAll(_cards);
       debugPrint('DAWROK assistant error: $e');
-      entries.add(AgentEntry(AgentEntryKind.error, describeError(e)));
+      entries.add(AgentEntry(AgentEntryKind.error, describeError(e),
+          detail: kDebugMode ? '$e' : null));
     } finally {
       _cards.clear();
       busy = false;
@@ -243,7 +248,8 @@ class BookingAgent extends ChangeNotifier {
         s.contains('429') || s.contains('rate')) {
       return 'The assistant is busy right now. Try again in a little while, or book from the facility page.';
     }
-    if (s.contains('app check') || s.contains('appcheck')) {
+    if (s.contains('app check') || s.contains('appcheck') ||
+        s.contains('app_check') || s.contains('attestation')) {
       return appCheckMessage;
     }
     if (s.contains('api has not been used') || s.contains('not enabled') ||

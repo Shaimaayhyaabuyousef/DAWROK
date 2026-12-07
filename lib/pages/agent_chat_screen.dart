@@ -259,12 +259,22 @@ class _AgentChatScreenState extends State<AgentChatScreen> {
   Widget _entry(AgentEntry e) => switch (e.kind) {
     AgentEntryKind.user => _userBubble(e.text),
     AgentEntryKind.agent => _agentBubble(e.text),
-    AgentEntryKind.error => e.text == BookingAgent.appCheckMessage && AppCheckSetup.deviceCode != null
-        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _agentBubble(tr(e.text), error: true),
-            _deviceCode(AppCheckSetup.deviceCode!),
-          ])
-        : _agentBubble(tr(e.text), error: true),
+    AgentEntryKind.error => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _agentBubble(tr(e.text), error: true),
+        if (e.detail != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: SelectableText(
+                e.detail!.length > 400 ? '${e.detail!.substring(0, 400)}…' : e.detail!,
+                style: TextStyle(fontSize: 11, color: _muted, fontFamily: 'monospace'),
+              ),
+            ),
+          ),
+        if (e.text == BookingAgent.appCheckMessage && AppCheckSetup.deviceCode != null)
+          _deviceCode(AppCheckSetup.deviceCode!),
+      ]),
     AgentEntryKind.booking => _bookingCard(e),
     AgentEntryKind.cancel => _cancelCard(e),
     AgentEntryKind.done => _doneCard(e),

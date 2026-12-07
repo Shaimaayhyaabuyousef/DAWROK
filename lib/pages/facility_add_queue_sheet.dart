@@ -528,7 +528,11 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
                   key: ValueKey('day-$d'),
                   label: Text(tr(names[d]!)),
                   selected: _days.contains(d),
-                  showCheckmark: false,
+                  // A chosen day must be obvious: filled blue with a tick.
+                  showCheckmark: true,
+                  checkmarkColor: _blue,
+                  selectedColor: _blue.withValues(alpha: 0.16),
+                  side: BorderSide(color: _days.contains(d) ? _blue : _border),
                   onSelected: (on) => setState(() {
                     if (on) {
                       _days.add(d);

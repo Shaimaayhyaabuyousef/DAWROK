@@ -67,7 +67,7 @@ class QueueTicketScreen extends StatelessWidget {
   String get _bookedAt {
     final w = FacilityTime.wall(createdAt);
     final day = '${w.day.toString().padLeft(2, '0')}/${w.month.toString().padLeft(2, '0')}';
-    return '$day · ${_clockOf(w)}';
+    return '$day · ${tr(_clockOf(w))}';
   }
 
   static String _clockOf(DateTime time) {

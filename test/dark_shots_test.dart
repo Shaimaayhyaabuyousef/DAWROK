@@ -26,6 +26,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:first_project/pages/arrival_time_sheet.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _Reports implements ReportRepository {
@@ -118,6 +119,7 @@ void main() {
     'add_staff': () => const FacilityAddStaffScreen(),
     'who_we_are': () => const WhoWeAreScreen(),
     'queue_sheet': () => const _OpenQueueSheet(),
+    'arrival_sheet': () => const _OpenArrivalSheet(),
     'assistant': () {
       final agent = BookingAgent(brain: _QuietBrain(), tools: _NoTools())
         ..add(AgentEntry(AgentEntryKind.user, 'بدي دور خبز بكرا الصبح'))
@@ -216,6 +218,12 @@ void main() {
         for (var i = 0; i < 6; i++) {
           await tester.pump(const Duration(milliseconds: 200));
         }
+        if (entry.key == 'arrival_sheet') {
+          await tester.tap(find.text('اختيار وقت آخر'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.textContaining('06:15').first);
+          await tester.pumpAndSettle();
+        }
         if (entry.key == 'queue_sheet') {
           await tester.drag(
             find.byType(SingleChildScrollView).last,
@@ -266,6 +274,35 @@ class _OpenQueueSheetState extends State<_OpenQueueSheet> {
 }
 
 
+class _OpenArrivalSheet extends StatefulWidget {
+  const _OpenArrivalSheet();
+  @override
+  State<_OpenArrivalSheet> createState() => _OpenArrivalSheetState();
+}
+
+class _OpenArrivalSheetState extends State<_OpenArrivalSheet> {
+  @override
+  void initState() {
+    super.initState();
+    final start = DateTime.utc(2026, 11, 18, 14, 45);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => showArrivalTimeSheet(
+        context,
+        options: [
+          for (var i = 0; i < 12; i++)
+            (slot: start.add(Duration(minutes: 15 * i)), left: [3, 2, 3, 1, 3, 3, 2, 3, 3, 1, 2, 3][i]),
+        ],
+        arrivalMinutes: 15,
+        noticeMinutes: 30,
+        dayLabel: 'Today',
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold();
+}
+
 class _QuietBrain implements AgentBrain {
   @override
   Future<AgentModelReply> send({String? text, List<AgentToolResult>? results}) async =>
@@ -280,7 +317,7 @@ class _NoTools implements AgentTools {
   @override
   Future<Map<String, Object?>> checkAvailability(String f, String q, int d) async => {};
   @override
-  Future<(BookingProposal?, Map<String, Object?>)> proposeBooking(String f, String q, int d) async => (null, <String, Object?>{});
+  Future<(BookingProposal?, Map<String, Object?>)> proposeBooking(String f, String q, int d, {String? time}) async => (null, <String, Object?>{});
   @override
   Future<Map<String, Object?>> myTickets() async => {};
   @override

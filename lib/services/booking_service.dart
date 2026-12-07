@@ -41,6 +41,9 @@ class BookingReceipt {
   });
 }
 
+/// One arrival window a citizen can still choose, with the places left in it.
+typedef WindowOption = ({DateTime slot, int left});
+
 /// Where a new ticket would go, worked out from the queue, its day counter
 /// and the citizen's own tickets that day.
 class SlotPlan {
@@ -50,9 +53,70 @@ class SlotPlan {
   final QueuePolicy policy;
   const SlotPlan(this.slot, this.dayKey, this.moved, this.policy);
 
+  /// A small margin over the facility's notice, so a window offered on the
+  /// phone is still far enough ahead when the server checks it.
+  static const margin = Duration(minutes: 1);
+
+  static String _none(int dayOffset) => dayOffset == 0
+      ? 'No available booking times today.'
+      : 'No available booking times on this day.';
+
+  /// The day's windows that start at least the facility's notice from [now].
+  static List<DateTime> _ahead(Map<String, dynamic> queue, DateTime now, int dayOffset) {
+    final policy = QueuePolicy.of(queue);
+    if (dayOffset < 0 || dayOffset > policy.bookAheadDays) {
+      throw StateError('Booking that day is not available for this service.');
+    }
+    final day = dayOffset == 0 ? now : QueueSchedule.dayFrom(now, dayOffset);
+    if (!policy.opensOn(QueueSchedule.weekday(day))) {
+      throw StateError('This service is closed on that day.');
+    }
+    final start = (queue['startsAtMinutes'] as num?)?.toInt() ?? 0;
+    final end = (queue['endsAtMinutes'] as num?)?.toInt() ?? 0;
+    final earliest = now.add(Duration(minutes: policy.noticeMinutes)).add(margin);
+    return QueueSchedule.windows(start, end, day, policy.arrivalMinutes)
+        .where((t) => !t.isBefore(earliest))
+        .toList();
+  }
+
+  /// Places per window for this queue on that day.
+  static int perWindow(Map<String, dynamic> queue, DateTime now, int dayOffset) {
+    final policy = QueuePolicy.of(queue);
+    final day = dayOffset == 0 ? now : QueueSchedule.dayFrom(now, dayOffset);
+    final all = QueueSchedule.windows(
+      (queue['startsAtMinutes'] as num?)?.toInt() ?? 0,
+      (queue['endsAtMinutes'] as num?)?.toInt() ?? 0,
+      day,
+      policy.arrivalMinutes,
+    );
+    return QueueSchedule.perWindow((queue['capacity'] as num?)?.toInt() ?? 0, all.length);
+  }
+
+  /// The windows the citizen may still choose, earliest first. An extra
+  /// (reward) place is not limited per window.
+  static List<WindowOption> options({
+    required Map<String, dynamic> queue,
+    required DateTime now,
+    required int dayOffset,
+    Map<String, dynamic>? daily,
+    Set<String> heldSlots = const {},
+    String Function(DateTime)? slotKey,
+    bool extra = false,
+  }) {
+    final key = slotKey ?? _utcKey;
+    final per = perWindow(queue, now, dayOffset);
+    final used = Map<String, dynamic>.from((daily?['slots'] as Map?) ?? const {});
+    return [
+      for (final t in _ahead(queue, now, dayOffset))
+        if (!heldSlots.contains(key(t)))
+          (slot: t, left: extra ? 1 : per - ((used[key(t)] as num?)?.toInt() ?? 0)),
+    ].where((o) => o.left > 0).toList();
+  }
+
   /// Throws a [StateError] with a message for the citizen when there is no
   /// place. [daily] may be null before reading the day counter: then only the
-  /// day is worked out.
+  /// day is worked out. [wanted] is a window the citizen chose; without it
+  /// the earliest free window is used.
   static SlotPlan plan({
     required Map<String, dynamic> queue,
     required DateTime now,
@@ -60,52 +124,36 @@ class SlotPlan {
     Map<String, dynamic>? daily,
     Set<String> heldSlots = const {},
     String Function(DateTime)? slotKey,
+    DateTime? wanted,
+    bool extra = false,
   }) {
     final policy = QueuePolicy.of(queue);
-    if (dayOffset < 0 || dayOffset > policy.bookAheadDays) {
-      throw StateError('Booking that day is not available for this service.');
-    }
-    final day = dayOffset == 0 ? null : QueueSchedule.dayFrom(now, dayOffset);
-    if (!policy.opensOn(QueueSchedule.weekday(day ?? now))) {
-      throw StateError('This service is closed on that day.');
-    }
-    final start = (queue['startsAtMinutes'] as num?)?.toInt() ?? 0;
-    final end = (queue['endsAtMinutes'] as num?)?.toInt() ?? 0;
-    final capacity = (queue['capacity'] as num?)?.toInt() ?? 0;
-    final arrival = policy.arrivalMinutes;
-    final none = dayOffset == 0
-        ? 'No available booking times today.'
-        : 'No available booking times on this day.';
-    final first = QueueSchedule.nextBooking(
-      start: start, end: end, capacity: capacity, reserved: 0,
-      now: now, arrival: arrival, day: day,
+    final ahead = _ahead(queue, now, dayOffset);
+    if (ahead.isEmpty) throw StateError(_none(dayOffset));
+    final dayKey = QueueSchedule.dayKey(ahead.first);
+    if (daily == null) return SlotPlan(wanted ?? ahead.first, dayKey, false, policy);
+    final key = slotKey ?? _utcKey;
+    final free = options(
+      queue: queue, now: now, dayOffset: dayOffset, daily: daily,
+      slotKey: key, extra: extra,
     );
-    if (first == null) throw StateError(none);
-    final dayKey = QueueSchedule.dayKey(first);
-    if (daily == null) return SlotPlan(first, dayKey, false, policy);
-    final occupied = ((daily['reserved'] as num?)?.toInt() ?? 0) -
-        ((daily['cancelled'] as num?)?.toInt() ?? 0);
-    var slot = QueueSchedule.nextBooking(
-      start: start, end: end, capacity: capacity, reserved: occupied,
-      now: now, arrival: arrival, day: day,
-    )!;
-    final lastSlot = (daily['lastSlotStart'] as Timestamp?)?.toDate();
-    if (lastSlot != null && lastSlot.isAfter(slot)) slot = lastSlot;
+    if (wanted != null) {
+      final match = free.where((o) => o.slot.isAtSameMomentAs(wanted));
+      if (heldSlots.contains(key(wanted))) {
+        throw StateError('You already have a ticket for this time slot.');
+      }
+      if (match.isEmpty) {
+        throw StateError('That time is no longer available. Choose another time.');
+      }
+      return SlotPlan(wanted, dayKey, false, policy);
+    }
+    if (free.isEmpty) throw StateError(_none(dayOffset));
     // A citizen may hold several tickets in a day (different services or
     // facilities) but never two in the same arrival window: move this ticket
     // to the citizen's next free window instead, and say so.
-    var moved = false;
-    final key = slotKey ?? _utcKey;
-    while (heldSlots.contains(key(slot))) {
-      slot = slot.add(Duration(minutes: arrival));
-      moved = true;
-    }
-    final wall = FacilityTime.wall(slot);
-    if (QueueSchedule.dayKey(slot) != dayKey ||
-        wall.hour * 60 + wall.minute + arrival > end) {
-      throw StateError(none);
-    }
-    return SlotPlan(slot, dayKey, moved, policy);
+    final mine = free.where((o) => !heldSlots.contains(key(o.slot)));
+    if (mine.isEmpty) throw StateError(_none(dayOffset));
+    return SlotPlan(mine.first.slot, dayKey, mine.first.slot != free.first.slot, policy);
   }
 
   static String _utcKey(DateTime slot) {
@@ -177,7 +225,41 @@ class BookingService {
     required String facilityId,
     required String queueId,
     int dayOffset = 0,
+    DateTime? slot,
   }) async {
+    final found = await _lookup(facilityId, queueId, dayOffset);
+    return SlotPlan.plan(
+      queue: found.queue,
+      now: found.now,
+      dayOffset: dayOffset,
+      daily: found.daily,
+      heldSlots: found.held,
+      slotKey: _slotKey,
+      wanted: slot,
+    );
+  }
+
+  /// The arrival windows the citizen can still choose on that day.
+  Future<List<WindowOption>> windows({
+    required String facilityId,
+    required String queueId,
+    int dayOffset = 0,
+    bool extra = false,
+  }) async {
+    final found = await _lookup(facilityId, queueId, dayOffset);
+    return SlotPlan.options(
+      queue: found.queue,
+      now: found.now,
+      dayOffset: dayOffset,
+      daily: found.daily,
+      heldSlots: found.held,
+      slotKey: _slotKey,
+      extra: extra,
+    );
+  }
+
+  Future<({Map<String, dynamic> queue, DateTime now, Map<String, dynamic> daily, Set<String> held})>
+      _lookup(String facilityId, String queueId, int dayOffset) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) throw StateError('Sign in as a citizen to book.');
     final queueRef = db
@@ -202,14 +284,7 @@ class BookingService {
           .map((k) => k.toString())
           .toSet();
     } catch (_) {}
-    return SlotPlan.plan(
-      queue: q,
-      now: now,
-      dayOffset: dayOffset,
-      daily: daily.data() ?? const {},
-      heldSlots: held,
-      slotKey: _slotKey,
-    );
+    return (queue: q, now: now, daily: daily.data() ?? const <String, dynamic>{}, held: held);
   }
 
   Future<BookingReceipt> reserve({
@@ -217,6 +292,7 @@ class BookingService {
     required String queueId,
     String reward = 'none',
     int dayOffset = 0,
+    DateTime? slot,
   }) async {
     if (!['none', 'extra', 'priority'].contains(reward))
       throw ArgumentError.value(reward);
@@ -317,11 +393,12 @@ class BookingService {
           final plan = SlotPlan.plan(
             queue: q, now: now, dayOffset: dayOffset,
             daily: daily.data() ?? const {}, heldSlots: heldSlots,
-            slotKey: _slotKey,
+            slotKey: _slotKey, wanted: slot, extra: reward == 'extra',
           );
-          final slot = plan.slot;
+          final chosen = plan.slot;
+          final usedInWindow = (((daily.data()?['slots'] as Map?) ?? const {})[_slotKey(chosen)] as num?)?.toInt() ?? 0;
           final end = (q['endsAtMinutes'] as num?)?.toInt() ?? 0;
-          final slotKey = _slotKey(slot);
+          final slotKey = _slotKey(chosen);
           final accountRef = CitizenAccountService.instance.account(user.uid);
           final accountSnap = await tx.get(accountRef);
           final account = CitizenAccountService.policy(accountSnap.data());
@@ -341,7 +418,7 @@ class BookingService {
                   k: q[k],
               },
               'now': now.toUtc().toIso8601String(),
-              'slotUtc': slot.toUtc().toIso8601String(),
+              'slotUtc': chosen.toUtc().toIso8601String(),
               'slotKey': slotKey,
               'dayKey': dayKey,
               'daily': daily.data(),
@@ -419,7 +496,7 @@ class BookingService {
           final offers = queueRef.collection('priority_offers');
           if (reward == 'priority') {
             final options = await offers
-                .where('slotStart', isEqualTo: Timestamp.fromDate(slot))
+                .where('slotStart', isEqualTo: Timestamp.fromDate(chosen))
                 .get(const GetOptions(source: Source.server));
             final ordered = options.docs.toList()
               ..sort(
@@ -449,7 +526,8 @@ class BookingService {
           });
           tx.set(capacityRef, {
             'reserved': reserved + 1,
-            'lastSlotStart': Timestamp.fromDate(slot),
+            'lastSlotStart': Timestamp.fromDate(chosen),
+            'slots': {slotKey: usedInWindow + 1},
             'rewardReserved': rewardReserved + (reward == 'extra' ? 1 : 0),
             'lastBookingId': bookingRef.id,
             'updatedAt': FieldValue.serverTimestamp(),
@@ -462,7 +540,7 @@ class BookingService {
             });
           } else if (account.streak > 0) {
             tx.set(offers.doc(bookingRef.id), {
-              'slotStart': Timestamp.fromDate(slot),
+              'slotStart': Timestamp.fromDate(chosen),
               'position': reserved + 1,
             });
           }
@@ -486,7 +564,7 @@ class BookingService {
             'serviceId': q['serviceId'] ?? '',
             'dayKey': dayKey,
             'slot': slotKey,
-            'slotStart': Timestamp.fromDate(slot),
+            'slotStart': Timestamp.fromDate(chosen),
             'status': 'waiting',
             'checkedIn': false,
             'postponements': 0,
@@ -538,7 +616,7 @@ class BookingService {
             queuePosition: reserved + 1,
             dayKey: dayKey,
             slot: slotKey,
-            slotStart: slot,
+            slotStart: chosen,
             nationalId: nationalId,
             arrivalMinutes: plan.policy.arrivalMinutes,
             moved: plan.moved,

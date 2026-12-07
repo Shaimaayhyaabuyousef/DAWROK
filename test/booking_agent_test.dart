@@ -47,9 +47,9 @@ class FakeTools implements AgentTools {
 
   @override
   Future<(BookingProposal?, Map<String, Object?>)> proposeBooking(
-    String f, String q, int d,
+    String f, String q, int d, {String? time}
   ) async {
-    calls.add('propose:$f/$q/$d');
+    calls.add('propose:$f/$q/$d${time == null ? '' : '@$time'}');
     if (f != 'f1') return (null, {'error': 'Unknown service.'});
     return (
       BookingProposal(facilityId: f, queueId: q, facilityName: 'مخبز العائلة',

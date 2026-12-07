@@ -146,6 +146,10 @@ class BookingCancellation {
       final account = db.doc('citizen_accounts/$uid');
       final refund =
           !late && (b['reward'] == 'extra' || b['reward'] == 'priority');
+      // Free the place in its arrival window, for days that count per window.
+      final windowCount = ((((await tx.get(daily)).data()?['slots'] as Map?) ??
+              const {})[b['slot']] as num?)
+          ?.toInt();
       final stamp = FieldValue.serverTimestamp();
       if (b['status'] == 'waiting' &&
           b['offersPriority'] == true &&
@@ -166,6 +170,8 @@ class BookingCancellation {
         'lastCancelled': id,
         'updatedAt': stamp,
         if (b['reward'] == 'extra') 'rewardReserved': FieldValue.increment(-1),
+        if (windowCount != null && windowCount > 0 && b['slot'] is String)
+          FieldPath(['slots', b['slot'] as String]): FieldValue.increment(-1),
       });
       tx.update(guard, {
         // The service key (current) and the queue key (tickets booked before

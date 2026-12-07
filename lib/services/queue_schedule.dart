@@ -58,6 +58,14 @@ class QueueSchedule {
         .toList();
   }
 
+  /// Every arrival window of the day containing [on], passed or not.
+  static List<DateTime> windows(int start, int end, DateTime on, int arrival) =>
+      _windows(start, end, on, arrival);
+
+  /// Places in each window: the day's capacity spread evenly, rounded up.
+  static int perWindow(int capacity, int windowCount) =>
+      windowCount < 1 || capacity < 1 ? 0 : (capacity + windowCount - 1) ~/ windowCount;
+
   /// The day's arrival windows: from the first five-minute mark at or after
   /// [start], every [arrival] minutes, each ending by [end].
   static List<DateTime> _windows(int start, int end, DateTime on, int arrival) {

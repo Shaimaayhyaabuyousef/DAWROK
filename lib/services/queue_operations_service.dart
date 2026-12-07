@@ -61,6 +61,28 @@ class QueueOperationsService {
     }
   }
 
+  /// The id of the ticket a free counter should call: the first whose arrival window
+  /// has started, in queue order. When none is due, the counter does not sit
+  /// idle: it calls the first citizen who has said they are already at the
+  /// facility, even though their window has not started.
+  static String? nextTicket(
+    Map<String, Map<String, dynamic>> tickets,
+    DateTime now, {
+    Set<String> cancelled = const {},
+  }) {
+    final waiting = tickets.entries.where((e) => e.value['status'] == 'waiting').toList()
+      ..sort((a, b) => compareBookingRows(a.value, a.key, b.value, b.key, cancelled: cancelled));
+    bool due(Map<String, dynamic> t) =>
+        !((t['slotStart'] as Timestamp?)?.toDate().isAfter(now) ?? false);
+    for (final e in waiting) {
+      if (due(e.value)) return e.key;
+    }
+    for (final e in waiting) {
+      if (e.value['arrivedAt'] != null) return e.key;
+    }
+    return null;
+  }
+
   Future<String> callNext(
     String fid,
     String qid,
@@ -75,29 +97,17 @@ class QueueOperationsService {
           .where('facilityId', isEqualTo: fid)
           .get();
       final cancelled = cancelledTicketIds(snap.docs);
-      final rows =
-          snap.docs
-              .where(
-                (d) =>
-                    d.data()['queueId'] == qid &&
-                    d.data()['status'] == 'waiting' &&
-                    !((d.data()['slotStart'] as Timestamp?)?.toDate().isAfter(
-                          ServerClock.estimate,
-                        ) ??
-                        false),
-              )
-              .toList()
-            ..sort(
-              (a, b) => compareBookingRows(
-                a.data(),
-                a.id,
-                b.data(),
-                b.id,
-                cancelled: cancelled,
-              ),
-            );
-      if (rows.isEmpty) return 'No tickets are due for service yet.';
-      final candidate = rows.first;
+      final mine = {
+        for (final d in snap.docs)
+          if (d.data()['queueId'] == qid) d.id: d,
+      };
+      final next = nextTicket(
+        {for (final e in mine.entries) e.key: e.value.data()},
+        ServerClock.estimate,
+        cancelled: cancelled,
+      );
+      if (next == null) return 'No tickets are due for service yet.';
+      final candidate = mine[next]!;
       final qref = db
           .collection('facilities')
           .doc(fid)
@@ -121,7 +131,9 @@ class QueueOperationsService {
           }
           if (ticket?['status'] != 'waiting') throw const QueueClaimConflict();
           final time = (ticket?['slotStart'] as Timestamp?)?.toDate();
-          if (time != null && time.isAfter(ServerClock.estimate)) {
+          if (time != null &&
+              time.isAfter(ServerClock.estimate) &&
+              ticket?['arrivedAt'] == null) {
             throw StateError(
               'The next ticket is scheduled for ${time.toLocal()}.',
             );

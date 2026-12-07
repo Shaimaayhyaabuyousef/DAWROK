@@ -4,6 +4,7 @@ import 'package:first_project/services/booking_cancellation.dart';
 import 'package:first_project/services/booking_order.dart';
 import 'package:first_project/services/booking_service.dart';
 import 'package:first_project/services/queue_policy.dart';
+import 'package:first_project/services/queue_operations_service.dart';
 import 'package:first_project/services/queue_schedule.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -87,6 +88,85 @@ void main() {
       expect(plan.moved, isTrue);
       // Default windows are 15 minutes long.
       expect(plan.slot, DateTime.utc(2026, 11, 18, 6, 15));
+    });
+  });
+
+  group('chosen arrival windows', () {
+    final queue = {
+      'startsAtMinutes': 480, 'endsAtMinutes': 600, 'capacity': 8,
+      'arrivalMinutes': 15,
+    };
+
+    test('the earliest window keeps the facility notice', () {
+      // 07:50 in the facility; with 30 minutes notice the first window is 08:30.
+      final at = DateTime.utc(2026, 11, 18, 5, 50);
+      final plan = SlotPlan.plan(queue: queue, now: at, dayOffset: 0, daily: const {});
+      expect(plan.slot, DateTime.utc(2026, 11, 18, 6, 30));
+      final hour = SlotPlan.plan(
+          queue: {...queue, 'noticeMinutes': 60}, now: at, dayOffset: 0, daily: const {});
+      expect(hour.slot, DateTime.utc(2026, 11, 18, 7));
+    });
+
+    test('capacity is spread over the windows and full windows are skipped', () {
+      // 8 places over eight 15-minute windows: one place each.
+      final options = SlotPlan.options(
+          queue: queue, now: now, dayOffset: 0, daily: const {'slots': {'0600': 1}});
+      expect(options.first.slot, DateTime.utc(2026, 11, 18, 6, 15));
+      expect(options.every((o) => o.left == 1), isTrue);
+      expect(options.length, 7);
+    });
+
+    test('a citizen may choose a later window, but not a full one', () {
+      final later = DateTime.utc(2026, 11, 18, 7, 30);
+      final plan = SlotPlan.plan(
+          queue: queue, now: now, dayOffset: 0, daily: const {}, wanted: later);
+      expect(plan.slot, later);
+      expect(
+        () => SlotPlan.plan(queue: queue, now: now, dayOffset: 0,
+            daily: const {'slots': {'0730': 1}}, wanted: later),
+        throwsStateError,
+      );
+    });
+
+    test('extra reward places are not limited per window', () {
+      final options = SlotPlan.options(queue: queue, now: now, dayOffset: 0,
+          daily: const {'slots': {'0600': 1}}, extra: true);
+      expect(options.first.slot, DateTime.utc(2026, 11, 18, 6));
+    });
+
+    test('notice defaults to 30 minutes and ignores unknown values', () {
+      expect(QueuePolicy.of({}).noticeMinutes, 30);
+      expect(QueuePolicy.of({'noticeMinutes': 45}).noticeMinutes, 30);
+      expect(QueuePolicy.of({'noticeMinutes': 60}).noticeMinutes, 60);
+    });
+  });
+
+  group('a free counter is never left idle', () {
+    final due = Timestamp.fromDate(DateTime.utc(2026, 11, 18, 4, 45));
+    final later = Timestamp.fromDate(DateTime.utc(2026, 11, 18, 5, 30));
+    Map<String, dynamic> t(Timestamp slot, int pos, {bool arrived = false}) => {
+          'status': 'waiting', 'slotStart': slot, 'queuePosition': pos,
+          'postponements': 0, if (arrived) 'arrivedAt': slot,
+        };
+
+    test('a due ticket is called first', () {
+      expect(
+        QueueOperationsService.nextTicket(
+            {'a': t(later, 1, arrived: true), 'b': t(due, 2)}, now),
+        'b',
+      );
+    });
+
+    test('with nobody due, a citizen already at the facility is called early', () {
+      expect(
+        QueueOperationsService.nextTicket(
+            {'a': t(later, 1), 'b': t(later, 2, arrived: true)}, now),
+        'b',
+      );
+    });
+
+    test('with nobody due or present there is nothing to call', () {
+      expect(QueueOperationsService.nextTicket({'a': t(later, 1)}, now), isNull);
     });
   });
 

@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/booking_cancellation.dart';
 import '../services/facility_time.dart';
 import '../services/server_clock.dart';
+import '../services/queue_policy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -62,6 +63,13 @@ class QueueTicketScreen extends StatelessWidget {
     return '$from – $to';
   }
 
+  /// When the ticket was booked, kept apart from the arrival time.
+  String get _bookedAt {
+    final w = FacilityTime.wall(createdAt);
+    final day = '${w.day.toString().padLeft(2, '0')}/${w.month.toString().padLeft(2, '0')}';
+    return '$day · ${_clockOf(w)}';
+  }
+
   static String _clockOf(DateTime time) {
     final hour = time.hour % 12 == 0 ? 12 : time.hour % 12;
     final minute = time.minute.toString().padLeft(2, '0');
@@ -92,11 +100,78 @@ class QueueTicketScreen extends StatelessWidget {
           return Scaffold(appBar:AppBar(title:Text(tr('Ticket'))),body:Center(
             child:Text(tr('Ticket #$queueNumber · $status'))));
         }
-        return _content(context,false,status,paid:['extra','priority'].contains(row['reward']));
+        return _content(context,false,status,paid:['extra','priority'].contains(row['reward']),
+            arrived: row['arrivedAt'] != null);
       });
   }
 
-  Widget _content(BuildContext context,bool isDemo,String status,{bool paid=false}) {
+  /// The citizen may say they are at the facility from two hours before
+  /// their window until it starts; a free counter can then serve them early.
+  bool get _canSayArrived {
+    final slot = scheduledAt;
+    if (slot == null) return false;
+    final now = ServerClock.estimate;
+    return now.isBefore(slot) && !now.isBefore(slot.subtract(QueuePolicy.earlyArrival));
+  }
+
+  Widget _arrival(BuildContext context, bool arrived) {
+    final green = fg(const Color(0xFF13976D));
+    if (arrived) {
+      return Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: bg(const Color(0xFFE8FBF3)),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(children: [
+          Icon(Icons.how_to_reg_rounded, color: green, size: 21),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(tr('You are checked in. A free counter may call you before your time.'),
+                style: TextStyle(color: green, fontSize: 13, height: 1.4, fontWeight: FontWeight.w600)),
+          ),
+        ]),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: SizedBox(
+        width: double.infinity,
+        height: 48,
+        child: OutlinedButton.icon(
+          icon: const Icon(Icons.where_to_vote_rounded),
+          label: Text(tr('I am at the facility')),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: _ticketPrimary,
+            side: BorderSide(color: _ticketPrimary),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          onPressed: () async {
+            final yes = await confirmAction(context,
+                title: 'Are you at the facility now?',
+                message: 'If a counter is free you may be called before your arrival time. If you are called and do not come, it counts as an absence.',
+                confirmLabel: 'I am here',
+                cancelLabel: 'Not yet',
+                icon: Icons.where_to_vote_rounded);
+            if (!yes || !context.mounted) return;
+            try {
+              await FirebaseFirestore.instance.collection('bookings').doc(ticketNumber)
+                  .update({'arrivedAt': FieldValue.serverTimestamp()});
+            } catch (e) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(tr('Could not check you in. Try again.'))));
+              }
+            }
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context,bool isDemo,String status,{bool paid=false, bool arrived=false}) {
     final cardKey = GlobalKey();
     return Scaffold(
       backgroundColor: bg(Color(0xFFF7FAFD)),
@@ -154,6 +229,8 @@ class QueueTicketScreen extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 12),
                         child: SaveTicketButton(cardKey: cardKey, ticketNumber: ticketNumber),
                       ),
+                    if (!isDemo && liveTicket && status == 'waiting' && (arrived || _canSayArrived))
+                      _arrival(context, arrived),
                     if (!isDemo && liveTicket && status == 'waiting') TextButton(onPressed: () async {
                           final confirmed = await confirmAction(context,
                             title: 'Cancel this booking?',
@@ -402,7 +479,7 @@ class QueueTicketScreen extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: _detailItem(
-                        'TIME',
+                        'ARRIVAL TIME',
                         _formattedTime,
                         Icons.access_time_rounded,
                       ),
@@ -414,12 +491,24 @@ class QueueTicketScreen extends StatelessWidget {
                   children: [
                     Expanded(
                       child: _detailItem(
+                        'BOOKED AT',
+                        _bookedAt,
+                        Icons.edit_calendar_outlined,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _detailItem(
                         'ESTIMATED WAIT',
                         estimatedWaiting,
                         Icons.hourglass_bottom_rounded,
                       ),
                     ),
-                    const SizedBox(width: 12),
+                  ],
+                ),
+                const SizedBox(height: 17),
+                Row(
+                  children: [
                     Expanded(
                       child: _detailItem(
                         'ID NUMBER',

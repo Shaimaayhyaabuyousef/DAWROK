@@ -414,7 +414,10 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
                             ? null
                             : (called.first.data()['calledAt'] as Timestamp?)
                                   ?.toDate(),
-                        slotStart: called.isEmpty
+                        // A citizen who said they were here is held to the
+                        // grace after the call, not to their later window.
+                        slotStart: called.isEmpty ||
+                                called.first.data()['arrivedAt'] != null
                             ? null
                             : (called.first.data()['slotStart'] as Timestamp?)
                                   ?.toDate(),

@@ -72,6 +72,7 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
   bool _showServiceError = false;
   int _arrival = 15;
   int _grace = 10;
+  int _notice = QueuePolicy.defaultNotice;
   int _ahead = 0;
   Set<int> _days = {...QueuePolicy.allDays};
 
@@ -92,6 +93,7 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
           ? queue.policy.arrivalMinutes
           : 15;
       _grace = queue.policy.graceMinutes;
+      _notice = queue.policy.noticeMinutes;
       _ahead = queue.policy.bookAheadDays;
       _days = {...queue.policy.openDays};
     }
@@ -159,6 +161,7 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
       policy: QueuePolicy(
         arrivalMinutes: _arrival,
         graceMinutes: _grace,
+        noticeMinutes: _notice,
         bookAheadDays: _ahead,
         openDays: (_days.toList()..sort()),
       ),
@@ -499,6 +502,11 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
               'Extra minutes after the arrival window before a called visitor counts as absent.'),
           _chips<int>(QueuePolicy.graceChoices, _grace, (v) => '${v}m',
               (v) => setState(() => _grace = v), key: 'grace'),
+          const SizedBox(height: 14),
+          _ruleTitle('Least time before arrival',
+              'The earliest arrival time is at least this long after booking, so citizens have time to get here.'),
+          _chips<int>(QueuePolicy.noticeChoices, _notice, (v) => '${v}m',
+              (v) => setState(() => _notice = v), key: 'notice'),
           const SizedBox(height: 14),
           _ruleTitle('Book ahead', null),
           Row(children: [

@@ -226,8 +226,9 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
     final target = offset == 0
         ? null
         : QueueSchedule.dayFrom(ServerClock.estimate, offset);
-    final bookable = offset <= policy.bookAheadDays &&
-        policy.opensOn(QueueSchedule.weekday(target ?? ServerClock.estimate));
+    final ahead = offset <= policy.bookAheadDays;
+    final works = policy.opensOn(QueueSchedule.weekday(target ?? ServerClock.estimate));
+    final bookable = ahead && works;
     final slots = !bookable
         ? <DateTime>[]
         : QueueSchedule.availableSlots(
@@ -245,6 +246,7 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
       builder: (context, closure) {
         if (closure.hasError) return _layout(context,facility:facility,queues:queues,message:tr('Could not verify service availability.'));
         if (!closure.hasData) return _layout(context,facility:facility,queues:queues,loading:true);
+        if (closure.data!.exists) _why[queue.id] = 'Stopped for today';
         if (closure.data!.exists) return _dailyTotals(context, facility, queues,index+1,total,eligible,full);
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: queue.reference.collection('days').doc(day).snapshots(),
@@ -274,8 +276,25 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
         Widget next(bool available, {bool isFull = false}) => _dailyTotals(context,facility,queues,index+1,total+reserved,
             available ? [...eligible,queue.id] : eligible,
             isFull ? [...full, queue.id] : full);
-        if (slots.isEmpty) return next(false);
-        if (!room) return next(false, isFull: reward == 'none');
+        _why.remove(queue.id);
+        if (slots.isEmpty) {
+          _why[queue.id] = !ahead
+              ? 'Not open for booking yet'
+              : !works
+              ? 'Not a working day'
+              : offset == 0
+              ? 'Today’s times are over'
+              : 'No booking times';
+          return next(false);
+        }
+        if (capacity < 1) {
+          _why[queue.id] = 'No places set';
+          return next(false);
+        }
+        if (!room) {
+          _why[queue.id] = 'Full';
+          return next(false, isFull: reward == 'none');
+        }
         if (reward != 'priority') return next(true);
         var slot = QueueSchedule.nextBooking(start:row['startsAtMinutes'],end:row['endsAtMinutes'],
             capacity:capacity,reserved:reserved,now:ServerClock.estimate,
@@ -291,6 +310,9 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
       },
     );
   }
+
+  /// Why each service cannot be booked on the chosen day, shown on its card.
+  final _why = <String, String>{};
 
   Future<void> _confirmBooking(String queueId) async {
     final fid = widget.facilityId;
@@ -896,6 +918,7 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                                       ? null
                                       : '~${(q.data()['waitingMinutes'] as num).toInt()} mins',
                                   available: canBook && open && (eligible?.contains(q.id) ?? false),
+                                  note: _why[q.id],
                                 ),
                             ],
                             selected: _selection.value,

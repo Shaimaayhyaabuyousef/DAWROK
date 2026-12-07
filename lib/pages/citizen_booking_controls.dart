@@ -9,6 +9,7 @@ typedef ServiceOption = ({
   String hours,
   String? waiting,
   bool available,
+  String? note,
 });
 
 Color get _blue => ac(Color(0xFF2196F3));
@@ -179,7 +180,7 @@ class _ServiceTile extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  tr(s.available ? 'Available' : 'Unavailable today'),
+                  tr(s.available ? 'Available' : s.note ?? 'Unavailable today'),
                   style: TextStyle(
                     color: s.available ? fg(Color(0xFF2E7D32)) : _muted,
                     fontSize: 12,

@@ -42,9 +42,9 @@ void main() {
           body: StatefulBuilder(
             builder: (_, update) => CitizenBookingControls(
               services: const [
-                (id: 'first', name: 'Accounts', hours: '08:00 – 14:00', waiting: null, available: true),
-                (id: 'second', name: 'Transfers', hours: '08:00 – 14:00', waiting: '~10 mins', available: true),
-                (id: 'third', name: 'Loans', hours: '09:00 – 12:00', waiting: null, available: false),
+                (id: 'first', name: 'Accounts', hours: '08:00 – 14:00', waiting: null, available: true, note: null),
+                (id: 'second', name: 'Transfers', hours: '08:00 – 14:00', waiting: '~10 mins', available: true, note: null),
+                (id: 'third', name: 'Loans', hours: '09:00 – 12:00', waiting: null, available: false, note: null),
               ],
               selected: selected,
               busy: busy,

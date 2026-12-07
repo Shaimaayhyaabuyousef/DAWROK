@@ -1,4 +1,5 @@
 import '../services/facility_time.dart';
+import 'queue_ticket_screen.dart';
 import '../services/booking_cancellation.dart';
 import '../services/server_clock.dart';
 import '../services/booking_waitlist.dart';
@@ -347,7 +348,7 @@ class QueueBookingStore extends ChangeNotifier {
                 ? 'Completed'
                 : state == 'absent'
                 ? 'Absent'
-                : '~${time.difference(DateTime.now()).inMinutes.clamp(0, 1440)} min',
+                : timeUntilArrival(time, DateTime.now()),
             qrPayload:
                 'DAWROK|ticket=${d.id}|facility=${m['facilityId']}|queue=${m['queueId']}',
             peopleAhead: ahead,

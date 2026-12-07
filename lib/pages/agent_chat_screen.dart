@@ -192,8 +192,7 @@ class _AgentChatScreenState extends State<AgentChatScreen> {
           arrivalMinutes: r.arrivalMinutes,
           idNumber: r.nationalId,
           createdAt: now,
-          estimatedWaiting:
-              '~${r.slotStart.difference(now).inMinutes.clamp(0, 10080)} min',
+          estimatedWaiting: timeUntilArrival(r.slotStart, now),
           qrPayload: 'DAWROK|ticket=${r.id}|facility=${r.facilityId}|queue=${r.queueId}',
         ),
       ),

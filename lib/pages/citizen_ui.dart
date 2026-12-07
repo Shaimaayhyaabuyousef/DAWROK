@@ -42,7 +42,7 @@ Future<bool> openCitizenTicket(
               (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
           estimatedWaiting: time == null
               ? '—'
-              : '~${time.difference(DateTime.now()).inMinutes.clamp(0, 1440)} min',
+              : timeUntilArrival(time, DateTime.now()),
           qrPayload:
               'DAWROK|ticket=$id|facility=${data['facilityId']}|queue=${data['queueId']}',
         ),

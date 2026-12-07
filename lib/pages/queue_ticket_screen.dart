@@ -15,6 +15,17 @@ import 'photo_picker_sheet.dart';
 Color get _ticketPrimary => ac(Color(0xFF0EA5FF));
 Color get _ticketDark => fg(Color(0xFF1E2235));
 
+/// Time left until the arrival window, in words the ticket can show:
+/// "~25 min", "~18 h 42 min" or "~2 d 3 h".
+String timeUntilArrival(DateTime slot, DateTime now) {
+  final m = slot.difference(now).inMinutes;
+  if (m <= 0) return 'Now';
+  if (m < 60) return '~$m min';
+  if (m < 24 * 60) return m % 60 == 0 ? '~${m ~/ 60} h' : '~${m ~/ 60} h ${m % 60} min';
+  final h = (m ~/ 60) % 24;
+  return h == 0 ? '~${m ~/ 1440} d' : '~${m ~/ 1440} d $h h';
+}
+
 class QueueTicketScreen extends StatelessWidget {
   final bool liveTicket;
   final String ticketNumber;
@@ -499,7 +510,7 @@ class QueueTicketScreen extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: _detailItem(
-                        'ESTIMATED WAIT',
+                        'TIME LEFT',
                         estimatedWaiting,
                         Icons.hourglass_bottom_rounded,
                       ),

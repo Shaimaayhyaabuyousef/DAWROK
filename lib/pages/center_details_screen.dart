@@ -371,7 +371,7 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
           scheduledAt: receipt.slotStart, facilityName: receipt.facilityName,
           arrivalMinutes: receipt.arrivalMinutes,
           idNumber: receipt.nationalId, createdAt: now,
-          estimatedWaiting: '~${receipt.slotStart.difference(now).inMinutes.clamp(0, 1440)} min',
+          estimatedWaiting: timeUntilArrival(receipt.slotStart, now),
           qrPayload: 'DAWROK|ticket=${receipt.id}|facility=$fid|queue=$queueId',
         ),
       ));

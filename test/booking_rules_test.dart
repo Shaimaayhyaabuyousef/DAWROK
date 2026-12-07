@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:first_project/pages/absence_button.dart';
+import 'package:first_project/pages/queue_ticket_screen.dart';
 import 'package:first_project/services/booking_cancellation.dart';
 import 'package:first_project/services/booking_order.dart';
 import 'package:first_project/services/booking_service.dart';
@@ -219,5 +220,13 @@ void main() {
         isFalse);
     expect(BookingCancellation.isLate(ticket, DateTime.utc(2026, 11, 18, 5, 45)),
         isTrue);
+  });
+
+  test('time left until the arrival window reads in hours and days', () {
+    final t = DateTime.utc(2026, 12, 8, 12);
+    expect(timeUntilArrival(t, t.subtract(const Duration(minutes: 25))), '~25 min');
+    expect(timeUntilArrival(t, t.subtract(const Duration(minutes: 1122))), '~18 h 42 min');
+    expect(timeUntilArrival(t, t.subtract(const Duration(hours: 51))), '~2 d 3 h');
+    expect(timeUntilArrival(t, t.add(const Duration(minutes: 3))), 'Now');
   });
 }

@@ -5,6 +5,8 @@ import 'package:firebase_ai/firebase_ai.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../pages/queue_booking.dart';
+import 'package:first_project/l10n/app_language.dart';
+
 import 'booking_agent.dart';
 import 'booking_cancellation.dart';
 import 'booking_service.dart';
@@ -77,6 +79,9 @@ Rules:
 - Messages in [square brackets] at the start of a citizen message are notes from the app about what the citizen did on a card. Trust them.
 - Only help with DAWROK bookings. Politely decline anything else.
 - Never ask for or mention ID numbers, names or phone numbers.
+- Write like a person, not a program: never show field names, ids or codes from the tools (such as bookAheadDays, queueId, openDays) and never put them in brackets. Say it plainly, for example «الحجز لهذه الخدمة لليوم فقط» or «تعمل من الأحد إلى الخميس».
+- Use the service and facility names exactly as the tools give them.
+- Before saying a day is closed or full, check it with checkAvailability; do not guess from the lists.
 ''';
 }
 
@@ -242,11 +247,16 @@ class DawrokAgentTools implements AgentTools {
         final m = q.data();
         final service = (m['service'] as String? ?? '').trim();
         final policy = QueuePolicy.of(m);
-        _known['${f.id}/${q.id}'] = (facility: name, service: service);
-        if (want.isNotEmpty && normalizeArabic(service).contains(want)) hit = true;
+        // The name as the citizen sees it in the app (Arabic when known).
+        final shown = tr(service);
+        _known['${f.id}/${q.id}'] = (facility: name, service: shown);
+        if (want.isNotEmpty &&
+            (normalizeArabic(service).contains(want) || normalizeArabic(shown).contains(want))) {
+          hit = true;
+        }
         services.add({
           'queueId': q.id,
-          'service': service,
+          'service': shown,
           'hours': '${_minutes((m['startsAtMinutes'] as num?)?.toInt() ?? 0)}'
               '–${_minutes((m['endsAtMinutes'] as num?)?.toInt() ?? 0)}',
           'arrivalWindowMinutes': policy.arrivalMinutes,

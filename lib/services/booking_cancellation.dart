@@ -146,6 +146,9 @@ class BookingCancellation {
       final account = db.doc('citizen_accounts/$uid');
       final refund =
           !late && (b['reward'] == 'extra' || b['reward'] == 'priority');
+      final orgId = ((await tx.get(db.doc('facilities/$fid'))).data()?['orgId']
+              as String?) ??
+          fid;
       // Free the place in its arrival window, for days that count per window.
       final windowCount = ((((await tx.get(daily)).data()?['slots'] as Map?) ??
               const {})[b['slot']] as num?)
@@ -178,6 +181,7 @@ class BookingCancellation {
         // services were grouped); deleting a missing key changes nothing.
         FieldPath(['queues', '${fid}_$qid']): FieldValue.delete(),
         FieldPath(['queues', '$fid|${b['service']}']): FieldValue.delete(),
+        FieldPath(['queues', '$orgId|${b['service']}']): FieldValue.delete(),
         FieldPath(['slots', b['slot'] as String]): FieldValue.delete(),
         'lastCancelled': id,
         'updatedAt': stamp,

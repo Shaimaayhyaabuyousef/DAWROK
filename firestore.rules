@@ -15,6 +15,29 @@ service cloud.firestore {
       return signedIn() && u.role == 'facility' && u.status == 'active'
         && u.facilityId == fid && f.ownerUid == request.auth.uid && f.isActive == true;
     }
+    // A branch belongs to an organization; older facilities are their own.
+    function orgOf(fid) {
+      return get(/databases/$(database)/documents/facilities/$(fid)).data.get('orgId', fid);
+    }
+    // The owner of a whole organization: reads all its branches, changes none.
+    function orgOwner(oid) {
+      let u = userDoc(request.auth.uid);
+      let o = get(/databases/$(database)/documents/organizations/$(oid)).data;
+      return signedIn() && u.role == 'organization' && u.status == 'active'
+        && u.orgId == oid && o.ownerUid == request.auth.uid && o.isActive == true;
+    }
+    function orgViewer(fid) {
+      return signedIn() && userDoc(request.auth.uid).role == 'organization' && orgOwner(orgOf(fid));
+    }
+    // Floors are names the branch manager sets; a queue may only use one of them.
+    function validFloors(list) {
+      return list is list && list.size() <= 20;
+    }
+    function validFloor(fid,q) {
+      return q.get('floor','') is string
+        && (q.get('floor','') == ''
+          || q.get('floor','') in get(/databases/$(database)/documents/facilities/$(fid)).data.get('floors',[]));
+    }
     function facilityPublished(fid) {
       return get(/databases/$(database)/documents/facilities/$(fid)).data.isActive == true
         && get(/databases/$(database)/documents/facilities/$(fid)).data.isOnline == true;
@@ -218,7 +241,9 @@ service cloud.firestore {
       let id = a.lastCancelled;
       let t = getAfter(bookingPath(id)).data;
       let qk = t.facilityId+'_'+t.queueId;
-      let key = qk in b.queues && b.queues[qk] == id ? qk : t.facilityId+'|'+t['service'];
+      let ok = orgOf(t.facilityId)+'|'+t['service'];
+      let key = qk in b.queues && b.queues[qk] == id ? qk
+        : ok in b.queues && b.queues[ok] == id ? ok : t.facilityId+'|'+t['service'];
       return t.citizenId == uid && t.dayKey == day && cancelling(id)
         && a.diff(b).affectedKeys().hasOnly(['queues','slots','updatedAt','lastCancelled'])
         && b.queues[key] == id && b.slots[t.slot] == id
@@ -674,13 +699,21 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    match /organizations/{oid} {
+      allow get, list: if orgOwner(oid);
+      allow create, update, delete: if false;
+    }
+
     match /facilities/{fid} {
       allow get, list: if resource.data.isActive == true
-        || (signedIn() && facilityOwner(fid)) || staffActive(fid);
+        || (signedIn() && facilityOwner(fid)) || staffActive(fid)
+        || (signedIn() && userDoc(request.auth.uid).role == 'organization'
+          && orgOwner(resource.data.get('orgId', fid)));
       allow create, delete: if false;
       allow update: if facilityOwner(fid)
         && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['name','phone','address','isOnline','nextWindowNumber'])
+            .hasOnly(['name','phone','address','isOnline','nextWindowNumber','floors'])
+        && validFloors(request.resource.data.get('floors',[]))
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 120
@@ -728,7 +761,7 @@ service cloud.firestore {
       }
 
       match /queues/{qid} {
-        allow get, list: if facilityOwner(fid) || staffActive(fid)
+        allow get, list: if facilityOwner(fid) || staffActive(fid) || orgViewer(fid)
           || (resource.data.isActive == true && resource.data.archived == false
             && facilityPublished(fid));
         allow create: if facilityOwner(fid)
@@ -736,8 +769,9 @@ service cloud.firestore {
             'windowNumber','service','counter','capacity','waitingCount',
             'waitingMinutes','shift','startsAtMinutes','endsAtMinutes',
             'isActive','archived','createdAt','rewardCapacity','windowCount','serviceId','schemaVersion',
-            'arrivalMinutes','graceMinutes','bookAheadDays','openDays','noticeMinutes'
+            'arrivalMinutes','graceMinutes','bookAheadDays','openDays','noticeMinutes','floor'
           ])
+          && validFloor(fid,request.resource.data)
           && validQueueService(fid,request.resource.data)
           && validQueuePolicy(request.resource.data)
           && qid == 'window_' + string(request.resource.data.windowNumber)
@@ -771,7 +805,9 @@ service cloud.firestore {
             && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['service','serviceId','windowCount'])))
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['service','capacity','rewardCapacity','waitingMinutes','shift','windowCount','serviceId','schemaVersion',
-              'startsAtMinutes','endsAtMinutes','isActive','archived','arrivalMinutes','graceMinutes','bookAheadDays','openDays','noticeMinutes'])
+              'startsAtMinutes','endsAtMinutes','isActive','archived','arrivalMinutes','graceMinutes','bookAheadDays','openDays','noticeMinutes','floor'])
+          && (request.resource.data.get('floor','') == resource.data.get('floor','')
+            || validFloor(fid,request.resource.data))
           && validQueuePolicy(request.resource.data)
           && request.resource.data['service'] is string
           && request.resource.data['service'].size() > 0
@@ -833,7 +869,7 @@ service cloud.firestore {
           allow create, update: if validProgress(fid,qid,day,request.resource.data);
         }
         match /days/{day} {
-          allow get: if facilityOwner(fid) || citizen();
+          allow get: if facilityOwner(fid) || citizen() || orgViewer(fid);
           allow update: if 'lastCancelled' in request.resource.data && cancelCapacity(fid,qid,day,resource.data,request.resource.data);
           allow list, delete: if false;
           allow create: if citizen()
@@ -961,7 +997,8 @@ service cloud.firestore {
       allow get, list: if signedIn()
         && (resource.data.citizenId == request.auth.uid
           || facilityOwner(resource.data.facilityId)
-          || staffActive(resource.data.facilityId));
+          || staffActive(resource.data.facilityId)
+          || orgViewer(resource.data.facilityId));
       allow create: if citizen()
         && canBook(request.auth.uid)
         && request.resource.data.get('reward','none') in ['none','extra','priority']
@@ -1005,7 +1042,7 @@ service cloud.firestore {
             get(/databases/$(database)/documents/facilities/$(request.resource.data.facilityId)).data.name
         && getAfter(guardPath(request.auth.uid,
             request.resource.data.dayKey)).data.queues[
-            request.resource.data.facilityId + '|' + request.resource.data['service']] == bid
+            orgOf(request.resource.data.facilityId) + '|' + request.resource.data['service']] == bid
         && getAfter(guardPath(request.auth.uid,
             request.resource.data.dayKey)).data.slots[
             request.resource.data.slot] == bid

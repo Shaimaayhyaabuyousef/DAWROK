@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'facility_add_queue_sheet.dart';
+import 'facility_floors_screen.dart';
 import 'facility_queue_store.dart';
 import 'facility_nav.dart';
 import 'action_dialogs.dart';
@@ -52,7 +53,8 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
   }
 
   Future<void> _openAdd(BuildContext context) async {
-    final draft = await showFacilityAddQueueSheet(context);
+    final draft = await showFacilityAddQueueSheet(context,
+        floors: FacilityQueueStore.instance.floors);
     if (draft == null || !context.mounted) return;
     if (!await confirmAction(context,
         title: 'Create this queue?',
@@ -77,7 +79,8 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
   }
 
   Future<void> _edit(BuildContext context, FacilityQueue queue) async {
-    final draft = await showFacilityAddQueueSheet(context, editing: queue);
+    final draft = await showFacilityAddQueueSheet(context,
+        editing: queue, floors: FacilityQueueStore.instance.floors);
     if (draft == null || !context.mounted) return;
     if (!await confirmAction(context,
         title: 'Save changes to this queue?',
@@ -136,7 +139,14 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
             builder: (context, _) => store.queues.isEmpty && store.error == null
                 ? FacilityCentered(
                     child: store.hasLoadedQueues
-                        ? FacilityEmptyState.queues(action: _addButton(context))
+                        ? FacilityEmptyState.queues(action: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _addButton(context),
+                          const SizedBox(height: 10),
+                          _floorsButton(context, store),
+                        ]))
                         : const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
                   )
                 : SingleChildScrollView(
@@ -168,6 +178,8 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
                             ],
                             if (store.queues.isNotEmpty) const SizedBox(height: 45),
                             _addButton(context),
+                            const SizedBox(height: 10),
+                            _floorsButton(context, store),
                           ],
                         ),
                       );
@@ -319,7 +331,8 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
                         Flexible(child: Text(tr(queue.service), style: TextStyle(color: _dark, fontWeight: FontWeight.w600))),
                         Icon(Icons.chevron_right, size: 18, color: _brightBlue, semanticLabel: tr('Manage queue')),
                       ]),
-                      Text(tr('Queue #${queue.windowNumber.toString().padLeft(2, '0')}'),
+                      Text(tr('Queue #${queue.windowNumber.toString().padLeft(2, '0')}') +
+                          (queue.floor.isEmpty ? '' : ' · ${queue.floor}'),
                         style: TextStyle(color: _muted, fontSize: 12)),
                       const SizedBox(height: 10),
                     ],
@@ -389,6 +402,23 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
             if (icon != null) Icon(icon, size: 15),
             Text(tr(label), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
           ]),
+      ),
+    );
+  }
+
+  Widget _floorsButton(BuildContext context, FacilityQueueStore store) {
+    final n = store.floors.length;
+    return OutlinedButton.icon(
+      key: const ValueKey('open-floors'),
+      onPressed: () => Navigator.push(context,
+          MaterialPageRoute<void>(builder: (_) => const FacilityFloorsScreen())),
+      icon: const Icon(Icons.layers_outlined, size: 20),
+      label: Text(tr(n == 0 ? 'Floors' : 'Floors ($n)')),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(46),
+        foregroundColor: _brightBlue,
+        side: BorderSide(color: _border),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
       ),
     );
   }

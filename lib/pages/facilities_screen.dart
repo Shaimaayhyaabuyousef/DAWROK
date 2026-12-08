@@ -1,4 +1,5 @@
 import '../services/queue_schedule.dart';
+import '../services/facility_groups.dart';
 import 'citizen_facility_scanner.dart';
 
 import 'package:flutter/material.dart';
@@ -11,7 +12,11 @@ import 'package:first_project/theme/app_theme.dart';
 import 'photo_picker_sheet.dart';
 class FacilitiesScreen extends StatefulWidget {
   final String reward;
-  const FacilitiesScreen({super.key, this.reward = 'none'});
+
+  /// When set, only this organization's branches are listed.
+  final String? orgId;
+  final String orgName;
+  const FacilitiesScreen({super.key, this.reward = 'none', this.orgId, this.orgName = ''});
   @override
   State<FacilitiesScreen> createState() => _FacilitiesScreenState();
 }
@@ -37,6 +42,11 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
                   icon: const Icon(Icons.arrow_back_ios),
                 ),
                 const SizedBox(height: 10),
+                if (widget.orgId != null) ...[
+                  Text(widget.orgName, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: fg(Color(0xFF192337)))),
+                  Text(tr('Choose a branch'), style: TextStyle(color: fg(Colors.grey[600]!))),
+                  const SizedBox(height: 12),
+                ],
                 TextField(
                   onChanged: (v) =>
                       setState(() => _search = v.trim().toLowerCase()),
@@ -127,15 +137,23 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
                       return Text(tr('Unable to load facilities.'));
                     if (!snapshot.hasData)
                       return const Center(child: CircularProgressIndicator());
-                    final filtered = snapshot.data!.docs.where((d) {
+                    final docs = {for (final d in snapshot.data!.docs) d.id: d};
+                    final matching = snapshot.data!.docs.where((d) {
                       final info = d.data();
                       final matchesCategory =
                           _categoryId == null ||
                           info['categoryId'] == _categoryId;
-                      final name = (info['name'] as String? ?? '')
-                          .toLowerCase();
-                      return matchesCategory && name.contains(_search);
+                      final inOrg = widget.orgId == null ||
+                          orgIdOf(info) == widget.orgId;
+                      return matchesCategory && inOrg &&
+                          facilityMatches(info, _search);
                     }).toList();
+                    // Branches of one organization show as one card; inside
+                    // an organization every branch is listed on its own.
+                    final filtered = widget.orgId != null
+                        ? [for (final d in matching) FacilityEntry.single(d.id, d.data())]
+                        : groupByOrganization(
+                            [for (final d in matching) MapEntry(d.id, d.data())]);
                     if (filtered.isEmpty) {
                       return Padding(
                         padding: EdgeInsets.symmetric(vertical: 50),
@@ -146,8 +164,11 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
                     }
                     return Column(
                       children: [
-                        for (final doc in filtered) ...[
-                          _liveFacilityCard(context, doc),
+                        for (final entry in filtered) ...[
+                          entry.isGroup
+                              ? _organizationCard(context, entry)
+                              : _liveFacilityCard(context, docs[entry.id]!,
+                                  branchView: widget.orgId != null),
                           const SizedBox(height: 15),
                         ],
                       ],
@@ -164,9 +185,11 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
 
   Widget _liveFacilityCard(
     BuildContext context,
-    QueryDocumentSnapshot<Map<String, dynamic>> doc,
-  ) {
+    QueryDocumentSnapshot<Map<String, dynamic>> doc, {
+    bool branchView = false,
+  }) {
     final data = doc.data();
+    final branch = (data['branchName'] as String? ?? '').trim();
     final online = data['isOnline'] == true;
     Widget card(String from, String to,
             {List<String> services = const [], String state = 'Closed now', bool bookable = false}) =>
@@ -175,6 +198,7 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
       facilityId: doc.id,
       icon: Icons.business_outlined,
       name: data['name'] as String? ?? '',
+      title: branchView && branch.isNotEmpty ? branch : null,
       verified: false,
       isOpen: online,
       rating: '—',
@@ -227,6 +251,52 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
     );
   }
 
+  /// An organization with several branches: one card that opens its branches.
+  Widget _organizationCard(BuildContext context, FacilityEntry entry) {
+    final n = entry.branchIds.length;
+    return Material(
+      color: bg(Colors.white),
+      borderRadius: BorderRadius.circular(15),
+      child: InkWell(
+        key: ValueKey('org-${entry.orgId}'),
+        borderRadius: BorderRadius.circular(15),
+        onTap: () => Navigator.push(context, MaterialPageRoute<void>(
+          builder: (_) => FacilitiesScreen(
+            reward: widget.reward, orgId: entry.orgId, orgName: entry.orgName),
+        )),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            border: Border.all(color: bd(Colors.grey[200]!)!),
+            borderRadius: BorderRadius.circular(15),
+          ),
+          child: Row(children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: bg(Color(0xFFE8F4FF)),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.account_tree_outlined, color: Colors.blue),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(entry.orgName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                const SizedBox(height: 3),
+                Text(tr('$n branches · Choose the closest'),
+                    style: TextStyle(color: fg(Colors.grey[600]!), fontSize: 12.5)),
+              ],
+            )),
+            const Icon(Icons.chevron_right, color: Colors.blue),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Widget _filterChip(IconData icon, String label, {bool selected = false}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -259,6 +329,7 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
     BuildContext context, {
     required IconData icon,
     required String name,
+    String? title,
     String? facilityId,
     bool verified = false,
     bool medicalBadge = false,
@@ -339,7 +410,7 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
                           children: [
                             Expanded(
                               child: Text(
-                                tr(name),
+                                tr(title ?? name),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
                                   fontSize: 16,

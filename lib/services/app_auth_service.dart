@@ -76,6 +76,17 @@ class AppAuthService {
       return 'facility_home_screen';
     }
 
+    if (role == 'organization') {
+      if (data['status'] != 'active') {
+        throw StateError('This organization account is not active.');
+      }
+      final orgId = data['orgId'];
+      if (orgId is! String || orgId.trim().isEmpty) {
+        throw StateError('This account is not linked to an organization yet.');
+      }
+      return 'organization_home_screen';
+    }
+
     throw StateError('This account type cannot sign in here.');
   }
 

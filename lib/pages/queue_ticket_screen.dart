@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../services/queue_floors.dart';
 import '../services/booking_cancellation.dart';
 import '../services/facility_time.dart';
 import '../services/server_clock.dart';
@@ -90,6 +91,40 @@ class QueueTicketScreen extends StatelessWidget {
 
   String? get _facilityId =>
       RegExp(r'facility=([^|]+)').firstMatch(qrPayload)?.group(1);
+
+  String? get _queueId =>
+      RegExp(r'queue=([^|]+)').firstMatch(qrPayload)?.group(1);
+
+  /// The floor of the ticket's service, when its branch has floors.
+  Widget _floorLine() {
+    final fid = _facilityId, qid = _queueId;
+    QueueFloors.instance.load(fid, qid);
+    return ValueListenableBuilder<int>(
+      valueListenable: QueueFloors.instance.changed,
+      builder: (context, _, __) {
+        final floor = QueueFloors.instance.cached(fid, qid);
+        if (floor.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.layers_outlined, size: 15, color: fg(Color(0xFF66758B))),
+              const SizedBox(width: 4),
+              Text(
+                floor,
+                style: TextStyle(
+                  color: fg(Color(0xFF66758B)),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 
   String get _maskedId {
     if (idNumber.length <= 4) return idNumber;
@@ -470,6 +505,7 @@ class QueueTicketScreen extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+                _floorLine(),
               ],
             ),
           ),

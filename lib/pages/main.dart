@@ -21,6 +21,7 @@ import 'employee_pending_screen.dart';
 import 'employee_profile_screen.dart';
 import 'facilities_screen.dart';
 import 'facility_home_screen.dart';
+import 'organization_home_screen.dart';
 import 'facility_profile_screen.dart';
 import 'facility_queues_screen.dart';
 import 'facility_scan_screen.dart';
@@ -107,6 +108,7 @@ class MyApp extends StatelessWidget {
         'citizen_settings': (_) => const CitizenSettingsScreen(),
         'app_settings': (_) => const CitizenSettingsScreen(),
         'facility_home_screen': (_) => const FacilityHomeScreen(),
+        'organization_home_screen': (_) => const OrganizationHomeScreen(),
         'facility_queues_screen': (_) => const FacilityQueuesScreen(),
         'facility_scan_screen': (_) => const FacilityScanScreen(),
         'facility_staff_screen': (_) => const FacilityStaffScreen(),

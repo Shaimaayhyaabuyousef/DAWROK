@@ -82,6 +82,8 @@ Rules:
 - Write like a person, not a program: never show field names, ids or codes from the tools (such as bookAheadDays, queueId, openDays) and never put them in brackets. Say it plainly, for example «الحجز لهذه الخدمة لليوم فقط» or «تعمل من الأحد إلى الخميس».
 - Use the service and facility names exactly as the tools give them.
 - Before saying a day is closed or full, check it with checkAvailability; do not guess from the lists.
+- Some organizations have several branches (results with the same organization). If the citizen did not say which branch, list the branches by name and address and ask which one suits them. A citizen can hold only one ticket for a service in the whole organization per day, whatever the branch.
+- When a service has a floor, tell the citizen the floor with the booking.
 ''';
 }
 
@@ -242,7 +244,11 @@ class DawrokAgentTools implements AgentTools {
               .docs
           : const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
       final services = <Map<String, Object?>>[];
-      var hit = want.isEmpty || normalizeArabic(name).contains(want);
+      final orgName = (data['orgName'] as String? ?? '').trim();
+      final branch = (data['branchName'] as String? ?? '').trim();
+      var hit = want.isEmpty || normalizeArabic(name).contains(want) ||
+          (orgName.isNotEmpty && normalizeArabic(orgName).contains(want)) ||
+          (branch.isNotEmpty && normalizeArabic(branch).contains(want));
       for (final q in queues) {
         final m = q.data();
         final service = (m['service'] as String? ?? '').trim();
@@ -259,6 +265,8 @@ class DawrokAgentTools implements AgentTools {
           'service': shown,
           'hours': '${_minutes((m['startsAtMinutes'] as num?)?.toInt() ?? 0)}'
               '–${_minutes((m['endsAtMinutes'] as num?)?.toInt() ?? 0)}',
+          if ((m['floor'] as String? ?? '').trim().isNotEmpty)
+            'floor': (m['floor'] as String).trim(),
           'arrivalWindowMinutes': policy.arrivalMinutes,
           'bookAheadDays': policy.bookAheadDays,
           'openDays': [for (final d in policy.openDays) _weekdaysAr[d - 1]],
@@ -267,6 +275,8 @@ class DawrokAgentTools implements AgentTools {
       final row = <String, Object?>{
         'facilityId': f.id,
         'name': name,
+        if (orgName.isNotEmpty) 'organization': orgName,
+        if (branch.isNotEmpty) 'branch': branch,
         if ((data['address'] as String?)?.trim().isNotEmpty == true)
           'address': (data['address'] as String).trim(),
         'openNow': open,

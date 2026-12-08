@@ -20,6 +20,7 @@ Color get _field => bg(Color(0xFFF7F9FC));
 Future<FacilityQueueDraft?> showFacilityAddQueueSheet(
   BuildContext context, {
   FacilityQueue? editing,
+  List<String> floors = const [],
   List<String> services = const [
     'General Service',
     'Appointments',
@@ -42,7 +43,7 @@ Future<FacilityQueueDraft?> showFacilityAddQueueSheet(
         child: SizedBox(
           width: math.min(393.0, media.size.width),
           height: math.min(753.0, maxHeight),
-          child: _QueueSheetContent(editing: editing, services: services),
+          child: _QueueSheetContent(editing: editing, services: services, floors: floors),
         ),
       );
     },
@@ -52,8 +53,9 @@ Future<FacilityQueueDraft?> showFacilityAddQueueSheet(
 class _QueueSheetContent extends StatefulWidget {
   final FacilityQueue? editing;
   final List<String> services;
+  final List<String> floors;
 
-  const _QueueSheetContent({required this.editing, required this.services});
+  const _QueueSheetContent({required this.editing, required this.services, this.floors = const []});
 
   @override
   State<_QueueSheetContent> createState() => _QueueSheetContentState();
@@ -75,11 +77,16 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
   int _notice = QueuePolicy.defaultNotice;
   int _ahead = 0;
   Set<int> _days = {...QueuePolicy.allDays};
+  String _floor = '';
 
   @override
   void initState() {
     super.initState();
     final queue = widget.editing;
+    final floors = widget.floors;
+    _floor = queue != null && floors.contains(queue.floor)
+        ? queue.floor
+        : (floors.isEmpty ? '' : floors.first);
     if (queue != null) {
       _service = queue.service;
       _capacity = queue.capacity;
@@ -158,6 +165,7 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
     }
     setState(() => _saving = true);
     Navigator.of(context).pop(FacilityQueueDraft(
+      floor: _floor,
       policy: QueuePolicy(
         arrivalMinutes: _arrival,
         graceMinutes: _grace,
@@ -493,6 +501,23 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
           Text(tr('Booking rules'), style: TextStyle(fontSize: 14.5,
               color: _dark, fontWeight: FontWeight.bold)),
           const SizedBox(height: 14),
+          if (widget.floors.isNotEmpty) ...[
+            _ruleTitle('Floor', 'Where citizens go for this service.'),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final f in widget.floors)
+                  ChoiceChip(
+                    key: ValueKey('floor-$f'),
+                    label: Text(f),
+                    selected: f == _floor,
+                    onSelected: (_) => setState(() => _floor = f),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+          ],
           _ruleTitle('Arrival window length',
               'Each ticket gets a time window of this length to arrive.'),
           _chips<int>(QueuePolicy.arrivalChoices, _arrival, (v) => '${v}m',

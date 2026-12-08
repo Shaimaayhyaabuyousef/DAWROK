@@ -92,7 +92,8 @@ class _TurnAlertHostState extends State<TurnAlertHost> {
 
   Widget _card(TurnAlert a) {
     final window = a.windowNumber;
-    final where = a.facilityName.isEmpty ? '' : ' · ${a.facilityName}';
+    final where = (a.floor.isEmpty ? '' : ' · ${a.floor}') +
+        (a.facilityName.isEmpty ? '' : ' · ${a.facilityName}');
     final title = switch (a.kind) {
       TurnAlertKind.called => tr("It's your turn"),
       TurnAlertKind.near => tr('Your turn is near'),

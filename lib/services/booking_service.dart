@@ -468,10 +468,18 @@ class BookingService {
           );
           // One ticket per service at a facility per day, whichever of its
           // queues (shifts) offers it. Older guards used the queue as key.
-          final serviceKey = '$facilityId|${q['service']}';
-          if (queues.containsKey(serviceKey) || queues.containsKey(queueKey)) {
+          // One ticket per service a day across the whole organization: a
+          // citizen cannot hold the same service at two of its branches.
+          final orgId = (facility.data()?['orgId'] as String?) ?? facilityId;
+          final serviceKey = '$orgId|${q['service']}';
+          final legacyKey = '$facilityId|${q['service']}';
+          if (queues.containsKey(serviceKey) ||
+              queues.containsKey(legacyKey) ||
+              queues.containsKey(queueKey)) {
             throw StateError(
-              'You already have a ticket for this service at this facility today.',
+              orgId == facilityId
+                  ? 'You already have a ticket for this service at this facility today.'
+                  : 'You already have a ticket for this service at another branch today.',
             );
           }
           if (slots.containsKey(slotKey)) {

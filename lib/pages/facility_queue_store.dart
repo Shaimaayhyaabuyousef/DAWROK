@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../services/queue_floors.dart';
 import '../services/queue_assignment_service.dart';
 import '../services/queue_catalog.dart';
 import '../services/queue_policy.dart';
@@ -29,7 +30,11 @@ class FacilityQueue {
   final bool isActive;
   final QueuePolicy policy;
 
+  /// The branch floor the service is on ('' when the branch has no floors).
+  final String floor;
+
   const FacilityQueue({
+    this.floor = '',
     this.policy = const QueuePolicy(),
     this.documentId,
     required this.windowNumber,
@@ -59,6 +64,7 @@ class FacilityQueue {
     bool? isActive,
   }) {
     return FacilityQueue(
+      floor: floor,
       policy: policy,
       documentId: documentId,
       windowNumber: windowNumber,
@@ -87,8 +93,10 @@ class FacilityQueueDraft {
   final TimeOfDay startsAt;
   final TimeOfDay endsAt;
   final QueuePolicy policy;
+  final String floor;
 
   const FacilityQueueDraft({
+    this.floor = '',
     this.policy = const QueuePolicy(),
     this.windowCount = 0,
     required this.service,
@@ -114,6 +122,8 @@ class FacilityQueueStore extends ChangeNotifier {
     _authSub = FirebaseAuth.instance.authStateChanges().listen((_) {
       _watch?.cancel();
       _bookingsSub?.cancel();
+      _facilitySub?.cancel();
+      _floors = const [];
       _counts = {};
       _facilityId = null;
       _queues.clear();
@@ -127,6 +137,11 @@ class FacilityQueueStore extends ChangeNotifier {
   final _db = FirebaseFirestore.instance;
   StreamSubscription<User?>? _authSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _watch, _bookingsSub;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _facilitySub;
+  List<String> _floors = const [];
+
+  /// The branch's floors, in the order the manager set.
+  List<String> get floors => _floors;
   Map<int,int> _counts = {};
   final Set<String> _expiryTried = {};
   String? _facilityId;
@@ -144,6 +159,11 @@ class FacilityQueueStore extends ChangeNotifier {
     try {
       final id = await FacilityContext.instance.requireFacilityId();
       _facilityId = id;
+      await _facilitySub?.cancel();
+      _facilitySub = _db.collection('facilities').doc(id).snapshots().listen((s) {
+        _floors = cleanFloors(s.data()?['floors'] as List? ?? const []);
+        notifyListeners();
+      }, onError: (Object _) {});
       _bookingsSub = _db.collection('bookings')
           .where('facilityId', isEqualTo: id).snapshots().listen((snap) {
         // Tickets left when service hours end close without points lost.
@@ -223,6 +243,7 @@ class FacilityQueueStore extends ChangeNotifier {
     final start = (m['startsAtMinutes'] as num?)?.toInt() ?? 480;
     final end = (m['endsAtMinutes'] as num?)?.toInt() ?? 1020;
     return FacilityQueue(
+      floor: (m['floor'] as String?) ?? '',
       policy: QueuePolicy.of(m),
       documentId: doc.id,
       windowNumber: (m['windowNumber'] as num?)?.toInt() ?? 0,
@@ -272,6 +293,7 @@ class FacilityQueueStore extends ChangeNotifier {
         'endsAtMinutes': facilityTimeInMinutes(draft.endsAt),
         'isActive': false,
         'archived': false,
+        'floor': draft.floor,
         ...draft.policy.toFields(),
         'createdAt': FieldValue.serverTimestamp(),
       });
@@ -326,10 +348,60 @@ class FacilityQueueStore extends ChangeNotifier {
         'waitingMinutes': draft.waitingMinutes, 'shift': draft.shift.name,
         'startsAtMinutes': facilityTimeInMinutes(draft.startsAt),
         'endsAtMinutes': facilityTimeInMinutes(draft.endsAt),
+        'floor': draft.floor,
         ...draft.policy.toFields(),
       });
     });
     await QueueAssignmentService.instance.rebalance(_facilityId!);
+  }
+
+  /// Adds a floor to the branch.
+  Future<void> addFloor(String name) async {
+    final floor = name.trim();
+    if (floor.isEmpty) throw StateError('Enter the floor name.');
+    if (floor.length > 40) throw StateError('Floor name is too long.');
+    if (_floors.contains(floor)) throw StateError('This floor already exists.');
+    if (_floors.length >= 20) throw StateError('A branch can have at most 20 floors.');
+    await _facility().update({'floors': [..._floors, floor]});
+  }
+
+  /// Renames a floor and moves its queues to the new name.
+  Future<void> renameFloor(String from, String to) async {
+    final floor = to.trim();
+    if (floor == from) return;
+    if (floor.isEmpty) throw StateError('Enter the floor name.');
+    if (floor.length > 40) throw StateError('Floor name is too long.');
+    if (_floors.contains(floor)) throw StateError('This floor already exists.');
+    final fac = _facility();
+    final list = [..._floors];
+    final at = list.indexOf(from);
+    if (at < 0) return;
+    // The new name must exist before queues move to it, then the old one goes.
+    await fac.update({'floors': [...list, floor]});
+    final using = await fac.collection('queues').where('floor', isEqualTo: from).get();
+    final batch = _db.batch();
+    for (final q in using.docs) {
+      batch.update(q.reference, {'floor': floor});
+    }
+    await batch.commit();
+    list[at] = floor;
+    await fac.update({'floors': list});
+  }
+
+  /// Removes a floor; refused while a queue is still on it.
+  Future<void> removeFloor(String name) async {
+    final fac = _facility();
+    final using = await fac.collection('queues').where('floor', isEqualTo: name).get();
+    if (using.docs.any((d) => d.data()['archived'] != true)) {
+      throw StateError('Move the queues on this floor first.');
+    }
+    await fac.update({'floors': _floors.where((f) => f != name).toList()});
+  }
+
+  DocumentReference<Map<String, dynamic>> _facility() {
+    final id = _facilityId;
+    if (id == null) throw StateError('Facility data has not loaded.');
+    return _db.collection('facilities').doc(id);
   }
 
   Future<void> setActive(int n, bool active) => _ref(n).update({'isActive': active});

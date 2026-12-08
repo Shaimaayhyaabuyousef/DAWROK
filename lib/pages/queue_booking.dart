@@ -1,6 +1,7 @@
 import '../services/facility_time.dart';
 import 'queue_ticket_screen.dart';
 import '../services/booking_cancellation.dart';
+import '../services/queue_floors.dart';
 import '../services/server_clock.dart';
 import '../services/booking_waitlist.dart';
 import 'dart:async';
@@ -68,6 +69,9 @@ class TurnAlert {
   final String facilityName;
   final TurnAlertKind kind;
 
+  /// Where the service is, when the branch has floors ('' otherwise).
+  final String floor;
+
   /// The new position (postponed) or expected delay in minutes (delayed).
   final int? value;
   const TurnAlert({
@@ -77,6 +81,7 @@ class TurnAlert {
     required this.facilityName,
     TurnAlertKind? kind,
     this.value,
+    this.floor = '',
   }) : kind = kind ?? (called ? TurnAlertKind.called : TurnAlertKind.near);
 }
 
@@ -256,12 +261,18 @@ class QueueBookingStore extends ChangeNotifier {
       }
       _lastPostponed[d.id] = postponed;
       final before = _lastStatus[d.id];
+      final fid = d.data()['facilityId'] as String?;
+      final qid = d.data()['queueId'] as String?;
+      if (['waiting', 'called'].contains(status)) {
+        QueueFloors.instance.load(fid, qid);
+      }
       if (!_firstSnapshot && status == 'called' && before != 'called') {
         alert.value = TurnAlert(
           ticketId: d.id,
           called: true,
           windowNumber: (d.data()['windowNumber'] as num?)?.toInt(),
           facilityName: d.data()['facilityName'] as String? ?? '',
+          floor: QueueFloors.instance.cached(fid, qid),
         );
       }
       _lastStatus[d.id] = status;

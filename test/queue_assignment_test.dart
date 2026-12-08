@@ -1,3 +1,4 @@
+import 'package:first_project/services/work_hours.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
 import 'package:first_project/pages/facility_add_queue_sheet.dart';
@@ -23,6 +24,7 @@ void main() {
               onPressed: () async {
                 saved = await showFacilityAddQueueSheet(
                   context,
+                  work: const WorkHours(8 * 60, 14 * 60),
                   editing: const FacilityQueue(
                     windowNumber: 7,
                     windowCount: 0,

@@ -53,8 +53,14 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
   }
 
   Future<void> _openAdd(BuildContext context) async {
+    if (FacilityQueueStore.instance.work == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+          tr('Set your facility’s working hours first from the home screen.'))));
+      return;
+    }
     final draft = await showFacilityAddQueueSheet(context,
-        floors: FacilityQueueStore.instance.floors);
+        floors: FacilityQueueStore.instance.floors,
+        work: FacilityQueueStore.instance.work);
     if (draft == null || !context.mounted) return;
     if (!await confirmAction(context,
         title: 'Create this queue?',
@@ -80,7 +86,8 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
 
   Future<void> _edit(BuildContext context, FacilityQueue queue) async {
     final draft = await showFacilityAddQueueSheet(context,
-        editing: queue, floors: FacilityQueueStore.instance.floors);
+        editing: queue, floors: FacilityQueueStore.instance.floors,
+        work: FacilityQueueStore.instance.work);
     if (draft == null || !context.mounted) return;
     if (!await confirmAction(context,
         title: 'Save changes to this queue?',

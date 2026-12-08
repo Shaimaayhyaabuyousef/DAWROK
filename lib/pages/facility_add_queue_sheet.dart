@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'facility_queue_store.dart';
 import '../services/queue_policy.dart';
+import '../services/work_hours.dart';
 import 'package:first_project/l10n/app_language.dart';
 
 import 'package:first_project/theme/app_theme.dart';
@@ -21,6 +22,7 @@ Future<FacilityQueueDraft?> showFacilityAddQueueSheet(
   BuildContext context, {
   FacilityQueue? editing,
   List<String> floors = const [],
+  WorkHours? work,
   List<String> services = const [
     'General Service',
     'Appointments',
@@ -43,7 +45,7 @@ Future<FacilityQueueDraft?> showFacilityAddQueueSheet(
         child: SizedBox(
           width: math.min(393.0, media.size.width),
           height: math.min(753.0, maxHeight),
-          child: _QueueSheetContent(editing: editing, services: services, floors: floors),
+          child: _QueueSheetContent(editing: editing, services: services, floors: floors, work: work),
         ),
       );
     },
@@ -54,8 +56,9 @@ class _QueueSheetContent extends StatefulWidget {
   final FacilityQueue? editing;
   final List<String> services;
   final List<String> floors;
+  final WorkHours? work;
 
-  const _QueueSheetContent({required this.editing, required this.services, this.floors = const []});
+  const _QueueSheetContent({required this.editing, required this.services, this.floors = const [], this.work});
 
   @override
   State<_QueueSheetContent> createState() => _QueueSheetContentState();
@@ -67,7 +70,6 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
   int _rewardCapacity = 0;
   int _waitingMinutes = 15;
   int _windowCount = 0;
-  FacilityQueueShift _shift = FacilityQueueShift.morning;
   TimeOfDay _from = const TimeOfDay(hour: 8, minute: 0);
   TimeOfDay _to = const TimeOfDay(hour: 13, minute: 30);
   bool _saving = false;
@@ -84,6 +86,12 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
     super.initState();
     final queue = widget.editing;
     final floors = widget.floors;
+    final work = widget.work;
+    if (queue == null && work != null) {
+      // A new queue books across the whole working day until narrowed.
+      _from = TimeOfDay(hour: work.start ~/ 60, minute: work.start % 60);
+      _to = TimeOfDay(hour: work.end ~/ 60, minute: work.end % 60);
+    }
     _floor = queue != null && floors.contains(queue.floor)
         ? queue.floor
         : (floors.isEmpty ? '' : floors.first);
@@ -93,7 +101,6 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
       _rewardCapacity = queue.rewardCapacity;
       _waitingMinutes = queue.waitingMinutes;
       _windowCount = queue.windowCount;
-      _shift = queue.shift;
       _from = queue.startsAt;
       _to = queue.endsAt;
       _arrival = QueuePolicy.arrivalChoices.contains(queue.policy.arrivalMinutes)
@@ -104,19 +111,6 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
       _ahead = queue.policy.bookAheadDays;
       _days = {...queue.policy.openDays};
     }
-  }
-
-  void _selectShift(FacilityQueueShift shift) {
-    setState(() {
-      _shift = shift;
-      if (shift == FacilityQueueShift.morning) {
-        _from = const TimeOfDay(hour: 8, minute: 0);
-        _to = const TimeOfDay(hour: 13, minute: 30);
-      } else {
-        _from = const TimeOfDay(hour: 14, minute: 0);
-        _to = const TimeOfDay(hour: 19, minute: 0);
-      }
-    });
   }
 
   Future<void> _pickTime({required bool start}) async {
@@ -145,6 +139,12 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
       setState(() => _showServiceError = true);
       return;
     }
+    final work = widget.work;
+    if (work == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+          tr('Set your facility’s working hours first from the home screen.'))));
+      return;
+    }
     if (facilityTimeInMinutes(_to) <= facilityTimeInMinutes(_from)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(tr('End time must be later than start time'))),
@@ -153,8 +153,13 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
     }
     if (facilityTimeInMinutes(_to) - facilityTimeInMinutes(_from) < _arrival) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('Working hours must fit at least one arrival window'))),
+        SnackBar(content: Text(tr('Booking hours must fit at least one arrival window'))),
       );
+      return;
+    }
+    if (!work.contains(facilityTimeInMinutes(_from), facilityTimeInMinutes(_to))) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+          tr('Booking hours must be within the working hours: ${work.label}'))));
       return;
     }
     if (_days.isEmpty) {
@@ -178,7 +183,10 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
       capacity: _capacity,
       rewardCapacity: _rewardCapacity,
       waitingMinutes: _waitingMinutes,
-      shift: _shift,
+      // Kept for older readers: which half of the day the booking hours start.
+      shift: facilityTimeInMinutes(_from) < 12 * 60
+          ? FacilityQueueShift.morning
+          : FacilityQueueShift.evening,
       startsAt: _from,
       endsAt: _to,
     ));
@@ -437,22 +445,21 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  tr('Available Booking Window (Hourly)'),
+                  tr('Booking hours'),
                   style: TextStyle(fontSize: 12.5, color: _dark, fontWeight: FontWeight.bold),
                   maxLines: 2,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(child: _shiftButton(FacilityQueueShift.morning, 'Morning Shift', '08:00 - 01:30', Icons.wb_sunny_outlined)),
-              const SizedBox(width: 8),
-              Expanded(child: _shiftButton(FacilityQueueShift.evening, 'Evening Shift', '02:00 - 07:00', Icons.nightlight_round)),
-            ],
+          const SizedBox(height: 8),
+          Text(
+            tr('Tickets in this queue get arrival times only inside these hours.'),
+            style: TextStyle(fontSize: 11.5, color: _muted),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
+          _workHoursLine(),
+          const SizedBox(height: 12),
           Container(
             padding: const EdgeInsetsDirectional.fromSTEB(11, 12, 11, 12),
             decoration: BoxDecoration(
@@ -634,42 +641,43 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
     );
   }
 
-  Widget _shiftButton(FacilityQueueShift shift, String label, String hours, IconData icon) {
-    final selected = _shift == shift;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => _selectShift(shift),
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          height: 47,
-          padding: const EdgeInsets.symmetric(horizontal: 5),
-          decoration: BoxDecoration(
-            color: selected ? _blue : bg(Colors.white),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: selected ? _blue : _border),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 15, color: selected ? fg(Colors.white) : fg(Color(0xFF53637D))),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(tr(label), maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: selected ? fg(Colors.white) : fg(Color(0xFF52627A)))),
-                    Text(tr(hours), maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: selected ? fg(Colors.white) : fg(Color(0xFF52627A)))),
-                  ],
-                ),
-              ),
-            ],
-          ),
+  /// The facility's working hours, with a shortcut to book across all of them.
+  Widget _workHoursLine() {
+    final work = widget.work;
+    if (work == null) {
+      return Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: bg(Color(0xFFFFF4E5)),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text(
+          tr('Set your facility’s working hours first from the home screen.'),
+          style: TextStyle(fontSize: 12, color: fg(Color(0xFF9A5B00)), fontWeight: FontWeight.w600),
+        ),
+      );
+    }
+    final whole = facilityTimeInMinutes(_from) == work.start &&
+        facilityTimeInMinutes(_to) == work.end;
+    return Row(children: [
+      Icon(Icons.business_center_outlined, size: 16, color: _muted),
+      const SizedBox(width: 6),
+      Expanded(
+        child: Text(
+          tr('Working hours: ${work.label}'),
+          style: TextStyle(fontSize: 12, color: _dark, fontWeight: FontWeight.w600),
         ),
       ),
-    );
+      ChoiceChip(
+        key: const ValueKey('whole-day'),
+        label: Text(tr('All working hours')),
+        selected: whole,
+        onSelected: (_) => setState(() {
+          _from = TimeOfDay(hour: work.start ~/ 60, minute: work.start % 60);
+          _to = TimeOfDay(hour: work.end ~/ 60, minute: work.end % 60);
+        }),
+      ),
+    ]);
   }
 
   Widget _circleIcon(IconData icon) {

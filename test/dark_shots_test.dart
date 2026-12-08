@@ -1,3 +1,4 @@
+import 'package:first_project/services/work_hours.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -275,7 +276,8 @@ class _OpenQueueSheetState extends State<_OpenQueueSheet> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => showFacilityAddQueueSheet(context),
+      (_) => showFacilityAddQueueSheet(context,
+          work: const WorkHours(8 * 60, 14 * 60), floors: const ['الطابق الأرضي', 'الطابق الأول']),
     );
   }
 

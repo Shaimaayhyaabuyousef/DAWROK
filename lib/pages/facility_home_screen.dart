@@ -1,3 +1,5 @@
+import 'facility_queue_store.dart';
+import '../services/work_hours.dart';
 import 'dart:math' as math;
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -48,6 +50,8 @@ class FacilityHomeScreen extends StatefulWidget {
 
 class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
   bool _online = false;
+  WorkHours? _work;
+  bool _workLoaded = false;
   String _facilityId = '';
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _facilitySub;
 
@@ -63,7 +67,11 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
       if (!mounted) return;
       setState(() => _facilityId = id);
       _facilitySub = FirebaseFirestore.instance.collection('facilities').doc(id).snapshots().listen((doc) {
-        if (mounted) setState(() { _online = doc.data()?['isOnline'] == true; });
+        if (mounted) setState(() {
+          _online = doc.data()?['isOnline'] == true;
+          _work = WorkHours.of(doc.data());
+          _workLoaded = true;
+        });
       });
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(e.toString()))));
@@ -204,6 +212,8 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
                 ),
                 const SizedBox(height: 17),
                 _buildStatusCard(),
+                const SizedBox(height: 12),
+                _buildWorkHoursCard(),
                 const SizedBox(height: 16),
                 if (_facilityId.isNotEmpty) _FacilityOverview(key: ValueKey(_facilityId), id: _facilityId),
                 const SizedBox(height: 16),
@@ -278,6 +288,100 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
         ],
       ),
     );
+  }
+
+  /// Working hours belong to the facility; each queue's booking hours sit
+  /// inside them.
+  Widget _buildWorkHoursCard() {
+    final work = _work;
+    return Container(
+      key: const ValueKey('work-hours-card'),
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 8, 12),
+      decoration: BoxDecoration(
+        color: work == null && _workLoaded ? bg(Color(0xFFFFF8EC)) : bg(Colors.white),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: work == null && _workLoaded ? bd(Color(0xFFFFD79A)) : bd(Color(0xFFD9EEFC))),
+      ),
+      child: Row(children: [
+        Icon(Icons.access_time_rounded, color: ac(Color(0xFF069FEA)), size: 22),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr('Working hours'),
+                style: TextStyle(fontSize: 12, color: fg(Color(0xFF7D8DA6)))),
+            const SizedBox(height: 2),
+            Text(
+              work == null ? tr(_workLoaded ? 'Not set yet' : '—') : tr(work.label),
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: fg(Color(0xFF222E43))),
+            ),
+          ]),
+        ),
+        TextButton(
+          key: const ValueKey('edit-work-hours'),
+          onPressed: _facilityId.isEmpty ? null : _editWorkHours,
+          child: Text(tr(work == null ? 'Set' : 'Edit')),
+        ),
+      ]),
+    );
+  }
+
+  Future<void> _editWorkHours() async {
+    final now = _work ?? const WorkHours(8 * 60, 14 * 60);
+    var from = TimeOfDay(hour: now.start ~/ 60, minute: now.start % 60);
+    var to = TimeOfDay(hour: now.end ~/ 60, minute: now.end % 60);
+    final picked = await showDialog<WorkHours>(
+      context: context,
+      builder: (c) => StatefulBuilder(builder: (c, set) {
+        Future<void> pick(bool start) async {
+          final t = await showTimePicker(context: c, initialTime: start ? from : to);
+          if (t == null) return;
+          set(() {
+            if (start) {
+              from = t;
+            } else {
+              to = t;
+            }
+          });
+        }
+        Widget box(String label, TimeOfDay t, bool start) => Expanded(
+              child: OutlinedButton(
+                onPressed: () => pick(start),
+                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12)),
+                child: Column(children: [
+                  Text(tr(label), style: const TextStyle(fontSize: 11)),
+                  const SizedBox(height: 3),
+                  Text(tr(WorkHours.clock12(t.hour * 60 + t.minute)),
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                ]),
+              ),
+            );
+        return AlertDialog(
+          title: Text(tr('Working hours')),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(tr('When the facility is open. Each queue’s booking hours must be inside these hours.'),
+                style: const TextStyle(fontSize: 12.5)),
+            const SizedBox(height: 14),
+            Row(children: [box('Opens', from, true), const SizedBox(width: 10), box('Closes', to, false)]),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Cancel'))),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, WorkHours(from.hour * 60 + from.minute, to.hour * 60 + to.minute)),
+              child: Text(tr('Save')),
+            ),
+          ],
+        );
+      }),
+    );
+    if (picked == null || !mounted) return;
+    try {
+      await FacilityQueueStore.instance.setWorkHours(picked);
+      if (mounted) await showSuccess(context, 'Working hours saved');
+    } catch (e) {
+      if (!mounted) return;
+      final text = e is StateError ? e.message : '$e';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(text))));
+    }
   }
 
   Widget _buildActivationChip() {

@@ -1,3 +1,4 @@
+import 'work_hours.dart';
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -84,6 +85,7 @@ Rules:
 - Before saying a day is closed or full, check it with checkAvailability; do not guess from the lists.
 - Some organizations have several branches (results with the same organization). If the citizen did not say which branch, list the branches by name and address and ask which one suits them. A citizen can hold only one ticket for a service in the whole organization per day, whatever the branch.
 - When a service has a floor, tell the citizen the floor with the booking.
+- workingHours are when the facility is open. A service's bookingHours are when its tickets get arrival times; they are inside the working hours. A facility may run the same service in more than one queue with different booking hours: say which one you mean.
 ''';
 }
 
@@ -263,7 +265,7 @@ class DawrokAgentTools implements AgentTools {
         services.add({
           'queueId': q.id,
           'service': shown,
-          'hours': '${_minutes((m['startsAtMinutes'] as num?)?.toInt() ?? 0)}'
+          'bookingHours': '${_minutes((m['startsAtMinutes'] as num?)?.toInt() ?? 0)}'
               '–${_minutes((m['endsAtMinutes'] as num?)?.toInt() ?? 0)}',
           if ((m['floor'] as String? ?? '').trim().isNotEmpty)
             'floor': (m['floor'] as String).trim(),
@@ -280,6 +282,8 @@ class DawrokAgentTools implements AgentTools {
         if ((data['address'] as String?)?.trim().isNotEmpty == true)
           'address': (data['address'] as String).trim(),
         'openNow': open,
+        if (WorkHours.of(data) != null)
+          'workingHours': '${_minutes(WorkHours.of(data)!.start)}–${_minutes(WorkHours.of(data)!.end)}',
         'services': services,
       };
       all.add(row);

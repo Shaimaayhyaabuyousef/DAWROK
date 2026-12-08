@@ -38,6 +38,20 @@ service cloud.firestore {
         && (q.get('floor','') == ''
           || q.get('floor','') in get(/databases/$(database)/documents/facilities/$(fid)).data.get('floors',[]));
     }
+    // The facility's working hours; set together, at least 30 minutes long.
+    function validWorkHours(f) {
+      return (!('workStartMinutes' in f) && !('workEndMinutes' in f))
+        || (f.get('workStartMinutes',-1) is int && f.get('workEndMinutes',-1) is int
+          && f.workStartMinutes >= 0 && f.workEndMinutes <= 1440
+          && f.workEndMinutes - f.workStartMinutes >= 30);
+    }
+    // A queue's booking hours sit inside the facility's working hours, once
+    // the facility has set them.
+    function withinWork(fid,q) {
+      let f = get(/databases/$(database)/documents/facilities/$(fid)).data;
+      return !('workStartMinutes' in f)
+        || (q.startsAtMinutes >= f.workStartMinutes && q.endsAtMinutes <= f.workEndMinutes);
+    }
     function facilityPublished(fid) {
       return get(/databases/$(database)/documents/facilities/$(fid)).data.isActive == true
         && get(/databases/$(database)/documents/facilities/$(fid)).data.isOnline == true;
@@ -712,8 +726,9 @@ service cloud.firestore {
       allow create, delete: if false;
       allow update: if facilityOwner(fid)
         && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['name','phone','address','isOnline','nextWindowNumber','floors'])
+            .hasOnly(['name','phone','address','isOnline','nextWindowNumber','floors','workStartMinutes','workEndMinutes'])
         && validFloors(request.resource.data.get('floors',[]))
+        && validWorkHours(request.resource.data)
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 120
@@ -772,6 +787,7 @@ service cloud.firestore {
             'arrivalMinutes','graceMinutes','bookAheadDays','openDays','noticeMinutes','floor'
           ])
           && validFloor(fid,request.resource.data)
+          && withinWork(fid,request.resource.data)
           && validQueueService(fid,request.resource.data)
           && validQueuePolicy(request.resource.data)
           && qid == 'window_' + string(request.resource.data.windowNumber)
@@ -808,6 +824,9 @@ service cloud.firestore {
               'startsAtMinutes','endsAtMinutes','isActive','archived','arrivalMinutes','graceMinutes','bookAheadDays','openDays','noticeMinutes','floor'])
           && (request.resource.data.get('floor','') == resource.data.get('floor','')
             || validFloor(fid,request.resource.data))
+          && ((request.resource.data.startsAtMinutes == resource.data.startsAtMinutes
+              && request.resource.data.endsAtMinutes == resource.data.endsAtMinutes)
+            || withinWork(fid,request.resource.data))
           && validQueuePolicy(request.resource.data)
           && request.resource.data['service'] is string
           && request.resource.data['service'].size() > 0

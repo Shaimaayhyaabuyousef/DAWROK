@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../services/queue_floors.dart';
+import '../services/work_hours.dart';
 import '../services/queue_assignment_service.dart';
 import '../services/queue_catalog.dart';
 import '../services/queue_policy.dart';
@@ -124,6 +125,7 @@ class FacilityQueueStore extends ChangeNotifier {
       _bookingsSub?.cancel();
       _facilitySub?.cancel();
       _floors = const [];
+      _work = null;
       _counts = {};
       _facilityId = null;
       _queues.clear();
@@ -142,6 +144,11 @@ class FacilityQueueStore extends ChangeNotifier {
 
   /// The branch's floors, in the order the manager set.
   List<String> get floors => _floors;
+
+  WorkHours? _work;
+
+  /// The facility's working hours, or null until the manager sets them.
+  WorkHours? get work => _work;
   Map<int,int> _counts = {};
   final Set<String> _expiryTried = {};
   String? _facilityId;
@@ -162,6 +169,7 @@ class FacilityQueueStore extends ChangeNotifier {
       await _facilitySub?.cancel();
       _facilitySub = _db.collection('facilities').doc(id).snapshots().listen((s) {
         _floors = cleanFloors(s.data()?['floors'] as List? ?? const []);
+        _work = WorkHours.of(s.data());
         notifyListeners();
       }, onError: (Object _) {});
       _bookingsSub = _db.collection('bookings')
@@ -353,6 +361,28 @@ class FacilityQueueStore extends ChangeNotifier {
       });
     });
     await QueueAssignmentService.instance.rebalance(_facilityId!);
+  }
+
+  /// Sets the facility's working hours. Refused while a queue books outside
+  /// the new hours, so no ticket gets a time the facility is closed.
+  Future<void> setWorkHours(WorkHours next) async {
+    if (!WorkHours.valid(next.start, next.end)) {
+      throw StateError('Working hours must be at least 30 minutes.');
+    }
+    final fac = _db.collection('facilities')
+        .doc(await FacilityContext.instance.requireFacilityId());
+    final snap = await fac.collection('queues').get();
+    final outside = WorkHours.outside(next, [
+      for (final d in snap.docs)
+        if (d.data()['archived'] != true)
+          (d.data()['service'] as String? ?? d.id,
+           (d.data()['startsAtMinutes'] as num?)?.toInt() ?? 0,
+           (d.data()['endsAtMinutes'] as num?)?.toInt() ?? 0),
+    ]);
+    if (outside.isNotEmpty) {
+      throw StateError('Change the booking hours of these queues first: ${outside.join('، ')}');
+    }
+    await fac.update(next.toFields());
   }
 
   /// Adds a floor to the branch.

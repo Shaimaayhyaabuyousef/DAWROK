@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../services/work_hours.dart';
 import '../services/server_clock.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -518,8 +519,11 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
             .map((v) => v.toInt())
             .toList()
           ..sort();
-    final from = starts.isEmpty ? '—' : _clock(starts.first);
-    final to = ends.isEmpty ? '—' : _clock(ends.last);
+    // The facility's own working hours when set; older facilities fall back
+    // to the span of their queues' booking hours.
+    final work = WorkHours.of(facility);
+    final from = work != null ? _clock(work.start) : starts.isEmpty ? '—' : _clock(starts.first);
+    final to = work != null ? _clock(work.end) : ends.isEmpty ? '—' : _clock(ends.last);
     final waiting = waits.isEmpty
         ? '—'
         : waits.first == waits.last
@@ -778,7 +782,7 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                                                   CrossAxisAlignment.start,
                                               children: [
                                                 Text(
-                                                  tr('HOURS'),
+                                                  tr('WORKING HOURS'),
                                                   style: TextStyle(
                                                     color: fg(Color(0xFF92A3BB)),
                                                     fontSize: 10,
@@ -916,7 +920,7 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                                 (
                                   id: q.id,
                                   name: q.data()['service'] as String? ?? q.id,
-                                  hours: '${_clock((q.data()['startsAtMinutes'] as num?)?.toInt() ?? 0)} – ${_clock((q.data()['endsAtMinutes'] as num?)?.toInt() ?? 0)}',
+                                  hours: 'Booking hours: ' '${_clock((q.data()['startsAtMinutes'] as num?)?.toInt() ?? 0)} – ${_clock((q.data()['endsAtMinutes'] as num?)?.toInt() ?? 0)}',
                                   waiting: (q.data()['waitingMinutes'] as num?) == null
                                       ? null
                                       : '~${(q.data()['waitingMinutes'] as num).toInt()} mins',

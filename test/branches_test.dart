@@ -2,6 +2,7 @@ import 'package:first_project/l10n/app_language.dart';
 import 'package:first_project/services/facility_groups.dart';
 import 'package:first_project/services/organization_service.dart';
 import 'package:first_project/services/queue_floors.dart';
+import 'package:first_project/services/work_hours.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -82,5 +83,30 @@ void main() {
     expect(tr('Go to window 3 now. · الطابق الأول · مستشفى الأمل'),
         'توجّه إلى الشباك 3 الآن. · الطابق الأول · مستشفى الأمل');
     AppLanguage.locale.value = const Locale('en');
+  });
+
+  group('working hours and booking hours', () {
+    test('read from the facility, set together', () {
+      expect(WorkHours.of({'workStartMinutes': 480, 'workEndMinutes': 840})?.label, '8:00 AM – 2:00 PM');
+      expect(WorkHours.of({'workStartMinutes': 480}), isNull);
+      expect(WorkHours.of({'workStartMinutes': 480, 'workEndMinutes': 500}), isNull);
+      expect(WorkHours.of(null), isNull);
+    });
+    test('booking hours must sit inside working hours', () {
+      const w = WorkHours(480, 840);
+      expect(w.contains(480, 810), isTrue);
+      expect(w.contains(840, 1140), isFalse);
+      expect(w.contains(450, 600), isFalse);
+    });
+    test('working hours cannot shrink past a queue', () {
+      expect(WorkHours.outside(const WorkHours(480, 720),
+          [('Documents', 480, 810), ('Payments', 480, 700)]), ['Documents']);
+    });
+    test('Arabic labels', () {
+      AppLanguage.locale.value = const Locale('ar');
+      expect(tr('Working hours: 8:00 AM – 2:00 PM'), 'ساعات العمل: 8:00 ص – 2:00 م');
+      expect(tr('Booking hours: 08:00 ص – 01:30 م'), 'وقت الحجز: 08:00 ص – 01:30 م');
+      AppLanguage.locale.value = const Locale('en');
+    });
   });
 }

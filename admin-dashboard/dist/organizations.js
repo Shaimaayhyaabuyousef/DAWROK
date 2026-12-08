@@ -34,35 +34,60 @@ function orgList() {
 const orgFind = key => orgList().find(o => o.key === key);
 
 // ---- page -------------------------------------------------------------
+// Same look as the other record pages: a panel per organization, a table in
+// the shared style, badges for status, actions in the last column.
+(() => {
+  const css = document.createElement('style');
+  css.textContent = [
+    '.orgcard .panelhead{align-items:center;margin-bottom:14px}',
+    '.orgcard .panelhead h2{margin:0}',
+    '.orgactions{display:inline-flex;gap:8px;flex-wrap:wrap}',
+    '.orgowner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;margin-bottom:16px;border:1px solid #e3e9ed;border-radius:9px;background:#f7f9fa;font-size:13px}',
+    '.orgowner .label{color:#617184}',
+    '.orgowner .outline{margin-inline-start:auto}',
+    '.orgtable{table-layout:fixed;min-width:660px}',
+    '.orgcard .panelhead{flex-wrap:wrap}',
+    '.orgcard .panelhead .muted{white-space:nowrap}',
+    '.orgtable th:nth-child(1),.orgtable td:nth-child(1){width:110px}',
+    '.orgtable th:nth-child(3),.orgtable td:nth-child(3){width:170px}',
+    '.orgtable th:nth-child(4),.orgtable td:nth-child(4){width:100px}',
+    '.orgtable th:nth-child(5),.orgtable td:nth-child(5){width:160px}',
+    '.orgtable td{vertical-align:middle}',
+    '.badge.off{background:#fdecea;color:#b42318}',
+    '.orgempty{color:#758393;font-size:13px;margin:0}',
+  ].join('');
+  document.head.appendChild(css);
+})();
+
 function orgPage() {
   const list = orgList();
-  const intro = '<div class="panel section"><p>' + t(
-    'Use this when one organization has several branches. Each branch gets its own facility number and manager account. The organization owner signs in to the same app and sees all branches without changing them. A citizen can hold only one ticket for a service in the whole organization per day.',
-    'لكل جهة لها أكثر من فرع: يحصل كل فرع على رقم منشأة وحساب مسؤول خاص به، ويدخل مالك الجهة إلى التطبيق نفسه فيرى كل الفروع دون أن يعدّل فيها. ويحجز المواطن تذكرة واحدة فقط للخدمة في الجهة كلها يوميًا.') + '</p></div>';
-  const cardsHtml = list.length ? list.map(orgCard).join('') :
-    '<div class="panel section"><p>' + t('No organizations yet.', 'لا توجد جهات بعد.') + '</p></div>';
-  return head(L('organizations'), t('Organizations, their branches and owners.', 'الجهات وفروعها ومالكوها.'),
-    btn(t('Create organization', 'إنشاء جهة'), 'orgCreate()')) + intro + cardsHtml;
+  const sub = t('Each branch has its own manager account. The organization owner sees every branch without changing it, and a citizen holds one ticket per service across the whole organization each day.',
+    'لكل فرع حساب مسؤول خاص به، ومالك الجهة يرى كل الفروع دون أن يعدّل فيها، والمواطن يحجز تذكرة واحدة للخدمة في الجهة كلها يوميًا.');
+  return head(L('organizations'), sub, btn(t('Create organization', 'إنشاء جهة'), 'orgCreate()')) +
+    (list.length ? list.map(orgCard).join('') :
+      '<div class="panel section"><p class="orgempty">' + t('No organizations yet.', 'لا توجد جهات بعد.') + '</p></div>');
 }
 
 function orgCard(o) {
   const k = esc(o.key);
-  const chip = s => '<span class="status">' + esc(tr(s)) + '</span>';
   const action = (label, fn) => '<button class="outline" onclick="' + fn + '">' + label + '</button>';
+  const badge = s => '<span class="badge' + (s === 'Active' ? '' : ' off') + '">' + esc(tr(s)) + '</span>';
+  const count = o.branches.length === 1 ? t('1 branch', 'فرع واحد') : fmt(o.branches.length) + ' ' + t('branches', 'فروع');
   const rowsHtml = o.branches.map(b =>
-    '<tr><td dir="ltr">' + esc(b.id) + '</td><td>' + esc(b.label) + '</td><td dir="ltr">' + esc(b.phone) + '</td><td>' +
-    chip(b.missing ? 'Closed' : b.active ? 'Active' : 'Stopped') + '</td><td>' +
+    '<tr><td dir="ltr">#' + esc(b.id) + '</td><td><b>' + esc(b.label) + '</b></td><td dir="ltr">' + esc(b.phone || '—') + '</td><td>' +
+    badge(b.missing ? 'Closed' : b.active ? 'Active' : 'Stopped') + '</td><td>' +
     (b.missing ? '' : action(b.active ? t('Stop branch', 'إيقاف الفرع') : t('Resume branch', 'إعادة تشغيل الفرع'),
       "orgToggleBranch('" + k + "','" + esc(b.id) + "'," + (b.active ? 'false' : 'true') + ')')) + '</td></tr>').join('');
-  return '<div class="panel section" data-org="' + k + '"><div class="panelhead"><h2>' + esc(o.name) +
-    ' <span class="muted">(' + (o.branches.length === 1 ? t('1 branch', 'فرع واحد') : fmt(o.branches.length) + ' ' + t('branches', 'فروع')) + ')</span></h2><span style="display:inline-flex;gap:6px">' +
-    action(t('Add branch', 'إضافة فرع'), "orgAddBranch('" + k + "')") +
-    action(t('Rename', 'تعديل الاسم'), "orgRename('" + k + "')") + '</span></div>' +
-    '<p>' + t('Owner account', 'حساب مالك الجهة') + ': ' + (o.owner ? '<b dir="ltr">' + esc(o.owner) + '</b>' :
-      '<span class="muted">' + t('None yet', 'لا يوجد بعد') + '</span> ' + action(t('Create owner account', 'إنشاء حساب المالك'), "orgOwnerForm('" + k + "')")) + '</p>' +
-    '<div class="tablebox"><table><thead><tr><th>' + t('Facility no.', 'رقم المنشأة') + '</th><th>' + t('Branch', 'الفرع') +
-    '</th><th>' + t('Manager phone', 'هاتف مسؤول الفرع') + '</th><th>' + t('Status', 'الحالة') + '</th><th></th></tr></thead><tbody>' +
-    rowsHtml + '</tbody></table></div></div>';
+  const owner = '<div class="orgowner"><span class="label">' + t('Owner account', 'حساب مالك الجهة') + '</span>' +
+    (o.owner ? '<b dir="ltr">' + esc(o.owner) + '</b>' :
+      '<span class="muted">' + t('None yet', 'لا يوجد بعد') + '</span>' + action(t('Create owner account', 'إنشاء حساب المالك'), "orgOwnerForm('" + k + "')")) + '</div>';
+  return '<div class="panel section orgcard" data-org="' + k + '"><div class="panelhead"><h2>' + esc(o.name) +
+    ' <span class="muted">(' + count + ')</span></h2><span class="orgactions">' +
+    action(t('Rename', 'تعديل الاسم'), "orgRename('" + k + "')") +
+    action(t('Add branch', 'إضافة فرع'), "orgAddBranch('" + k + "')") + '</span></div>' + owner +
+    '<div class="tablebox"><table class="orgtable"><thead><tr><th>' + t('Facility no.', 'رقم المنشأة') + '</th><th>' + t('Branch', 'الفرع') +
+    '</th><th>' + t('Manager phone', 'هاتف مسؤول الفرع') + '</th><th>' + t('Status', 'الحالة') + '</th><th>' + t('Actions', 'الإجراءات') +
+    '</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></div></div>';
 }
 
 // ---- forms ------------------------------------------------------------

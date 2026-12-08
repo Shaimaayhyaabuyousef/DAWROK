@@ -169,6 +169,16 @@ class _ServiceTile extends StatelessWidget {
                         if (s.waiting != null) _meta(Icons.hourglass_bottom_rounded, s.waiting!),
                       ],
                     ),
+                    // A long reason (such as when booking opens) reads
+                    // better under the service than squeezed in the badge.
+                    if (!s.available && _long(s.note))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          tr(s.note!),
+                          style: TextStyle(color: fg(Color(0xFFB26A00)), fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -180,7 +190,9 @@ class _ServiceTile extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  tr(s.available ? 'Available' : s.note ?? 'Unavailable today'),
+                  tr(s.available
+                      ? 'Available'
+                      : _long(s.note) ? 'Unavailable' : s.note ?? 'Unavailable today'),
                   style: TextStyle(
                     color: s.available ? fg(Color(0xFF2E7D32)) : _muted,
                     fontSize: 12,
@@ -195,12 +207,14 @@ class _ServiceTile extends StatelessWidget {
     );
   }
 
+  static bool _long(String? note) => note != null && tr(note).length > 22;
+
   Widget _meta(IconData icon, String text) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
       Icon(icon, size: 14, color: _muted),
       const SizedBox(width: 4),
-      Text(tr(text), style: TextStyle(color: _muted, fontSize: 12.5)),
+      Flexible(child: Text(tr(text), style: TextStyle(color: _muted, fontSize: 12.5))),
     ],
   );
 }

@@ -62,13 +62,16 @@ service cloud.firestore {
     }
     // The facility's minute of the day now, kept cheap because the booking
     // request is already near the rules' expression limit: summer time
-    // (UTC+3) for 2026–2030 as in facilityWall, else UTC+2.
+    // (UTC+3) for 2026–2030 as in facilityWall, else UTC+2. Whole numbers
+    // only: compared in milliseconds.
+    function inSummer(ms) {
+      return (ms >= 1774656000000 && ms < 1792796400000) || (ms >= 1806105600000 && ms < 1824850800000)
+        || (ms >= 1837555200000 && ms < 1856300400000) || (ms >= 1869004800000 && ms < 1887750000000)
+        || (ms >= 1901059200000 && ms < 1919199600000);
+    }
     function nowWallMinutes() {
-      let s = request.time.toMillis() / 1000;
-      let summer = (s >= 1774656000 && s < 1792796400) || (s >= 1806105600 && s < 1824850800)
-        || (s >= 1837555200 && s < 1856300400) || (s >= 1869004800 && s < 1887750000)
-        || (s >= 1901059200 && s < 1919199600);
-      return (request.time.hours() * 60 + request.time.minutes() + (summer ? 180 : 120)) % 1440;
+      return (request.time.hours() * 60 + request.time.minutes()
+        + (inSummer(request.time.toMillis()) ? 180 : 120)) % 1440;
     }
     function openBetween(m, q) {
       return m >= q.bookingOpensMinutes && m < q.bookingClosesMinutes;

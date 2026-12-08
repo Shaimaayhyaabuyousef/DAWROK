@@ -39,6 +39,8 @@ try {
     await a.doc('users/boss').set({ uid: 'boss', role: 'organization', status: 'active', orgId: 'org1' });
     await a.doc('users/oc1').set({ uid: 'oc1', role: 'citizen', displayName: 'oc1' });
     await a.doc('citizen_identity/oc1').set({ nationalId: '123456789' });
+    await a.doc('users/oc2').set({ uid: 'oc2', role: 'citizen', displayName: 'oc2' });
+    await a.doc('citizen_identity/oc2').set({ nationalId: '223456789' });
   });
   const book = (uid, fid, slot, id, guardKey) => async () => {
     const db = testEnv.authenticatedContext(uid).firestore();
@@ -78,6 +80,7 @@ try {
     .doc('facilities/200002/queues/window_1').update({ bookingOpensMinutes: 600, bookingClosesMinutes: 500 }));
   await step('manager sets booking hours', true, () => testEnv.authenticatedContext('m2').firestore()
     .doc('facilities/200002/queues/window_1').update({ bookingOpensMinutes: 0, bookingClosesMinutes: 1440 }));
+  await step('booking inside the queue booking hours works', true, book('oc2', '200002', S2, 'p1', 'org1|S'));
   const boss = testEnv.authenticatedContext('boss').firestore();
   await step('owner reads the organization', true, () => boss.doc('organizations/org1').get());
   await step('owner cannot read another organization', false, () => boss.doc('organizations/org2').get());

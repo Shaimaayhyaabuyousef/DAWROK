@@ -145,6 +145,7 @@ void main() {
     'add_staff': () => const FacilityAddStaffScreen(),
     'who_we_are': () => const WhoWeAreScreen(),
     'queue_sheet': () => const _OpenQueueSheet(),
+    'queue_sheet_hours': () => const _OpenQueueSheet(),
     'assistant': () {
       final agent = BookingAgent(brain: _QuietBrain(), tools: _NoTools())
         ..add(AgentEntry(AgentEntryKind.user, 'بدي دور خبز بكرا الصبح'))
@@ -317,6 +318,13 @@ void main() {
         );
         for (var i = 0; i < 6; i++) {
           await tester.pump(const Duration(milliseconds: 200));
+        }
+        if (entry.key == 'queue_sheet_hours') {
+          await tester.drag(
+            find.byType(SingleChildScrollView).last,
+            const Offset(0, -380),
+          );
+          await tester.pumpAndSettle();
         }
         if (entry.key == 'queue_sheet') {
           await tester.drag(

@@ -60,11 +60,11 @@ service cloud.firestore {
           && q.bookingOpensMinutes >= 0 && q.bookingClosesMinutes <= 1440
           && q.bookingClosesMinutes > q.bookingOpensMinutes);
     }
+    function wallMinutes(w) { return w.hours() * 60 + w.minutes(); }
     function bookingOpenNow(q) {
-      let w = facilityWall(request.time);
-      let m = w.hours() * 60 + w.minutes();
       return !('bookingOpensMinutes' in q)
-        || (m >= q.bookingOpensMinutes && m < q.bookingClosesMinutes);
+        || (wallMinutes(facilityWall(request.time)) >= q.bookingOpensMinutes
+          && wallMinutes(facilityWall(request.time)) < q.bookingClosesMinutes);
     }
     function facilityPublished(fid) {
       return get(/databases/$(database)/documents/facilities/$(fid)).data.isActive == true

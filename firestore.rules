@@ -60,11 +60,21 @@ service cloud.firestore {
           && q.bookingOpensMinutes >= 0 && q.bookingClosesMinutes <= 1440
           && q.bookingClosesMinutes > q.bookingOpensMinutes);
     }
-    function wallMinutes(w) { return w.hours() * 60 + w.minutes(); }
+    // The facility's minute of the day now, kept cheap because the booking
+    // request is already near the rules' expression limit: summer time
+    // (UTC+3) for 2026–2030 as in facilityWall, else UTC+2.
+    function nowWallMinutes() {
+      let s = request.time.toMillis() / 1000;
+      let summer = (s >= 1774656000 && s < 1792796400) || (s >= 1806105600 && s < 1824850800)
+        || (s >= 1837555200 && s < 1856300400) || (s >= 1869004800 && s < 1887750000)
+        || (s >= 1901059200 && s < 1919199600);
+      return (request.time.hours() * 60 + request.time.minutes() + (summer ? 180 : 120)) % 1440;
+    }
+    function openBetween(m, q) {
+      return m >= q.bookingOpensMinutes && m < q.bookingClosesMinutes;
+    }
     function bookingOpenNow(q) {
-      return !('bookingOpensMinutes' in q)
-        || (wallMinutes(facilityWall(request.time)) >= q.bookingOpensMinutes
-          && wallMinutes(facilityWall(request.time)) < q.bookingClosesMinutes);
+      return !('bookingOpensMinutes' in q) || openBetween(nowWallMinutes(), q);
     }
     function facilityPublished(fid) {
       return get(/databases/$(database)/documents/facilities/$(fid)).data.isActive == true

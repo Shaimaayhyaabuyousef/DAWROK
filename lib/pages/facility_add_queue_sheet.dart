@@ -631,8 +631,6 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
                   fit: BoxFit.scaleDown,
                   child: Text(tr(facilityTimeText(time)), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: _dark)),
                 ),
-                const SizedBox(height: 3),
-                Text(tr(facilityTimeText(time)), style: TextStyle(fontSize: 10, color: fg(Color(0xFF008FE2)))),
               ],
             ),
           ),

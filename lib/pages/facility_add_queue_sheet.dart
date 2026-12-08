@@ -659,15 +659,19 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
     }
     final whole = facilityTimeInMinutes(_from) == work.start &&
         facilityTimeInMinutes(_to) == work.end;
-    return Row(children: [
-      Icon(Icons.business_center_outlined, size: 16, color: _muted),
-      const SizedBox(width: 6),
-      Expanded(
-        child: Text(
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.business_center_outlined, size: 16, color: _muted),
+        const SizedBox(width: 6),
+        Text(
           tr('Working hours: ${work.label}'),
           style: TextStyle(fontSize: 12, color: _dark, fontWeight: FontWeight.w600),
         ),
-      ),
+      ]),
       ChoiceChip(
         key: const ValueKey('whole-day'),
         label: Text(tr('All working hours')),
@@ -677,7 +681,8 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
           _to = TimeOfDay(hour: work.end ~/ 60, minute: work.end % 60);
         }),
       ),
-    ]);
+      ],
+    );
   }
 
   Widget _circleIcon(IconData icon) {

@@ -1,3 +1,11 @@
+import 'package:first_project/pages/organization_home_screen.dart';
+import 'package:first_project/pages/facility_floors_screen.dart';
+import 'package:first_project/pages/work_hours_card.dart';
+import 'package:first_project/pages/facilities_screen.dart';
+import 'package:first_project/pages/citizen_booking_controls.dart';
+import 'package:first_project/services/organization_service.dart';
+import 'package:first_project/services/facility_groups.dart';
+import 'package:first_project/services/queue_floors.dart';
 import 'package:first_project/services/work_hours.dart';
 import 'dart:async';
 import 'dart:io';
@@ -174,6 +182,81 @@ void main() {
                 body: r.$4, at: r.$5, unread: r.$6),
           ),
         ),
+      );
+    },
+    'org_branches': () => Scaffold(
+      appBar: AppBar(title: Text(tr('Branches'))),
+      body: OrganizationBranchesView(name: 'مستشفى الأمل', cards: [
+        BranchCardView(
+          facility: const {'name': 'مستشفى الأمل · الرمال', 'branchName': 'الرمال',
+            'address': 'شارع عمر المختار', 'isActive': true, 'isOnline': true},
+          sum: const BranchSummary(waiting: 14, called: 3, activeQueues: 4, allQueues: 5)),
+        BranchCardView(
+          facility: const {'name': 'مستشفى الأمل · تل الهوى', 'branchName': 'تل الهوى',
+            'address': 'شارع الصناعة', 'isActive': true, 'isOnline': false},
+          sum: const BranchSummary(waiting: 0, called: 0, activeQueues: 0, allQueues: 3)),
+        BranchCardView(
+          facility: const {'name': 'مستشفى الأمل · الشيخ رضوان', 'branchName': 'الشيخ رضوان',
+            'isActive': false, 'isOnline': false},
+          sum: const BranchSummary()),
+      ]),
+    ),
+    'org_branch': () => BranchQueuesView(
+      facility: const {'name': 'مستشفى الأمل · الرمال', 'branchName': 'الرمال'},
+      queues: const [
+        {'service': 'General Service', 'floor': 'الطابق الأرضي', 'isActive': true},
+        {'service': 'Appointments', 'floor': 'الطابق الأول', 'isActive': true},
+        {'service': 'Document Processing', 'floor': 'الطابق الأول', 'isActive': false},
+      ],
+      sum: const BranchSummary(waiting: 14, called: 3, activeQueues: 2, allQueues: 3),
+    ),
+    'floors': () => FacilityFloorsView(
+      floors: const ['الطابق الأرضي', 'الطابق الأول', 'الطابق الثاني'],
+      used: const {'الطابق الأرضي': 2, 'الطابق الأول': 1},
+      onAdd: () {}, onRename: (_) {}, onDelete: (_) {},
+    ),
+    'hours_and_orgs': () => Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            const WorkHoursCard(work: WorkHours(8 * 60, 14 * 60)),
+            const SizedBox(height: 10),
+            const WorkHoursCard(work: null),
+            const SizedBox(height: 20),
+            OrganizationCard(
+              entry: const FacilityEntry.group(orgId: 'o1', orgName: 'مستشفى الأمل',
+                  branchIds: ['1', '2', '3'], data: {}),
+              onTap: () {}),
+            const SizedBox(height: 20),
+            CitizenBookingControls(
+              services: const [
+                (id: 'a', name: 'General Service', hours: 'Booking hours: 08:00 AM – 12:00 PM',
+                  waiting: '~15 mins', available: true, note: null),
+                (id: 'b', name: 'Document Processing', hours: 'Booking hours: 09:00 AM – 11:00 AM',
+                  waiting: '~10 mins', available: false,
+                  note: 'Booking has closed for today. It opens at 9:00 AM'),
+              ],
+              selected: 'a', busy: false, reward: 'none',
+              onSelect: (_) {}, onConfirm: (_) {}),
+          ],
+        ),
+      ),
+    ),
+    'ticket_floor': () {
+      QueueFloors.instance.seed('f1', 'q1', 'الطابق الأول');
+      return QueueTicketScreen(
+        ticketNumber: 'ABC',
+        liveTicket: false,
+        queueNumber: 17,
+        windowNumber: 2,
+        facilityName: 'مستشفى الأمل · الرمال',
+        idNumber: '123456789',
+        createdAt: DateTime.utc(2026, 11, 18, 5),
+        scheduledAt: DateTime.utc(2026, 11, 18, 7, 30),
+        arrivalMinutes: 15,
+        estimatedWaiting: '~2 h 30 min',
+        qrPayload: 'DAWROK|ticket=ABC|facility=f1|queue=q1',
       );
     },
     'facility_cards': () => Scaffold(

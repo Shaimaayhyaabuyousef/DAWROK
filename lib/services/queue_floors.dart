@@ -15,6 +15,13 @@ class QueueFloors {
 
   static String _key(String fid, String qid) => '$fid/$qid';
 
+  /// Puts a known floor in the cache (tests and screenshots).
+  @visibleForTesting
+  void seed(String fid, String qid, String floor) {
+    _floors[_key(fid, qid)] = floor;
+    changed.value++;
+  }
+
   /// The floor already known for this queue, or '' when unknown or none.
   String cached(String? fid, String? qid) =>
       fid == null || qid == null ? '' : _floors[_key(fid, qid)] ?? '';

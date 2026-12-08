@@ -251,51 +251,13 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
     );
   }
 
-  /// An organization with several branches: one card that opens its branches.
-  Widget _organizationCard(BuildContext context, FacilityEntry entry) {
-    final n = entry.branchIds.length;
-    return Material(
-      color: bg(Colors.white),
-      borderRadius: BorderRadius.circular(15),
-      child: InkWell(
-        key: ValueKey('org-${entry.orgId}'),
-        borderRadius: BorderRadius.circular(15),
+  Widget _organizationCard(BuildContext context, FacilityEntry entry) => OrganizationCard(
+        entry: entry,
         onTap: () => Navigator.push(context, MaterialPageRoute<void>(
           builder: (_) => FacilitiesScreen(
             reward: widget.reward, orgId: entry.orgId, orgName: entry.orgName),
         )),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            border: Border.all(color: bd(Colors.grey[200]!)!),
-            borderRadius: BorderRadius.circular(15),
-          ),
-          child: Row(children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: bg(Color(0xFFE8F4FF)),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(Icons.account_tree_outlined, color: Colors.blue),
-            ),
-            const SizedBox(width: 12),
-            Expanded(child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(entry.orgName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                const SizedBox(height: 3),
-                Text(tr('$n branches · Choose the closest'),
-                    style: TextStyle(color: fg(Colors.grey[600]!), fontSize: 12.5)),
-              ],
-            )),
-            const Icon(Icons.chevron_right, color: Colors.blue),
-          ]),
-        ),
-      ),
-    );
-  }
+      );
 
   Widget _filterChip(IconData icon, String label, {bool selected = false}) {
     return Container(
@@ -632,6 +594,56 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// An organization with several branches: one card that opens its branches.
+class OrganizationCard extends StatelessWidget {
+  final FacilityEntry entry;
+  final VoidCallback onTap;
+  const OrganizationCard({super.key, required this.entry, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final n = entry.branchIds.length;
+    return Material(
+      color: bg(Colors.white),
+      borderRadius: BorderRadius.circular(15),
+      child: InkWell(
+        key: ValueKey('org-${entry.orgId}'),
+        borderRadius: BorderRadius.circular(15),
+        onTap: onTap,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            border: Border.all(color: bd(Colors.grey[200]!)!),
+            borderRadius: BorderRadius.circular(15),
+          ),
+          child: Row(children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: bg(Color(0xFFE8F4FF)),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.account_tree_outlined, color: Colors.blue),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(entry.orgName, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: fg(Color(0xFF192337)))),
+                const SizedBox(height: 3),
+                Text(tr('$n branches · Choose the closest'),
+                    style: TextStyle(color: fg(Colors.grey[600]!), fontSize: 12.5)),
+              ],
+            )),
+            const Icon(Icons.chevron_right, color: Colors.blue),
+          ]),
         ),
       ),
     );

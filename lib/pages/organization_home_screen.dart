@@ -66,21 +66,9 @@ class _OrganizationHomeScreenState extends State<OrganizationHomeScreen> {
                 for (final b in (data['branchIds'] as List? ?? const []))
                   if (b is String && b.isNotEmpty) b,
               ];
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-                children: [
-                  Text(data['name'] as String? ?? '',
-                      style: TextStyle(color: _dark, fontSize: 20, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  Text(tr('${branches.length} branches'),
-                      style: TextStyle(color: _muted, fontSize: 13)),
-                  const SizedBox(height: 16),
-                  if (branches.isEmpty) _message('No branches yet'),
-                  for (final fid in branches) ...[
-                    _BranchCard(fid: fid),
-                    const SizedBox(height: 12),
-                  ],
-                ],
+              return OrganizationBranchesView(
+                name: data['name'] as String? ?? '',
+                cards: [for (final fid in branches) _BranchCard(fid: fid)],
               );
             },
           );
@@ -130,45 +118,83 @@ class _BranchCard extends StatelessWidget {
   const _BranchCard({required this.fid});
 
   @override
-  Widget build(BuildContext context) {
-    return _BranchStreams(
-      fid: fid,
-      builder: (facility, _, sum) {
-        final online = facility?['isOnline'] == true && facility?['isActive'] == true;
-        return InkWell(
+  Widget build(BuildContext context) => _BranchStreams(
+        fid: fid,
+        builder: (facility, _, sum) => BranchCardView(
           key: ValueKey('branch-$fid'),
-          borderRadius: BorderRadius.circular(16),
+          facility: facility,
+          sum: sum,
           onTap: () => Navigator.push(context, MaterialPageRoute<void>(
               builder: (_) => OrganizationBranchScreen(fid: fid))),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              border: Border.all(color: _border),
-              borderRadius: BorderRadius.circular(16),
+        ),
+      );
+}
+
+/// The organization's name and its branch cards.
+class OrganizationBranchesView extends StatelessWidget {
+  final String name;
+  final List<Widget> cards;
+  const OrganizationBranchesView({super.key, required this.name, required this.cards});
+
+  @override
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+        children: [
+          Text(name, style: TextStyle(color: _dark, fontSize: 20, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 4),
+          Text(tr('${cards.length} branches'), style: TextStyle(color: _muted, fontSize: 13)),
+          const SizedBox(height: 16),
+          if (cards.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(32),
+              child: Center(child: Text(tr('No branches yet'),
+                  style: TextStyle(color: _muted, fontWeight: FontWeight.w600))),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Expanded(child: Text(branchLabel(facility),
-                      style: TextStyle(color: _dark, fontSize: 15.5, fontWeight: FontWeight.w700))),
-                  _Status(online: online, active: facility?['isActive'] != false),
-                  Icon(Icons.chevron_right, color: _blue),
-                ]),
-                if ((facility?['address'] as String? ?? '').isNotEmpty)
-                  Text(facility!['address'] as String,
-                      style: TextStyle(color: _muted, fontSize: 12)),
-                const SizedBox(height: 12),
-                Row(children: [
-                  _Stat(value: '${sum.waiting}', label: 'Waiting'),
-                  _Stat(value: '${sum.called}', label: 'At the window'),
-                  _Stat(value: '${sum.activeQueues}/${sum.allQueues}', label: 'Open queues'),
-                ]),
-              ],
-            ),
-          ),
-        );
-      },
+          for (final c in cards) ...[c, const SizedBox(height: 12)],
+        ],
+      );
+}
+
+/// One branch with its live numbers.
+class BranchCardView extends StatelessWidget {
+  final Map<String, dynamic>? facility;
+  final BranchSummary sum;
+  final VoidCallback? onTap;
+  const BranchCardView({super.key, required this.facility, required this.sum, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final online = facility?['isOnline'] == true && facility?['isActive'] == true;
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          border: Border.all(color: _border),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Expanded(child: Text(branchLabel(facility),
+                  style: TextStyle(color: _dark, fontSize: 15.5, fontWeight: FontWeight.w700))),
+              _Status(online: online, active: facility?['isActive'] != false),
+              Icon(Icons.chevron_right, color: _blue),
+            ]),
+            if ((facility?['address'] as String? ?? '').isNotEmpty)
+              Text(facility!['address'] as String,
+                  style: TextStyle(color: _muted, fontSize: 12)),
+            const SizedBox(height: 12),
+            Row(children: [
+              _Stat(value: '${sum.waiting}', label: 'Waiting'),
+              _Stat(value: '${sum.called}', label: 'At the window'),
+              _Stat(value: '${sum.activeQueues}/${sum.allQueues}', label: 'Open queues'),
+            ]),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -218,57 +244,73 @@ class OrganizationBranchScreen extends StatelessWidget {
     return _BranchStreams(
       fid: fid,
       builder: (facility, queues, sum) {
-        final live = queues.where((d) => d.data()['archived'] != true).toList()
-          ..sort((a, b) => ((a.data()['floor'] as String?) ?? '')
-              .compareTo((b.data()['floor'] as String?) ?? ''));
-        return Scaffold(
-          backgroundColor: bg(Colors.white),
-          appBar: AppBar(
-            backgroundColor: bg(Colors.white),
-            foregroundColor: _dark,
-            elevation: 0,
-            title: Text(branchLabel(facility)),
-          ),
-          body: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-            children: [
-              Row(children: [
-                _Stat(value: '${sum.waiting}', label: 'Waiting'),
-                _Stat(value: '${sum.called}', label: 'At the window'),
-                _Stat(value: '${sum.activeQueues}/${sum.allQueues}', label: 'Open queues'),
-              ]),
-              const SizedBox(height: 8),
-              Text(tr('View only. The branch manager runs this branch.'),
-                  style: TextStyle(color: _muted, fontSize: 12)),
-              const SizedBox(height: 14),
-              if (live.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Center(child: Text(tr('No queues yet'), style: TextStyle(color: _muted))),
-                ),
-              for (final d in live)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: _border),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: ListTile(
-                    title: Text(tr(d.data()['service'] as String? ?? ''),
-                        style: TextStyle(color: _dark, fontWeight: FontWeight.w600)),
-                    subtitle: Text(
-                      [
-                        if ((d.data()['floor'] as String? ?? '').isNotEmpty) d.data()['floor'] as String,
-                        tr(d.data()['isActive'] == true ? 'Active' : 'Stopped'),
-                      ].join(' · '),
-                      style: TextStyle(color: _muted, fontSize: 12),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+        return BranchQueuesView(
+          facility: facility,
+          queues: [for (final d in queues) d.data()],
+          sum: sum,
         );
       },
+    );
+  }
+}
+
+/// One branch, read only: its queues, the floor of each, and who is waiting.
+class BranchQueuesView extends StatelessWidget {
+  final Map<String, dynamic>? facility;
+  final List<Map<String, dynamic>> queues;
+  final BranchSummary sum;
+  const BranchQueuesView({super.key, required this.facility, required this.queues, required this.sum});
+
+  @override
+  Widget build(BuildContext context) {
+    final live = queues.where((q) => q['archived'] != true).toList()
+      ..sort((a, b) => ((a['floor'] as String?) ?? '').compareTo((b['floor'] as String?) ?? ''));
+    return Scaffold(
+      backgroundColor: bg(Colors.white),
+      appBar: AppBar(
+        backgroundColor: bg(Colors.white),
+        foregroundColor: _dark,
+        elevation: 0,
+        title: Text(branchLabel(facility)),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+        children: [
+          Row(children: [
+            _Stat(value: '${sum.waiting}', label: 'Waiting'),
+            _Stat(value: '${sum.called}', label: 'At the window'),
+            _Stat(value: '${sum.activeQueues}/${sum.allQueues}', label: 'Open queues'),
+          ]),
+          const SizedBox(height: 8),
+          Text(tr('View only. The branch manager runs this branch.'),
+              style: TextStyle(color: _muted, fontSize: 12)),
+          const SizedBox(height: 14),
+          if (live.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(child: Text(tr('No queues yet'), style: TextStyle(color: _muted))),
+            ),
+          for (final q in live)
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                border: Border.all(color: _border),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: ListTile(
+                title: Text(tr(q['service'] as String? ?? ''),
+                    style: TextStyle(color: _dark, fontWeight: FontWeight.w600)),
+                subtitle: Text(
+                  [
+                    if ((q['floor'] as String? ?? '').isNotEmpty) q['floor'] as String,
+                    tr(q['isActive'] == true ? 'Active' : 'Stopped'),
+                  ].join(' · '),
+                  style: TextStyle(color: _muted, fontSize: 12),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

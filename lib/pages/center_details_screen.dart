@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../services/booking_hours.dart';
 import '../services/work_hours.dart';
 import '../services/server_clock.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -279,6 +280,11 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
             available ? [...eligible,queue.id] : eligible,
             isFull ? [...full, queue.id] : full);
         _why.remove(queue.id);
+        final shut = BookingHours.closedReason(row, ServerClock.estimate);
+        if (shut != null) {
+          _why[queue.id] = shut;
+          return next(false);
+        }
         if (slots.isEmpty) {
           _why[queue.id] = !ahead
               ? 'Not open for booking yet'
@@ -920,7 +926,9 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                                 (
                                   id: q.id,
                                   name: q.data()['service'] as String? ?? q.id,
-                                  hours: 'Booking hours: ' '${_clock((q.data()['startsAtMinutes'] as num?)?.toInt() ?? 0)} – ${_clock((q.data()['endsAtMinutes'] as num?)?.toInt() ?? 0)}',
+                                  hours: BookingHours.of(q.data()) == null
+                                      ? 'Booking hours: ${_clock((q.data()['startsAtMinutes'] as num?)?.toInt() ?? 0)} – ${_clock((q.data()['endsAtMinutes'] as num?)?.toInt() ?? 0)}'
+                                      : 'Booking hours: ${_clock(BookingHours.of(q.data())!.opens)} – ${_clock(BookingHours.of(q.data())!.closes)}',
                                   waiting: (q.data()['waitingMinutes'] as num?) == null
                                       ? null
                                       : '~${(q.data()['waitingMinutes'] as num).toInt()} mins',

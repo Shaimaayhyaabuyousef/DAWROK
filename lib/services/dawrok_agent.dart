@@ -1,3 +1,4 @@
+import 'booking_hours.dart';
 import 'work_hours.dart';
 import 'dart:async';
 
@@ -85,7 +86,7 @@ Rules:
 - Before saying a day is closed or full, check it with checkAvailability; do not guess from the lists.
 - Some organizations have several branches (results with the same organization). If the citizen did not say which branch, list the branches by name and address and ask which one suits them. A citizen can hold only one ticket for a service in the whole organization per day, whatever the branch.
 - When a service has a floor, tell the citizen the floor with the booking.
-- workingHours are when the facility is open. A service's bookingHours are when its tickets get arrival times; they are inside the working hours. A facility may run the same service in more than one queue with different booking hours: say which one you mean.
+- workingHours are when the facility is open; arrival times fall between arrivalTimesBetween. A service's bookingHours are the hours of the day when a booking can be made at all (for today or a later day). Outside them you cannot book: tell the citizen when booking opens. Without bookingHours, booking is open all day.
 ''';
 }
 
@@ -265,7 +266,9 @@ class DawrokAgentTools implements AgentTools {
         services.add({
           'queueId': q.id,
           'service': shown,
-          'bookingHours': '${_minutes((m['startsAtMinutes'] as num?)?.toInt() ?? 0)}'
+          if (BookingHours.of(m) != null)
+            'bookingHours': '${_minutes(BookingHours.of(m)!.opens)}–${_minutes(BookingHours.of(m)!.closes)}',
+          'arrivalTimesBetween': '${_minutes((m['startsAtMinutes'] as num?)?.toInt() ?? 0)}'
               '–${_minutes((m['endsAtMinutes'] as num?)?.toInt() ?? 0)}',
           if ((m['floor'] as String? ?? '').trim().isNotEmpty)
             'floor': (m['floor'] as String).trim(),

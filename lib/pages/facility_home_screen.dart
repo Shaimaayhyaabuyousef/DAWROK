@@ -358,7 +358,7 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
         return AlertDialog(
           title: Text(tr('Working hours')),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(tr('When the facility is open. Each queue’s booking hours must be inside these hours.'),
+            Text(tr('When the facility is open. Arrival times for every queue are given inside these hours.'),
                 style: const TextStyle(fontSize: 12.5)),
             const SizedBox(height: 14),
             Row(children: [box('Opens', from, true), const SizedBox(width: 10), box('Closes', to, false)]),

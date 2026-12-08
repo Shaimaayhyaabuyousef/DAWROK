@@ -1,3 +1,5 @@
+import '../services/facility_time.dart';
+import '../services/booking_hours.dart';
 import 'dart:async';
 import '../services/queue_floors.dart';
 import '../services/work_hours.dart';
@@ -34,7 +36,11 @@ class FacilityQueue {
   /// The branch floor the service is on ('' when the branch has no floors).
   final String floor;
 
+  /// When citizens may book in this queue; null on older queues.
+  final BookingHours? bookingHours;
+
   const FacilityQueue({
+    this.bookingHours,
     this.floor = '',
     this.policy = const QueuePolicy(),
     this.documentId,
@@ -65,6 +71,7 @@ class FacilityQueue {
     bool? isActive,
   }) {
     return FacilityQueue(
+      bookingHours: bookingHours,
       floor: floor,
       policy: policy,
       documentId: documentId,
@@ -95,8 +102,10 @@ class FacilityQueueDraft {
   final TimeOfDay endsAt;
   final QueuePolicy policy;
   final String floor;
+  final BookingHours? bookingHours;
 
   const FacilityQueueDraft({
+    this.bookingHours,
     this.floor = '',
     this.policy = const QueuePolicy(),
     this.windowCount = 0,
@@ -251,6 +260,7 @@ class FacilityQueueStore extends ChangeNotifier {
     final start = (m['startsAtMinutes'] as num?)?.toInt() ?? 480;
     final end = (m['endsAtMinutes'] as num?)?.toInt() ?? 1020;
     return FacilityQueue(
+      bookingHours: BookingHours.of(m),
       floor: (m['floor'] as String?) ?? '',
       policy: QueuePolicy.of(m),
       documentId: doc.id,
@@ -302,6 +312,7 @@ class FacilityQueueStore extends ChangeNotifier {
         'isActive': false,
         'archived': false,
         'floor': draft.floor,
+        ...?draft.bookingHours?.toFields(),
         ...draft.policy.toFields(),
         'createdAt': FieldValue.serverTimestamp(),
       });
@@ -357,6 +368,7 @@ class FacilityQueueStore extends ChangeNotifier {
         'startsAtMinutes': facilityTimeInMinutes(draft.startsAt),
         'endsAtMinutes': facilityTimeInMinutes(draft.endsAt),
         'floor': draft.floor,
+        ...?draft.bookingHours?.toFields(),
         ...draft.policy.toFields(),
       });
     });
@@ -371,18 +383,35 @@ class FacilityQueueStore extends ChangeNotifier {
     }
     final fac = _db.collection('facilities')
         .doc(await FacilityContext.instance.requireFacilityId());
-    final snap = await fac.collection('queues').get();
-    final outside = WorkHours.outside(next, [
-      for (final d in snap.docs)
-        if (d.data()['archived'] != true)
-          (d.data()['service'] as String? ?? d.id,
-           (d.data()['startsAtMinutes'] as num?)?.toInt() ?? 0,
-           (d.data()['endsAtMinutes'] as num?)?.toInt() ?? 0),
-    ]);
-    if (outside.isNotEmpty) {
-      throw StateError('Change the booking hours of these queues first: ${outside.join('، ')}');
+    // Tickets already given an arrival time the facility would be closed at.
+    final open = await _db.collection('bookings')
+        .where('facilityId', isEqualTo: fac.id)
+        .where('status', isEqualTo: 'waiting').get();
+    final stranded = open.docs.where((d) {
+      final at = (d.data()['slotStart'] as Timestamp?)?.toDate();
+      if (at == null) return false;
+      final w = FacilityTime.wall(at);
+      final m = w.hour * 60 + w.minute;
+      final len = (d.data()['arrivalMinutes'] as num?)?.toInt() ?? 0;
+      return !next.contains(m, m + (len < 1 ? 1 : len));
+    }).length;
+    if (stranded > 0) {
+      throw StateError('$stranded tickets already have arrival times outside these hours. Keep the hours until they are served, or cancel that day’s service first.');
     }
     await fac.update(next.toFields());
+    // Arrival times are given inside the working hours, so every queue
+    // follows them.
+    final queues = await fac.collection('queues').get();
+    final batch = _db.batch();
+    for (final d in queues.docs) {
+      if (d.data()['archived'] == true) continue;
+      batch.update(d.reference, {
+        'startsAtMinutes': next.start,
+        'endsAtMinutes': next.end,
+        'shift': next.start < 12 * 60 ? 'morning' : 'evening',
+      });
+    }
+    await batch.commit();
   }
 
   /// Adds a floor to the branch.

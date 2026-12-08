@@ -52,6 +52,20 @@ service cloud.firestore {
       return !('workStartMinutes' in f)
         || (q.startsAtMinutes >= f.workStartMinutes && q.endsAtMinutes <= f.workEndMinutes);
     }
+    // When citizens may book in a queue (minutes of the facility's day).
+    // Older queues without these hours take bookings all day.
+    function validBookingHours(q) {
+      return (!('bookingOpensMinutes' in q) && !('bookingClosesMinutes' in q))
+        || (q.get('bookingOpensMinutes',-1) is int && q.get('bookingClosesMinutes',-1) is int
+          && q.bookingOpensMinutes >= 0 && q.bookingClosesMinutes <= 1440
+          && q.bookingClosesMinutes > q.bookingOpensMinutes);
+    }
+    function bookingOpenNow(q) {
+      let w = facilityWall(request.time);
+      let m = w.hours() * 60 + w.minutes();
+      return !('bookingOpensMinutes' in q)
+        || (m >= q.bookingOpensMinutes && m < q.bookingClosesMinutes);
+    }
     function facilityPublished(fid) {
       return get(/databases/$(database)/documents/facilities/$(fid)).data.isActive == true
         && get(/databases/$(database)/documents/facilities/$(fid)).data.isOnline == true;
@@ -784,8 +798,10 @@ service cloud.firestore {
             'windowNumber','service','counter','capacity','waitingCount',
             'waitingMinutes','shift','startsAtMinutes','endsAtMinutes',
             'isActive','archived','createdAt','rewardCapacity','windowCount','serviceId','schemaVersion',
-            'arrivalMinutes','graceMinutes','bookAheadDays','openDays','noticeMinutes','floor'
+            'arrivalMinutes','graceMinutes','bookAheadDays','openDays','noticeMinutes','floor',
+            'bookingOpensMinutes','bookingClosesMinutes'
           ])
+          && validBookingHours(request.resource.data)
           && validFloor(fid,request.resource.data)
           && withinWork(fid,request.resource.data)
           && validQueueService(fid,request.resource.data)
@@ -821,7 +837,9 @@ service cloud.firestore {
             && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['service','serviceId','windowCount'])))
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['service','capacity','rewardCapacity','waitingMinutes','shift','windowCount','serviceId','schemaVersion',
-              'startsAtMinutes','endsAtMinutes','isActive','archived','arrivalMinutes','graceMinutes','bookAheadDays','openDays','noticeMinutes','floor'])
+              'startsAtMinutes','endsAtMinutes','isActive','archived','arrivalMinutes','graceMinutes','bookAheadDays','openDays','noticeMinutes','floor',
+              'bookingOpensMinutes','bookingClosesMinutes'])
+          && validBookingHours(request.resource.data)
           && (request.resource.data.get('floor','') == resource.data.get('floor','')
             || validFloor(fid,request.resource.data))
           && ((request.resource.data.startsAtMinutes == resource.data.startsAtMinutes
@@ -1050,6 +1068,7 @@ service cloud.firestore {
         && !closed(request.resource.data.facilityId,request.resource.data.queueId,request.resource.data.dayKey)
         && request.resource.data.slot == slotKey(request.resource.data.slotStart)
         && facilityPublished(request.resource.data.facilityId)
+        && bookingOpenNow(get(queuePath(request.resource.data.facilityId,request.resource.data.queueId)).data)
         && get(queuePath(request.resource.data.facilityId,
             request.resource.data.queueId)).data.isActive == true
         && get(queuePath(request.resource.data.facilityId,

@@ -1,3 +1,4 @@
+import 'booking_hours.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show debugPrint;
@@ -67,6 +68,8 @@ class SlotPlan {
     if (dayOffset < 0 || dayOffset > policy.bookAheadDays) {
       throw StateError('Booking that day is not available for this service.');
     }
+    final closed = BookingHours.closedReason(queue, now);
+    if (closed != null) throw StateError('$closed.');
     final day = dayOffset == 0 ? now : QueueSchedule.dayFrom(now, dayOffset);
     if (!policy.opensOn(QueueSchedule.weekday(day))) {
       throw StateError('This service is closed on that day.');

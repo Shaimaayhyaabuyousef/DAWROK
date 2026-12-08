@@ -3,6 +3,8 @@ import 'package:first_project/services/facility_groups.dart';
 import 'package:first_project/services/organization_service.dart';
 import 'package:first_project/services/queue_floors.dart';
 import 'package:first_project/services/work_hours.dart';
+import 'package:first_project/services/booking_hours.dart';
+import 'package:first_project/services/booking_service.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -106,6 +108,42 @@ void main() {
       AppLanguage.locale.value = const Locale('ar');
       expect(tr('Working hours: 8:00 AM – 2:00 PM'), 'ساعات العمل: 8:00 ص – 2:00 م');
       expect(tr('Booking hours: 08:00 ص – 01:30 م'), 'وقت الحجز: 08:00 ص – 01:30 م');
+      AppLanguage.locale.value = const Locale('en');
+    });
+  });
+
+  group('booking hours limit when a booking can be made', () {
+    final q = {
+      'bookingOpensMinutes': 480, 'bookingClosesMinutes': 720,
+      'startsAtMinutes': 480, 'endsAtMinutes': 840, 'capacity': 40,
+      'arrivalMinutes': 15, 'noticeMinutes': 15, 'bookAheadDays': 1,
+      'openDays': [1, 2, 3, 4, 5, 6, 7],
+    };
+    // December: the facility is two hours ahead of UTC.
+    final before = DateTime.utc(2026, 12, 8, 5); // 07:00 there
+    final during = DateTime.utc(2026, 12, 8, 7); // 09:00
+    final after = DateTime.utc(2026, 12, 8, 11); // 13:00
+    test('open only between its hours', () {
+      expect(BookingHours.closedReason(q, before), 'Booking opens at 8:00 AM');
+      expect(BookingHours.closedReason(q, during), isNull);
+      expect(BookingHours.closedReason(q, after),
+          'Booking has closed for today. It opens at 8:00 AM');
+      expect(BookingHours.closedReason({'startsAtMinutes': 480}, before), isNull);
+    });
+    test('a booking outside them is refused, even for tomorrow', () {
+      expect(() => SlotPlan.plan(queue: q, now: after, dayOffset: 1),
+          throwsA(isA<StateError>().having((e) => e.message, 'message',
+              'Booking has closed for today. It opens at 8:00 AM.')));
+      final plan = SlotPlan.plan(queue: q, now: during, dayOffset: 0);
+      // Arrival times still run through the working day, not the booking hours.
+      expect(plan.slot.isAfter(during), isTrue);
+      expect(SlotPlan.plan(queue: q, now: during, dayOffset: 1).slot.toUtc().hour, 6);
+    });
+    test('Arabic', () {
+      AppLanguage.locale.value = const Locale('ar');
+      expect(tr('Booking opens at 8:00 AM.'), 'يبدأ الحجز الساعة 8:00 ص');
+      expect(tr('Booking has closed for today. It opens at 8:00 AM.'),
+          'انتهى وقت الحجز اليوم، ويبدأ الساعة 8:00 ص');
       AppLanguage.locale.value = const Locale('en');
     });
   });

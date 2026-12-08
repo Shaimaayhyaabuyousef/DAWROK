@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'facility_queue_store.dart';
 import '../services/queue_policy.dart';
 import '../services/work_hours.dart';
+import '../services/booking_hours.dart';
 import 'package:first_project/l10n/app_language.dart';
 
 import 'package:first_project/theme/app_theme.dart';
@@ -101,8 +102,10 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
       _rewardCapacity = queue.rewardCapacity;
       _waitingMinutes = queue.waitingMinutes;
       _windowCount = queue.windowCount;
-      _from = queue.startsAt;
-      _to = queue.endsAt;
+      // Older queues had no booking hours: they took bookings all day.
+      final hours = queue.bookingHours ?? const BookingHours(0, 1439);
+      _from = TimeOfDay(hour: hours.opens ~/ 60, minute: hours.opens % 60);
+      _to = TimeOfDay(hour: hours.closes ~/ 60, minute: hours.closes % 60);
       _arrival = QueuePolicy.arrivalChoices.contains(queue.policy.arrivalMinutes)
           ? queue.policy.arrivalMinutes
           : 15;
@@ -151,15 +154,10 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
       );
       return;
     }
-    if (facilityTimeInMinutes(_to) - facilityTimeInMinutes(_from) < _arrival) {
+    if (work.end - work.start < _arrival) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('Booking hours must fit at least one arrival window'))),
+        SnackBar(content: Text(tr('Working hours must fit at least one arrival window'))),
       );
-      return;
-    }
-    if (!work.contains(facilityTimeInMinutes(_from), facilityTimeInMinutes(_to))) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-          tr('Booking hours must be within the working hours: ${work.label}'))));
       return;
     }
     if (_days.isEmpty) {
@@ -183,12 +181,14 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
       capacity: _capacity,
       rewardCapacity: _rewardCapacity,
       waitingMinutes: _waitingMinutes,
-      // Kept for older readers: which half of the day the booking hours start.
-      shift: facilityTimeInMinutes(_from) < 12 * 60
+      // Arrival times are given inside the facility's working hours.
+      shift: work.start < 12 * 60
           ? FacilityQueueShift.morning
           : FacilityQueueShift.evening,
-      startsAt: _from,
-      endsAt: _to,
+      startsAt: TimeOfDay(hour: work.start ~/ 60, minute: work.start % 60),
+      endsAt: TimeOfDay(hour: work.end ~/ 60, minute: work.end % 60),
+      bookingHours: BookingHours(
+          facilityTimeInMinutes(_from), facilityTimeInMinutes(_to)),
     ));
   }
 
@@ -454,7 +454,7 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
           ),
           const SizedBox(height: 8),
           Text(
-            tr('Tickets in this queue get arrival times only inside these hours.'),
+            tr('When citizens can make a booking in this queue. Arrival times are given inside the facility’s working hours.'),
             style: TextStyle(fontSize: 11.5, color: _muted),
           ),
           const SizedBox(height: 10),
@@ -469,7 +469,7 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
             ),
             child: Row(
               children: [
-                Expanded(child: _timeBox('From Time', _from, () => _pickTime(start: true))),
+                Expanded(child: _timeBox('Booking opens', _from, () => _pickTime(start: true))),
                 Padding(
                   padding: const EdgeInsetsDirectional.only(start: 0, end: 0, top: 22),
                   child: Container(
@@ -479,7 +479,7 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
                     child: Icon(Icons.arrow_forward_rounded, color: _lightBlue, size: 19),
                   ),
                 ),
-                Expanded(child: _timeBox('To Time', _to, () => _pickTime(start: false))),
+                Expanded(child: _timeBox('Booking closes', _to, () => _pickTime(start: false))),
               ],
             ),
           ),
@@ -675,7 +675,7 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
         const SizedBox(height: 6),
         ChoiceChip(
           key: const ValueKey('whole-day'),
-          label: Text(tr('All working hours')),
+          label: Text(tr('Same as working hours')),
           selected: whole,
           onSelected: (_) => setState(() {
             _from = TimeOfDay(hour: work.start ~/ 60, minute: work.start % 60);

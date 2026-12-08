@@ -60,8 +60,7 @@ service cloud.firestore {
           && q.bookingOpensMinutes >= 0 && q.bookingClosesMinutes <= 1440
           && q.bookingClosesMinutes > q.bookingOpensMinutes);
     }
-    // The facility's minute of the day now, kept cheap because the booking
-    // request is already near the rules' expression limit: summer time
+    // The facility's minute of the day now: summer time
     // (UTC+3) for 2026–2030 as in facilityWall, else UTC+2. Whole numbers
     // only: compared in milliseconds.
     function inSummer(ms) {
@@ -932,7 +931,10 @@ service cloud.firestore {
             && getAfter(bookingPath(request.resource.data.lastBookingId)).data.dayKey == day
             && getAfter(bookingPath(request.resource.data.lastBookingId)).data.facilityId == fid
             && getAfter(bookingPath(request.resource.data.lastBookingId)).data.queueId == qid
-            && validCapacity(getAfter(bookingPath(request.resource.data.lastBookingId)).data);
+            && validCapacity(getAfter(bookingPath(request.resource.data.lastBookingId)).data)
+            // Booking is checked against the queue's booking hours here, where
+            // the rules have room for the facility's clock.
+            && bookingOpenNow(get(queuePath(fid,qid)).data);
           allow update: if citizen()
             && request.resource.data.diff(resource.data).affectedKeys()
                 .hasOnly(['reserved','rewardReserved','lastBookingId','lastSlotStart','slots','updatedAt'])
@@ -943,7 +945,10 @@ service cloud.firestore {
             && getAfter(bookingPath(request.resource.data.lastBookingId)).data.dayKey == day
             && getAfter(bookingPath(request.resource.data.lastBookingId)).data.facilityId == fid
             && getAfter(bookingPath(request.resource.data.lastBookingId)).data.queueId == qid
-            && validCapacity(getAfter(bookingPath(request.resource.data.lastBookingId)).data);
+            && validCapacity(getAfter(bookingPath(request.resource.data.lastBookingId)).data)
+            // Booking is checked against the queue's booking hours here, where
+            // the rules have room for the facility's clock.
+            && bookingOpenNow(get(queuePath(fid,qid)).data);
         }
       }
 
@@ -1081,7 +1086,6 @@ service cloud.firestore {
         && !closed(request.resource.data.facilityId,request.resource.data.queueId,request.resource.data.dayKey)
         && request.resource.data.slot == slotKey(request.resource.data.slotStart)
         && facilityPublished(request.resource.data.facilityId)
-        && bookingOpenNow(get(queuePath(request.resource.data.facilityId,request.resource.data.queueId)).data)
         && get(queuePath(request.resource.data.facilityId,
             request.resource.data.queueId)).data.isActive == true
         && get(queuePath(request.resource.data.facilityId,

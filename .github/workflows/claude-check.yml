@@ -1,0 +1,24 @@
+name: vendor
+on:
+  push:
+    branches: ['claude/vendor']
+permissions:
+  contents: write
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: |
+          mkdir out && cd out && npm init -y >/dev/null
+          npm install --no-save gsap@3 lenis@1 >/dev/null
+          mkdir v
+          cp node_modules/gsap/dist/gsap.min.js node_modules/gsap/dist/ScrollTrigger.min.js v/
+          ls node_modules/lenis/dist
+          cp node_modules/lenis/dist/lenis.min.js v/ || true
+          cp node_modules/lenis/dist/lenis.css v/ || true
+          node -e "console.log(require('./node_modules/gsap/package.json').version, require('./node_modules/lenis/package.json').version)" > v/versions.txt
+          cp node_modules/gsap/package.json v/gsap-package.json
+          cd v && git init -q && git add . && git -c user.name=ci -c user.email=ci@example.com commit -qm vendor
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/claude/vendor-out

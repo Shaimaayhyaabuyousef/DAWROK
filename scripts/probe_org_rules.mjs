@@ -81,6 +81,10 @@ try {
   await step('manager sets booking hours', true, () => testEnv.authenticatedContext('m2').firestore()
     .doc('facilities/200002/queues/window_1').update({ bookingOpensMinutes: 0, bookingClosesMinutes: 1440 }));
   await step('booking inside the queue booking hours works', true, book('oc2', '200002', S2, 'p1', 'org1|S'));
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().doc('facilities/200002/queues/window_1').update({ bookingOpensMinutes: FV.delete(), bookingClosesMinutes: FV.delete() });
+  });
+  await step('DEBUG same booking without booking hours', true, book('oc2', '200002', S3, 'p2', 'org1|S'));
   const boss = testEnv.authenticatedContext('boss').firestore();
   await step('owner reads the organization', true, () => boss.doc('organizations/org1').get());
   await step('owner cannot read another organization', false, () => boss.doc('organizations/org2').get());

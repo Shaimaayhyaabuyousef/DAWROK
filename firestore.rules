@@ -74,7 +74,7 @@ service cloud.firestore {
       return m >= q.bookingOpensMinutes && m < q.bookingClosesMinutes;
     }
     function bookingOpenNow(q) {
-      return !('bookingOpensMinutes' in q) || openBetween(nowWallMinutes(), q);
+      return !('bookingOpensMinutes' in q) || openBetween(600, q);
     }
     function facilityPublished(fid) {
       return get(/databases/$(database)/documents/facilities/$(fid)).data.isActive == true

@@ -152,13 +152,13 @@ void main() {
     'queue_sheet_hours': () => const _OpenQueueSheet(),
     'assistant': () {
       final agent = BookingAgent(brain: _QuietBrain(), tools: _NoTools())
-        ..add(AgentEntry(AgentEntryKind.user, L('بدي دور خبز بكرا الصبح', 'I need a bread turn tomorrow morning')))
+        ..add(AgentEntry(AgentEntryKind.user, L('بدي دور في بنك فلسطين بكرا', 'I need a turn at Bank of Palestine tomorrow')))
         ..add(AgentEntry(AgentEntryKind.agent,
-            L('لقيت 3 مخابز، وأقربها مخبز العائلة. عنده مكان غدًا، وموعد وصولك المتوقع 8:10 – 8:25. اضغط تأكيد الحجز إذا ناسبك.', 'I found 3 bakeries; the closest is Family Bakery. It has a place tomorrow, and your expected arrival is 8:10 – 8:25. Tap Confirm booking if it suits you.')))
+            L('بنك فلسطين عنده مكان غدًا في خدمة العملاء، وموعد وصولك المتوقع 9:15 – 9:30. اضغط تأكيد الحجز إذا ناسبك.', 'Bank of Palestine has a place tomorrow in Customer Service, and your expected arrival is 9:15 – 9:30. Tap Confirm booking if it suits you.')))
         ..add(AgentEntry(AgentEntryKind.booking, '',
             booking: BookingProposal(facilityId: 'f', queueId: 'q',
-                facilityName: L('مخبز العائلة', 'Family Bakery'), service: L('خبز', 'Bread'), dayOffset: 1,
-                dayLabel: L('غدًا', 'Tomorrow'), from: '08:10', to: '08:25')));
+                facilityName: L('بنك فلسطين', 'Bank of Palestine'), service: L('خدمة العملاء', 'Customer Service'), dayOffset: 1,
+                dayLabel: L('غدًا', 'Tomorrow'), from: '09:15', to: '09:30')));
       return AgentChatScreen(agent: agent);
     },
     'notifications': () {

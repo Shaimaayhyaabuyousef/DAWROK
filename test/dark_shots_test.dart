@@ -51,6 +51,10 @@ class _Reports implements ReportRepository {
 
 /// Draws the main screens in light and dark so both can be compared.
 /// Pictures are written to shots/ only when DAWROK_SHOTS is set.
+/// With DAWROK_SHOTS_LANG=en the screens are drawn in English, light only.
+final bool _en = Platform.environment['DAWROK_SHOTS_LANG'] == 'en';
+String L(String ar, String en) => _en ? en : ar;
+
 void main() {
   final write = Platform.environment['DAWROK_SHOTS'] != null;
   setUpAll(() async {
@@ -76,7 +80,7 @@ void main() {
         break;
       }
     }
-    AppLanguage.locale.value = const Locale('ar');
+    AppLanguage.locale.value = Locale(_en ? 'en' : 'ar');
   });
   tearDownAll(() {
     AppLanguage.locale.value = const Locale('en');
@@ -89,11 +93,11 @@ void main() {
     'signup': () => const CitizenSignUpScreen(),
     'staff_login': () => const EmployeeLoginScreen(),
     'home': () => CitizenHomeView(
-      name: 'سارة',
+      name: L('سارة', 'Sara'),
       points: 40,
-      booking: const {
-        'facilityName': 'مخبز العائلة',
-        'service': 'خبز',
+      booking: {
+        'facilityName': L('مخبز العائلة', 'Family Bakery'),
+        'service': L('خبز', 'Bread'),
         'status': 'waiting',
       },
       ticketId: 'ABC',
@@ -110,7 +114,7 @@ void main() {
       onAssistant: () {},
     ),
     'home_empty': () => CitizenHomeView(
-      name: 'ليلى محمود',
+      name: L('ليلى محمود', 'Layla Mahmoud'),
       points: 0,
       loading: false,
       error: null,
@@ -129,7 +133,7 @@ void main() {
       liveTicket: false,
       queueNumber: 17,
       windowNumber: 2,
-      facilityName: 'مخبز العائلة',
+      facilityName: L('مخبز العائلة', 'Family Bakery'),
       idNumber: '123456789',
       createdAt: DateTime.utc(2026, 11, 18, 5),
       scheduledAt: DateTime.utc(2026, 11, 18, 7, 30),
@@ -148,30 +152,30 @@ void main() {
     'queue_sheet_hours': () => const _OpenQueueSheet(),
     'assistant': () {
       final agent = BookingAgent(brain: _QuietBrain(), tools: _NoTools())
-        ..add(AgentEntry(AgentEntryKind.user, 'بدي دور خبز بكرا الصبح'))
+        ..add(AgentEntry(AgentEntryKind.user, L('بدي دور خبز بكرا الصبح', 'I need a bread turn tomorrow morning')))
         ..add(AgentEntry(AgentEntryKind.agent,
-            'لقيت 3 مخابز، وأقربها مخبز العائلة. عنده مكان غدًا، وموعد وصولك المتوقع 8:10 – 8:25. اضغط تأكيد الحجز إذا ناسبك.'))
+            L('لقيت 3 مخابز، وأقربها مخبز العائلة. عنده مكان غدًا، وموعد وصولك المتوقع 8:10 – 8:25. اضغط تأكيد الحجز إذا ناسبك.', 'I found 3 bakeries; the closest is Family Bakery. It has a place tomorrow, and your expected arrival is 8:10 – 8:25. Tap Confirm booking if it suits you.')))
         ..add(AgentEntry(AgentEntryKind.booking, '',
-            booking: const BookingProposal(facilityId: 'f', queueId: 'q',
-                facilityName: 'مخبز العائلة', service: 'خبز', dayOffset: 1,
-                dayLabel: 'غدًا', from: '08:10', to: '08:25')));
+            booking: BookingProposal(facilityId: 'f', queueId: 'q',
+                facilityName: L('مخبز العائلة', 'Family Bakery'), service: L('خبز', 'Bread'), dayOffset: 1,
+                dayLabel: L('غدًا', 'Tomorrow'), from: '08:10', to: '08:25')));
       return AgentChatScreen(agent: agent);
     },
     'notifications': () {
       final now = DateTime.now().toUtc();
       final rows = [
         (Icons.confirmation_number_outlined, const Color(0xFF2196F3),
-            'New booking', 'Ticket 14 booked in خبز', now.subtract(const Duration(minutes: 3)), true),
+            'New booking', 'Ticket 14 booked in ${L('خبز', 'Bread')}', now.subtract(const Duration(minutes: 3)), true),
         (Icons.update_rounded, const Color(0xFFE48A00), 'Ticket postponed',
-            'Ticket 6 in خبز moved to the end as number 15', now.subtract(const Duration(minutes: 25)), true),
+            'Ticket 6 in ${L('خبز', 'Bread')} moved to the end as number 15', now.subtract(const Duration(minutes: 25)), true),
         (Icons.running_with_errors_rounded, const Color(0xFFE48A00), 'Late cancellation',
-            'Ticket 9 in خبز was cancelled less than 15 minutes before arrival', now.subtract(const Duration(hours: 2)), false),
+            'Ticket 9 in ${L('خبز', 'Bread')} was cancelled less than 15 minutes before arrival', now.subtract(const Duration(hours: 2)), false),
         (Icons.groups_rounded, const Color(0xFF7A5AF8), 'Queue fully booked',
-            'خبز has no places left for today', now.subtract(const Duration(hours: 3)), false),
+            '${L('خبز', 'Bread')} has no places left for today', now.subtract(const Duration(hours: 3)), false),
         (Icons.nightlight_outlined, const Color(0xFF64748B), 'Service hours ended',
-            '3 tickets in خبز closed without penalty', now.subtract(const Duration(days: 1)), false),
+            '3 tickets in ${L('خبز', 'Bread')} closed without penalty', now.subtract(const Duration(days: 1)), false),
         (Icons.person_off_outlined, const Color(0xFFE48A00), 'Visitor absent',
-            'Ticket 4 in طحين did not arrive in time', now.subtract(const Duration(days: 2)), false),
+            'Ticket 4 in ${L('طحين', 'Flour')} did not arrive in time', now.subtract(const Duration(days: 2)), false),
       ];
       return Scaffold(
         appBar: AppBar(title: Text(tr('Notifications'))),
@@ -187,33 +191,33 @@ void main() {
     },
     'org_branches': () => Scaffold(
       appBar: AppBar(title: Text(tr('Branches'))),
-      body: OrganizationBranchesView(name: 'مستشفى الأمل', cards: [
+      body: OrganizationBranchesView(name: L('مستشفى الأمل', 'Al Amal Hospital'), cards: [
         BranchCardView(
-          facility: const {'name': 'مستشفى الأمل · الرمال', 'branchName': 'الرمال',
-            'address': 'شارع عمر المختار', 'isActive': true, 'isOnline': true},
+          facility: {'name': L('مستشفى الأمل · الرمال', 'Al Amal Hospital · Rimal'), 'branchName': L('الرمال', 'Rimal'),
+            'address': L('شارع عمر المختار', 'Omar Al-Mukhtar St'), 'isActive': true, 'isOnline': true},
           sum: const BranchSummary(waiting: 14, called: 3, activeQueues: 4, allQueues: 5)),
         BranchCardView(
-          facility: const {'name': 'مستشفى الأمل · تل الهوى', 'branchName': 'تل الهوى',
-            'address': 'شارع الصناعة', 'isActive': true, 'isOnline': false},
+          facility: {'name': L('مستشفى الأمل · تل الهوى', 'Al Amal Hospital · Tal al-Hawa'), 'branchName': L('تل الهوى', 'Tal al-Hawa'),
+            'address': L('شارع الصناعة', 'Industry St'), 'isActive': true, 'isOnline': false},
           sum: const BranchSummary(waiting: 0, called: 0, activeQueues: 0, allQueues: 3)),
         BranchCardView(
-          facility: const {'name': 'مستشفى الأمل · الشيخ رضوان', 'branchName': 'الشيخ رضوان',
+          facility: {'name': L('مستشفى الأمل · الشيخ رضوان', 'Al Amal Hospital · Sheikh Radwan'), 'branchName': L('الشيخ رضوان', 'Sheikh Radwan'),
             'isActive': false, 'isOnline': false},
           sum: const BranchSummary()),
       ]),
     ),
     'org_branch': () => BranchQueuesView(
-      facility: const {'name': 'مستشفى الأمل · الرمال', 'branchName': 'الرمال'},
-      queues: const [
-        {'service': 'General Service', 'floor': 'الطابق الأرضي', 'isActive': true},
-        {'service': 'Appointments', 'floor': 'الطابق الأول', 'isActive': true},
-        {'service': 'Document Processing', 'floor': 'الطابق الأول', 'isActive': false},
+      facility: {'name': L('مستشفى الأمل · الرمال', 'Al Amal Hospital · Rimal'), 'branchName': L('الرمال', 'Rimal')},
+      queues: [
+        {'service': 'General Service', 'floor': L('الطابق الأرضي', 'Ground floor'), 'isActive': true},
+        {'service': 'Appointments', 'floor': L('الطابق الأول', 'First floor'), 'isActive': true},
+        {'service': 'Document Processing', 'floor': L('الطابق الأول', 'First floor'), 'isActive': false},
       ],
       sum: const BranchSummary(waiting: 14, called: 3, activeQueues: 2, allQueues: 3),
     ),
     'floors': () => FacilityFloorsView(
-      floors: const ['الطابق الأرضي', 'الطابق الأول', 'الطابق الثاني'],
-      used: const {'الطابق الأرضي': 2, 'الطابق الأول': 1},
+      floors: [L('الطابق الأرضي', 'Ground floor'), L('الطابق الأول', 'First floor'), L('الطابق الثاني', 'Second floor')],
+      used: {L('الطابق الأرضي', 'Ground floor'): 2, L('الطابق الأول', 'First floor'): 1},
       onAdd: () {}, onRename: (_) {}, onDelete: (_) {},
     ),
     'hours_and_orgs': () => Scaffold(
@@ -226,12 +230,12 @@ void main() {
             const WorkHoursCard(work: null),
             const SizedBox(height: 20),
             OrganizationCard(
-              entry: const FacilityEntry.group(orgId: 'o1', orgName: 'مستشفى الأمل',
+              entry: FacilityEntry.group(orgId: 'o1', orgName: L('مستشفى الأمل', 'Al Amal Hospital'),
                   branchIds: ['1', '2', '3'], data: {}),
               onTap: () {}),
             const SizedBox(height: 20),
             CitizenBookingControls(
-              services: const [
+              services: [
                 (id: 'a', name: 'General Service', hours: 'Booking hours: 08:00 AM – 12:00 PM',
                   waiting: '~15 mins', available: true, note: null),
                 (id: 'b', name: 'Document Processing', hours: 'Booking hours: 09:00 AM – 11:00 AM',
@@ -245,13 +249,13 @@ void main() {
       ),
     ),
     'ticket_floor': () {
-      QueueFloors.instance.seed('f1', 'q1', 'الطابق الأول');
+      QueueFloors.instance.seed('f1', 'q1', L('الطابق الأول', 'First floor'));
       return QueueTicketScreen(
         ticketNumber: 'ABC',
         liveTicket: false,
         queueNumber: 17,
         windowNumber: 2,
-        facilityName: 'مستشفى الأمل · الرمال',
+        facilityName: L('مستشفى الأمل · الرمال', 'Al Amal Hospital · Rimal'),
         idNumber: '123456789',
         createdAt: DateTime.utc(2026, 11, 18, 5),
         scheduledAt: DateTime.utc(2026, 11, 18, 7, 30),
@@ -271,7 +275,7 @@ void main() {
               FacilityVisitorCard(
                 visit: FacilityVisit(
                   ticketNumber: 'ABC17',
-                  visitorName: 'سارة أحمد',
+                  visitorName: L('سارة أحمد', 'Sara Ahmad'),
                   maskedId: '•••• 8291',
                   windowNumber: 2,
                   queueId: 'q',
@@ -286,7 +290,7 @@ void main() {
   };
 
   for (final entry in screens.entries) {
-    for (final dark in [false, true]) {
+    for (final dark in [false, if (!_en) true]) {
       final mode = dark ? 'dark' : 'light';
       testWidgets('${entry.key} draws in $mode', (tester) async {
         tester.view.physicalSize =
@@ -301,9 +305,9 @@ void main() {
             key: key,
             child: MaterialApp(
               debugShowCheckedModeBanner: false,
-              locale: const Locale('ar'),
+              locale: Locale(_en ? 'en' : 'ar'),
               supportedLocales: AppLanguage.supported,
-              localizationsDelegates: const [
+              localizationsDelegates: [
                 GlobalMaterialLocalizations.delegate,
                 GlobalWidgetsLocalizations.delegate,
                 GlobalCupertinoLocalizations.delegate,
@@ -346,7 +350,7 @@ void main() {
           final ui.Image image = await boundary.toImage(pixelRatio: 2);
           final data = await image.toByteData(format: ui.ImageByteFormat.png);
           final dir = Directory('shots')..createSync(recursive: true);
-          File('${dir.path}/${entry.key}_$mode.png')
+          File('${dir.path}/${entry.key}_${_en ? 'en' : mode}.png')
               .writeAsBytesSync(data!.buffer.asUint8List());
         });
       });
@@ -368,7 +372,7 @@ class _OpenQueueSheetState extends State<_OpenQueueSheet> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => showFacilityAddQueueSheet(context,
-          work: const WorkHours(8 * 60, 14 * 60), floors: const ['الطابق الأرضي', 'الطابق الأول']),
+          work: const WorkHours(8 * 60, 14 * 60), floors: [L('الطابق الأرضي', 'Ground floor'), L('الطابق الأول', 'First floor')]),
     );
   }
 

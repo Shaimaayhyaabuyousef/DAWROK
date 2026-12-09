@@ -8,18 +8,16 @@ jobs:
   vendor:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: "22"}
       - run: |
-          mkdir out && cd out && npm init -y >/dev/null
-          npm install --no-save three@0 >/dev/null
+          mkdir out && cp entry.js out/ && cd out && npm init -y >/dev/null
+          npm install --no-save three@0 esbuild >/dev/null
           mkdir v
-          ls node_modules/three/build
-          cp node_modules/three/build/three.module.min.js v/ 
-          cp node_modules/three/build/three.core.min.js v/ || true
-          cp node_modules/three/examples/jsm/environments/RoomEnvironment.js v/
-          cp node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js v/
+          npx esbuild entry.js --bundle --format=esm --minify --target=es2020 --outfile=v/three-lite.js
           cp node_modules/three/LICENSE v/three-LICENSE
           node -e "console.log(require('./node_modules/three/package.json').version)" > v/versions.txt
+          ls -la v
           cd v && git init -q && git add . && git -c user.name=ci -c user.email=ci@example.com commit -qm vendor
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/claude/vendor3-out

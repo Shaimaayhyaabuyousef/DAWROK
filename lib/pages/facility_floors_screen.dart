@@ -146,7 +146,7 @@ class FacilityFloorsView extends StatelessWidget {
                 key: ValueKey('floor-$f'),
                 leading: Icon(Icons.layers_outlined, color: _blue),
                 title: Text(f, style: TextStyle(color: _dark, fontWeight: FontWeight.w600)),
-                subtitle: Text(tr('${used[f] ?? 0} queues'),
+                subtitle: Text(tr((used[f] ?? 0) == 1 ? '1 queue' : '${used[f] ?? 0} queues'),
                     style: TextStyle(color: _muted, fontSize: 12)),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   IconButton(

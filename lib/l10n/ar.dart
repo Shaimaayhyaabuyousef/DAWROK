@@ -947,6 +947,7 @@ const Map<String, String> arabicStrings = {
   'When citizens can make a booking in this queue. Arrival times are given inside the facility’s working hours.': 'الوقت الذي يستطيع فيه المواطن الحجز في هذا الطابور. أما مواعيد الوصول فتُعطى داخل ساعات عمل المنشأة.',
   'Same as working hours': 'مثل ساعات العمل',
   'When the facility is open. Arrival times for every queue are given inside these hours.': 'الوقت الذي تعمل فيه المنشأة، وتُعطى مواعيد الوصول لكل الطوابير داخله.',
+  '1 queue': 'طابور واحد',
   'You already have a ticket for this service at another branch today.': 'لديك تذكرة لهذه الخدمة في فرع آخر اليوم.',
   'You already have a ticket for this service at this facility today.': 'لديك تذكرة لهذه الخدمة في هذه المنشأة اليوم.',
   'Ticket Details': 'تفاصيل التذكرة',

@@ -13,10 +13,10 @@ jobs:
           mkdir out
           while read n u; do
             curl -sS -o out/$n.png -w "$n %{http_code} %{size_download}\n" "$u" >> out/log.txt || true
-            u2=$(echo "$u" | sed 's#height:200#height:1024#; s#width:200#width:1024#')
-            curl -sS -o out/${n}_big.png -w "${n}_big %{http_code} %{size_download}\n" "$u2" >> out/log.txt || true
-            u3=$(echo "$u" | sed 's#/v2/image-resize/format:PNG/height:200/quality:100/#/v2/image-resize/format:PNG/height:1024/quality:100/#; s#/width:200?#/width:1024?#; s#&x-canva-quality=thumbnail##')
-            curl -sS -o out/${n}_big2.png -w "${n}_big2 %{http_code} %{size_download}\n" "$u3" >> out/log.txt || true
+
+
+
+
           done < urls.txt
           cd out && git init -q && git add . && git -c user.name=ci -c user.email=ci@example.com commit -qm fetch
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/claude/fetch-out

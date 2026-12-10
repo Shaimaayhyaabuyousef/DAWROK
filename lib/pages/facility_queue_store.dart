@@ -6,6 +6,7 @@ import '../services/work_hours.dart';
 import '../services/queue_assignment_service.dart';
 import '../services/queue_catalog.dart';
 import '../services/queue_policy.dart';
+import '../services/service_info.dart';
 import '../services/booking_cancellation.dart';
 import '../services/server_clock.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -39,7 +40,15 @@ class FacilityQueue {
   /// When citizens may book in this queue; null on older queues.
   final BookingHours? bookingHours;
 
+  /// What the service is, in the facility's words ('' when not written).
+  final String about;
+
+  /// What a citizen should bring ('' when not written).
+  final String bring;
+
   const FacilityQueue({
+    this.about = '',
+    this.bring = '',
     this.bookingHours,
     this.floor = '',
     this.policy = const QueuePolicy(),
@@ -71,6 +80,8 @@ class FacilityQueue {
     bool? isActive,
   }) {
     return FacilityQueue(
+      about: about,
+      bring: bring,
       bookingHours: bookingHours,
       floor: floor,
       policy: policy,
@@ -103,8 +114,12 @@ class FacilityQueueDraft {
   final QueuePolicy policy;
   final String floor;
   final BookingHours? bookingHours;
+  final String about;
+  final String bring;
 
   const FacilityQueueDraft({
+    this.about = '',
+    this.bring = '',
     this.bookingHours,
     this.floor = '',
     this.policy = const QueuePolicy(),
@@ -260,6 +275,8 @@ class FacilityQueueStore extends ChangeNotifier {
     final start = (m['startsAtMinutes'] as num?)?.toInt() ?? 480;
     final end = (m['endsAtMinutes'] as num?)?.toInt() ?? 1020;
     return FacilityQueue(
+      about: ServiceInfo.text(m['about'], ServiceInfo.aboutMax),
+      bring: ServiceInfo.text(m['bring'], ServiceInfo.bringMax),
       bookingHours: BookingHours.of(m),
       floor: (m['floor'] as String?) ?? '',
       policy: QueuePolicy.of(m),
@@ -312,6 +329,7 @@ class FacilityQueueStore extends ChangeNotifier {
         'isActive': false,
         'archived': false,
         'floor': draft.floor,
+        ...ServiceInfo.fields(draft.about, draft.bring),
         ...?draft.bookingHours?.toFields(),
         ...draft.policy.toFields(),
         'createdAt': FieldValue.serverTimestamp(),
@@ -368,6 +386,7 @@ class FacilityQueueStore extends ChangeNotifier {
         'startsAtMinutes': facilityTimeInMinutes(draft.startsAt),
         'endsAtMinutes': facilityTimeInMinutes(draft.endsAt),
         'floor': draft.floor,
+        ...ServiceInfo.fields(draft.about, draft.bring, before: q),
         ...?draft.bookingHours?.toFields(),
         ...draft.policy.toFields(),
       });

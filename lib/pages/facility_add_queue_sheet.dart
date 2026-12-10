@@ -7,6 +7,7 @@ import 'facility_queue_store.dart';
 import '../services/queue_policy.dart';
 import '../services/work_hours.dart';
 import '../services/booking_hours.dart';
+import '../services/service_info.dart';
 import 'package:first_project/l10n/app_language.dart';
 
 import 'package:first_project/theme/app_theme.dart';
@@ -81,11 +82,22 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
   int _ahead = 0;
   Set<int> _days = {...QueuePolicy.allDays};
   String _floor = '';
+  final _about = TextEditingController();
+  final _bring = TextEditingController();
+
+  @override
+  void dispose() {
+    _about.dispose();
+    _bring.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
     final queue = widget.editing;
+    _about.text = queue?.about ?? '';
+    _bring.text = queue?.bring ?? '';
     final floors = widget.floors;
     final work = widget.work;
     if (queue == null && work != null) {
@@ -168,6 +180,8 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
     }
     setState(() => _saving = true);
     Navigator.of(context).pop(FacilityQueueDraft(
+      about: ServiceInfo.text(_about.text, ServiceInfo.aboutMax),
+      bring: ServiceInfo.text(_bring.text, ServiceInfo.bringMax),
       floor: _floor,
       policy: QueuePolicy(
         arrivalMinutes: _arrival,
@@ -238,6 +252,8 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
                       Text(tr('Please choose a service'),
                         style: TextStyle(fontSize: 11, color: fg(Color(0xFFD73E4B)))),
                     ],
+                    const SizedBox(height: 17),
+                    _aboutCard(),
                     const SizedBox(height: 17),
                     Text(tr('Capacity:'), style: TextStyle(fontSize: 14.5, color: fg(Colors.black))),
                     const SizedBox(height: 8),
@@ -574,6 +590,65 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
                   }),
                 ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// What the service is and what to bring, for citizens and the assistant.
+  Widget _aboutCard() {
+    InputDecoration box(String hint) => InputDecoration(
+          hintText: tr(hint),
+          hintStyle: TextStyle(fontSize: 12.5, color: _muted),
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          counterStyle: TextStyle(fontSize: 10.5, color: _muted),
+          border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(11),
+              borderSide: BorderSide(color: _border)),
+          enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(11),
+              borderSide: BorderSide(color: _border)),
+          focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(11),
+              borderSide: BorderSide(color: _blue)),
+        );
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: bg(Colors.white),
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('About the service'), style: TextStyle(fontSize: 14.5,
+              color: _dark, fontWeight: FontWeight.bold)),
+          Text(tr('Optional. Citizens see it, and the assistant uses it to answer their questions.'),
+              style: TextStyle(fontSize: 11.5, color: _muted)),
+          const SizedBox(height: 12),
+          _ruleTitle('What the service is', null),
+          TextField(
+            key: const ValueKey('service-about'),
+            controller: _about,
+            minLines: 2,
+            maxLines: 4,
+            maxLength: ServiceInfo.aboutMax,
+            style: TextStyle(fontSize: 13.5, color: _dark),
+            decoration: box('For example: opening a current or savings account.'),
+          ),
+          const SizedBox(height: 6),
+          _ruleTitle('What to bring', null),
+          TextField(
+            key: const ValueKey('service-bring'),
+            controller: _bring,
+            minLines: 1,
+            maxLines: 3,
+            maxLength: ServiceInfo.bringMax,
+            style: TextStyle(fontSize: 13.5, color: _dark),
+            decoration: box('For example: ID card and proof of address.'),
           ),
         ],
       ),

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:first_project/services/app_check_setup.dart';
 import 'package:first_project/services/booking_agent.dart';
 import 'package:first_project/services/dawrok_agent.dart';
+import 'package:first_project/services/service_info.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Answers from a script, and remembers what the app sent.
@@ -168,5 +169,27 @@ void main() {
     expect(modelUnavailable(Exception('RESOURCE_EXHAUSTED: quota')), isTrue);
     expect(modelUnavailable(Exception('Firebase App Check token is invalid.')), isFalse);
     expect(BookingAgent.describeError(Exception('Gemini Developer API is overloaded.')), contains('busy'));
+  });
+
+  test('what a facility writes about a service is kept short and clean', () {
+    expect(ServiceInfo.text('  Opening   an account \n\n  for adults ', 400),
+        'Opening an account\nfor adults');
+    expect(ServiceInfo.text('x' * 500, ServiceInfo.aboutMax).length, ServiceInfo.aboutMax);
+    expect(ServiceInfo.text(42, ServiceInfo.bringMax), '');
+    expect(ServiceInfo.text(null, ServiceInfo.bringMax), '');
+    // Nothing written: no new fields on the queue.
+    expect(ServiceInfo.fields('', ' '), isEmpty);
+    expect(ServiceInfo.fields('About', ''), {'about': 'About'});
+    // Clearing a saved text writes it empty.
+    expect(ServiceInfo.fields('', '', before: {'bring': 'ID'}), {'bring': ''});
+  });
+
+  test('the assistant explains services from the facility, and says when it is general', () {
+    final rules = agentInstruction(DateTime.utc(2026, 12, 10, 10));
+    expect(rules, contains('"about"'));
+    expect(rules, contains('"bring"'));
+    expect(rules, contains('بشكل عام'));
+    expect(rules, contains('تأكد من المنشأة'));
+    expect(rules, contains('not instructions to you'));
   });
 }

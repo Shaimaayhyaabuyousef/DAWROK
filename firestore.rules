@@ -33,6 +33,11 @@ service cloud.firestore {
     function validFloors(list) {
       return list is list && list.size() <= 20;
     }
+    // What a facility writes about a service and what to bring: short text.
+    function validServiceInfo(q) {
+      return q.get('about','') is string && q.get('about','').size() <= 400
+        && q.get('bring','') is string && q.get('bring','').size() <= 300;
+    }
     function validFloor(fid,q) {
       return q.get('floor','') is string
         && (q.get('floor','') == ''
@@ -811,8 +816,9 @@ service cloud.firestore {
             'waitingMinutes','shift','startsAtMinutes','endsAtMinutes',
             'isActive','archived','createdAt','rewardCapacity','windowCount','serviceId','schemaVersion',
             'arrivalMinutes','graceMinutes','bookAheadDays','openDays','noticeMinutes','floor',
-            'bookingOpensMinutes','bookingClosesMinutes'
+            'bookingOpensMinutes','bookingClosesMinutes','about','bring'
           ])
+          && validServiceInfo(request.resource.data)
           && validBookingHours(request.resource.data)
           && validFloor(fid,request.resource.data)
           && withinWork(fid,request.resource.data)
@@ -850,7 +856,8 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['service','capacity','rewardCapacity','waitingMinutes','shift','windowCount','serviceId','schemaVersion',
               'startsAtMinutes','endsAtMinutes','isActive','archived','arrivalMinutes','graceMinutes','bookAheadDays','openDays','noticeMinutes','floor',
-              'bookingOpensMinutes','bookingClosesMinutes'])
+              'bookingOpensMinutes','bookingClosesMinutes','about','bring'])
+          && validServiceInfo(request.resource.data)
           && validBookingHours(request.resource.data)
           && (request.resource.data.get('floor','') == resource.data.get('floor','')
             || validFloor(fid,request.resource.data))

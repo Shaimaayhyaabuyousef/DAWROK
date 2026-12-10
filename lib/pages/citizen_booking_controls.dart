@@ -10,6 +10,9 @@ typedef ServiceOption = ({
   String? waiting,
   bool available,
   String? note,
+  // What the facility wrote about the service, and what to bring.
+  String? about,
+  String? bring,
 });
 
 Color get _blue => ac(Color(0xFF2196F3));
@@ -169,6 +172,32 @@ class _ServiceTile extends StatelessWidget {
                         if (s.waiting != null) _meta(Icons.hourglass_bottom_rounded, s.waiting!),
                       ],
                     ),
+                    // The facility's own words, once the citizen picks it.
+                    if (selected && (s.about ?? '').isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          s.about!,
+                          style: TextStyle(color: _ink, fontSize: 12.5, height: 1.5),
+                        ),
+                      ),
+                    if (selected && (s.bring ?? '').isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.badge_outlined, size: 15, color: _blue),
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: Text(
+                                '${tr('Bring:')} ${s.bring!}',
+                                style: TextStyle(color: _ink, fontSize: 12.5, height: 1.5, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     // A long reason (such as when booking opens) reads
                     // better under the service than squeezed in the badge.
                     if (!s.available && _long(s.note))

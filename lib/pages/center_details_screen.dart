@@ -1,3 +1,4 @@
+import '../services/service_info.dart';
 import 'dart:async';
 import '../services/booking_hours.dart';
 import '../services/work_hours.dart';
@@ -934,6 +935,8 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                                       : '~${(q.data()['waitingMinutes'] as num).toInt()} mins',
                                   available: canBook && open && (eligible?.contains(q.id) ?? false),
                                   note: _why[q.id],
+                                  about: ServiceInfo.text(q.data()['about'], ServiceInfo.aboutMax),
+                                  bring: ServiceInfo.text(q.data()['bring'], ServiceInfo.bringMax),
                                 ),
                             ],
                             selected: _selection.value,

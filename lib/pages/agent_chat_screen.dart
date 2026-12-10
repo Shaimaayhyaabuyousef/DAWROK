@@ -45,6 +45,7 @@ class _AgentChatScreenState extends State<AgentChatScreen> {
 
   static const _suggestions = [
     'بدي دور خبز بكرا',
+    'شو لازم أجيب معي؟',
     'متى دوري؟',
     'ألغِ حجزي',
   ];

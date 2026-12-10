@@ -237,10 +237,10 @@ void main() {
             CitizenBookingControls(
               services: [
                 (id: 'a', name: 'General Service', hours: 'Booking hours: 08:00 AM – 12:00 PM',
-                  waiting: '~15 mins', available: true, note: null),
+                  waiting: '~15 mins', available: true, note: null, about: null, bring: null),
                 (id: 'b', name: 'Document Processing', hours: 'Booking hours: 09:00 AM – 11:00 AM',
                   waiting: '~10 mins', available: false,
-                  note: 'Booking has closed for today. It opens at 9:00 AM'),
+                  note: 'Booking has closed for today. It opens at 9:00 AM', about: null, bring: null),
               ],
               selected: 'a', busy: false, reward: 'none',
               onSelect: (_) {}, onConfirm: (_) {}),

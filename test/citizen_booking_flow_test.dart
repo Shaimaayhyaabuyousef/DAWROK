@@ -42,9 +42,9 @@ void main() {
           body: StatefulBuilder(
             builder: (_, update) => CitizenBookingControls(
               services: const [
-                (id: 'first', name: 'Accounts', hours: '08:00 – 14:00', waiting: null, available: true, note: null),
-                (id: 'second', name: 'Transfers', hours: '08:00 – 14:00', waiting: '~10 mins', available: true, note: null),
-                (id: 'third', name: 'Loans', hours: '09:00 – 12:00', waiting: null, available: false, note: null),
+                (id: 'first', name: 'Accounts', hours: '08:00 – 14:00', waiting: null, available: true, note: null, about: null, bring: null),
+                (id: 'second', name: 'Transfers', hours: '08:00 – 14:00', waiting: '~10 mins', available: true, note: null, about: null, bring: null),
+                (id: 'third', name: 'Loans', hours: '09:00 – 12:00', waiting: null, available: false, note: null, about: null, bring: null),
               ],
               selected: selected,
               busy: busy,
@@ -122,4 +122,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Ticket saved'), findsOneWidget);
   });
+
+  testWidgets('a chosen service shows what it is and what to bring', (tester) async {
+    String? selected;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (_, update) => CitizenBookingControls(
+              services: const [
+                (id: 'open', name: 'Accounts', hours: '08:00 – 14:00', waiting: null, available: true, note: null,
+                    about: 'Opening a current or savings account.', bring: 'ID card and proof of address.'),
+                (id: 'loans', name: 'Loans', hours: '08:00 – 14:00', waiting: null, available: true, note: null,
+                    about: null, bring: null),
+              ],
+              selected: selected,
+              busy: false,
+              reward: 'none',
+              onSelect: (id) => update(() => selected = id),
+              onConfirm: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Opening a current or savings account.'), findsNothing);
+    await tester.tap(find.text('Accounts'));
+    await tester.pumpAndSettle();
+    expect(find.text('Opening a current or savings account.'), findsOneWidget);
+    expect(find.text('Bring: ID card and proof of address.'), findsOneWidget);
+  });
 }
+

@@ -69,6 +69,17 @@ try {
   await assertFails(stranger
       .collection('facilities/example-facility/queues').get());
 
+  // A facility may describe a service and what to bring, in short text only.
+  await assertSucceeds(queueRef.update({
+    about: 'Opening a current or savings account.',
+    bring: 'ID card and proof of address.',
+  }));
+  await assertFails(queueRef.update({about: 'x'.repeat(401)}));
+  await assertFails(queueRef.update({bring: 'x'.repeat(301)}));
+  await assertFails(queueRef.update({about: 5}));
+  await assertFails(stranger.doc('facilities/example-facility/queues/window_1')
+      .update({about: 'Changed by someone else.'}));
+
   // Employee invite -> claim -> owner approval -> mandatory profile.
   const hash = 'a'.repeat(64);
   const newStaff = facility.doc('facilities/example-facility/staff/101');

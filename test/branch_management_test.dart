@@ -178,6 +178,7 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('branch-name')), 'Rimal');
       await tester.enterText(find.byKey(const ValueKey('branch-phone')), '0599000002');
       await tester.enterText(find.byKey(const ValueKey('branch-password')), 'secret12');
+      await tester.pump();
       await tester.ensureVisible(find.byKey(const ValueKey('save-branch')));
       await tester.tap(find.byKey(const ValueKey('save-branch')));
       await tester.pumpAndSettle();

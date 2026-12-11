@@ -1,4 +1,5 @@
 import '../services/service_info.dart';
+import 'other_branches.dart';
 import 'dart:async';
 import '../services/booking_hours.dart';
 import '../services/work_hours.dart';
@@ -947,6 +948,16 @@ class _CenterDetailsScreenState extends State<CenterDetailsScreen> {
                           ),
                         ),
                         if (!loading && open) _waitlist(queues, full),
+                        // Branches of the same organization, to choose a less crowded one.
+                        if (!loading &&
+                            (facility?['orgId'] as String? ?? '').isNotEmpty &&
+                            (widget.facilityId ?? '').isNotEmpty)
+                          OtherBranches(
+                            orgId: facility!['orgId'] as String,
+                            orgName: (facility['orgName'] as String? ?? '').trim(),
+                            currentId: widget.facilityId!,
+                            reward: widget.reward,
+                          ),
                       ],
                     ),
                   ),

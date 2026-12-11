@@ -1,3 +1,4 @@
+import '../services/branch_service.dart';
 import 'facility_queue_store.dart';
 import '../services/work_hours.dart';
 import 'work_hours_card.dart';
@@ -60,6 +61,11 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
   void initState() {
     super.initState();
     _loadFacility();
+    // Whether this branch is its organization's main one (Management tab).
+    BranchService.instance.load().catchError((Object e) {
+      debugPrint('DAWROK main branch check: $e');
+      return null;
+    });
   }
 
   Future<void> _loadFacility() async {

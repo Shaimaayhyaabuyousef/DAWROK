@@ -251,6 +251,108 @@ try {
 
   console.log('Facility owner queue transaction and listing permissions passed.');
 
+  {
+  // ---- Main branch adds and manages its branches -------------------------
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.doc('organizations/org-a').set({
+      name: 'Bank', categoryId: 'banks', ownerUid: 'main-owner', isActive: true,
+      branchIds: ['200001'], mainFacilityId: '200001', branchLimit: 3,
+    });
+    await db.doc('facilities/200001').set({
+      ownerUid: 'main-owner', name: 'Bank · Main', facilityNumber: '200001', categoryId: 'banks',
+      phone: '0599000001', address: '', isActive: true, isOnline: true, nextWindowNumber: 0,
+      orgId: 'org-a', orgName: 'Bank', branchName: 'Main',
+    });
+    await db.doc('users/main-owner').set({ uid: 'main-owner', role: 'facility', status: 'active', facilityId: '200001' });
+    // An older organization with a separate, view-only owner account.
+    await db.doc('organizations/org-l').set({ name: 'Old', categoryId: 'banks', ownerUid: 'legacy-org', isActive: true, branchIds: ['example-facility'] });
+    await db.doc('users/legacy-org').set({ uid: 'legacy-org', role: 'organization', status: 'active', orgId: 'org-l' });
+  });
+  const mainDb = testEnv.authenticatedContext('main-owner').firestore();
+  const ts = firebase.firestore.FieldValue.serverTimestamp();
+  const branchDoc = (fid, ownerUid, branch, phone, extra = {}) => ({
+    facilityNumber: fid, ownerUid, name: 'Bank · ' + branch, categoryId: 'banks', phone, address: 'Street',
+    isActive: true, isOnline: false, nextWindowNumber: 0, orgId: 'org-a', orgName: 'Bank', branchName: branch,
+    createdAt: ts, ...extra,
+  });
+  const addBranch = (db, fid, data, ids) => {
+    const b = db.batch();
+    b.set(db.doc('facilities/' + fid), data);
+    if (ids) b.update(db.doc('organizations/org-a'), { branchIds: ids });
+    return b.commit();
+  };
+  // Not the main branch: an ordinary facility manager, a stranger, a branch.
+  await assertFails(addBranch(facility, '200002', branchDoc('200002', 'branch-uid-1', 'Rimal', '0599000002'), ['200001', '200002']));
+  await assertFails(addBranch(stranger, '200002', branchDoc('200002', 'branch-uid-1', 'Rimal', '0599000002'), ['200001', '200002']));
+  // The facility alone, or the list alone, is refused.
+  await assertFails(addBranch(mainDb, '200002', branchDoc('200002', 'branch-uid-1', 'Rimal', '0599000002')));
+  await assertFails(mainDb.doc('organizations/org-a').update({ branchIds: ['200001', 'example-facility'] }));
+  // The name must be the organization's, the phone a mobile, the owner someone else.
+  await assertFails(addBranch(mainDb, '200002', branchDoc('200002', 'branch-uid-1', 'Rimal', '0599000002', { name: 'Other · Rimal' }), ['200001', '200002']));
+  await assertFails(addBranch(mainDb, '200002', branchDoc('200002', 'branch-uid-1', 'Rimal', '12345'), ['200001', '200002']));
+  await assertFails(addBranch(mainDb, '200002', branchDoc('200002', 'main-owner', 'Rimal', '0599000002'), ['200001', '200002']));
+  await assertFails(addBranch(mainDb, '200002', branchDoc('200002', 'branch-uid-1', 'Rimal', '0599000002', { isActive: false }), ['200001', '200002']));
+  await assertFails(addBranch(mainDb, '200002', branchDoc('200002', 'branch-uid-1', 'Rimal', '0599000002', { extra: 1 }), ['200001', '200002']));
+  // An existing facility number cannot be taken over.
+  await assertFails(addBranch(mainDb, 'example-facility', branchDoc('example-facility', 'branch-uid-1', 'Rimal', '0599000002'), ['200001', 'example-facility']));
+  await assertFails(addBranch(mainDb, '200001', branchDoc('200001', 'branch-uid-1', 'Rimal', '0599000002'), ['200001', '200001']));
+  // Within the limit of three: two more branches, then no more.
+  await assertSucceeds(addBranch(mainDb, '200002', branchDoc('200002', 'branch-uid-1', 'Rimal', '0599000002'), ['200001', '200002']));
+  await assertSucceeds(addBranch(mainDb, '200003', branchDoc('200003', 'branch-uid-3', 'Nasr', '0599000003'), ['200001', '200002', '200003']));
+  await assertFails(addBranch(mainDb, '200004', branchDoc('200004', 'branch-uid-4', 'Tal', '0599000004'), ['200001', '200002', '200003', '200004']));
+
+  // The new account finds its branch and links itself, once.
+  const branchUser = (uid, email) => testEnv.authenticatedContext(uid, { email }).firestore();
+  const b1 = branchUser('branch-uid-1', 'p970599000002@login.dawrok.invalid');
+  await assertSucceeds(b1.collection('facilities').where('ownerUid', '==', 'branch-uid-1').where('isActive', '==', true).get());
+  const join = (db, uid, fid, extra = {}) => db.doc('users/' + uid).set({
+    uid, role: 'facility', status: 'active', facilityId: fid, displayName: 'Bank · Rimal',
+    email: 'p970599000002@login.dawrok.invalid', phone: '0599000002', mustChangePassword: true, createdAt: ts, ...extra,
+  });
+  await assertFails(join(b1, 'branch-uid-1', '200002', { mustChangePassword: false }));
+  await assertFails(join(b1, 'branch-uid-1', '200003'));
+  await assertFails(join(branchUser('branch-uid-1', 'p970599000009@login.dawrok.invalid'), 'branch-uid-1', '200002',
+    { email: 'p970599000009@login.dawrok.invalid' }));
+  await assertFails(join(branchUser('branch-uid-x', 'p970599000002@login.dawrok.invalid'), 'branch-uid-x', '200002'));
+  await assertFails(join(b1, 'branch-uid-1', 'example-facility'));
+  await assertSucceeds(join(b1, 'branch-uid-1', '200002'));
+  await assertFails(join(b1, 'branch-uid-1', '200002'));
+  await assertSucceeds(b1.doc('facilities/200002').get());
+  // It replaces the password once; nothing else in its profile changes.
+  await assertFails(b1.doc('users/branch-uid-1').update({ role: 'organization', mustChangePassword: false }));
+  await assertSucceeds(b1.doc('users/branch-uid-1').update({ mustChangePassword: false }));
+  await assertFails(b1.doc('users/branch-uid-1').update({ mustChangePassword: true }));
+  // A branch manager neither sees the organization nor adds branches.
+  await assertFails(b1.doc('organizations/org-a').get());
+  await assertFails(addBranch(b1, '200005', branchDoc('200005', 'branch-uid-5', 'Gaza', '0599000005'), ['200001', '200002', '200003', '200005']));
+  await assertFails(b1.doc('facilities/200003').update({ isActive: false, isOnline: false }));
+
+  // The main branch sees every branch, its queues and open tickets.
+  await assertSucceeds(mainDb.doc('organizations/org-a').get());
+  await assertSucceeds(mainDb.doc('facilities/200002').get());
+  await assertSucceeds(mainDb.collection('facilities/200002/queues').get());
+  await assertSucceeds(mainDb.collection('bookings').where('facilityId', '==', '200002').where('status', 'in', ['waiting', 'called']).get());
+  // It stops and resumes a branch, but not itself, and changes nothing else.
+  // A stopped branch is offline too.
+  await testEnv.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('facilities/200002').update({ isOnline: true }));
+  await assertFails(mainDb.doc('facilities/200002').update({ isActive: false }));
+  await assertSucceeds(mainDb.doc('facilities/200002').update({ isActive: false, isOnline: false }));
+  await assertSucceeds(mainDb.doc('facilities/200002').update({ isActive: true }));
+  await assertFails(mainDb.doc('facilities/200002').update({ name: 'Bank · Renamed' }));
+  await assertFails(mainDb.doc('facilities/200001').update({ isActive: false, isOnline: false }));
+  await assertFails(stranger.doc('facilities/200002').update({ isActive: false, isOnline: false }));
+  await assertFails(facility.doc('facilities/200002').update({ isActive: false, isOnline: false }));
+
+  // An older organization's owner still sees its branches, and adds none.
+  const legacy = testEnv.authenticatedContext('legacy-org').firestore();
+  await assertSucceeds(legacy.doc('organizations/org-l').get());
+  await assertSucceeds(legacy.doc('facilities/example-facility').get());
+  await assertFails(legacy.doc('organizations/org-l').update({ branchIds: ['example-facility', '200009'] }));
+  await assertFails(legacy.doc('organizations/org-a').get());
+  console.log('Main branch, branch accounts and organization owner tests passed.');
+  }
+
   console.log('Rules compiled; owner, stranger and anonymous access smoke tests passed.');
 } finally {
   await testEnv.cleanup();

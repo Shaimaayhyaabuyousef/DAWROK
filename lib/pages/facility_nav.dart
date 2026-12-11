@@ -5,6 +5,7 @@ import 'action_dialogs.dart';
 import 'package:first_project/l10n/app_language.dart';
 
 import 'package:first_project/theme/app_theme.dart';
+import '../services/branch_service.dart';
 Color get facilityBlue => ac(Color(0xFF4FAAF4));
 Color get facilityDark => fg(Color(0xFF222E43));
 Color get facilityMuted => fg(Color(0xFF94A5BE));
@@ -35,7 +36,15 @@ class FacilityBottomNav extends StatelessWidget {
       selected == 3 ? 'search_active' : 'search',
       'profile',
     ];
-    const labels = ['Home', 'Queues', 'Staff', 'Search', 'Profile'];
+    return ValueListenableBuilder<MainBranch?>(
+      valueListenable: BranchService.instance.current,
+      builder: (context, _, __) => _bar(context, icons),
+    );
+  }
+
+  Widget _bar(BuildContext context, List<String> icons) {
+    // A main branch manages its staff and its other branches in one tab.
+    final labels = ['Home', 'Queues', BranchService.instance.isMain ? 'Management' : 'Staff', 'Search', 'Profile'];
     return BottomNavigationBar(
       type: BottomNavigationBarType.fixed,
       currentIndex: selected,

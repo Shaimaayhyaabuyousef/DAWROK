@@ -85,10 +85,10 @@ class _OrganizationHomeScreenState extends State<OrganizationHomeScreen> {
 }
 
 /// Streams one branch and its numbers together.
-class _BranchStreams extends StatelessWidget {
+class BranchStreams extends StatelessWidget {
   final String fid;
   final Widget Function(Map<String, dynamic>? facility, _Docs queues, BranchSummary sum) builder;
-  const _BranchStreams({required this.fid, required this.builder});
+  const BranchStreams({required this.fid, required this.builder});
 
   @override
   Widget build(BuildContext context) {
@@ -118,7 +118,7 @@ class _BranchCard extends StatelessWidget {
   const _BranchCard({required this.fid});
 
   @override
-  Widget build(BuildContext context) => _BranchStreams(
+  Widget build(BuildContext context) => BranchStreams(
         fid: fid,
         builder: (facility, _, sum) => BranchCardView(
           key: ValueKey('branch-$fid'),
@@ -241,7 +241,7 @@ class OrganizationBranchScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _BranchStreams(
+    return BranchStreams(
       fid: fid,
       builder: (facility, queues, sum) {
         return BranchQueuesView(

@@ -1,7 +1,8 @@
 // Organizations with several branches. Each branch is a facility with its own
-// manager account; the organization owner sees every branch and changes none.
-// A citizen can hold one ticket for a service across the whole organization
-// per day (the app's rules enforce this).
+// manager account. The main branch's manager owns the organization: from the
+// app they add branches up to the limit set here, see every branch, and stop
+// or resume them. A citizen can hold one ticket for a service across the
+// whole organization per day (the app's rules enforce this).
 
 const orgJoin = (org, branch) => org.trim() + ' · ' + branch.trim();
 
@@ -12,6 +13,7 @@ function orgList() {
     const users = new Map((liveRecords.users || []).map(u => [u.key, u]));
     return (liveRecords.organizations || []).map(o => ({
       key: o.key, name: o.name || '', isActive: o.isActive !== false, raw: o,
+      mainId: o.mainFacilityId || '', limit: Number(o.branchLimit) || 1,
       owner: o.ownerUid ? (users.get(o.ownerUid)?.phone || o.ownerUid) : '',
       branches: (o.branchIds || []).map(id => {
         const f = facs.get(id);
@@ -20,10 +22,11 @@ function orgList() {
       }),
     }));
   }
-  cache.orgs ||= [{ key: 'demo-amal', name: t('Al Amal Hospital', 'مستشفى الأمل'), isActive: true,
+  cache.orgs ||= [{ key: 'demo-amal', name: t('Al Amal Hospital', 'مستشفى الأمل'), isActive: true, mainId: 4, limit: 5,
     owner: '0599000001', branchIds: [4, 10], branchNames: { 4: t('Rimal', 'الرمال'), 10: t('Tal al-Hawa', 'تل الهوى') } }];
   return cache.orgs.map(o => ({
     key: o.key, name: o.name, isActive: o.isActive, owner: o.owner || '', raw: o,
+    mainId: o.mainId ?? '', limit: Number(o.limit) || 1,
     branches: o.branchIds.map(id => {
       const f = get('facilities', id);
       return { id, label: o.branchNames?.[id] || name(f), phone: /@/.test(f?.email || '') ? '' : (f?.email || ''),
@@ -61,8 +64,8 @@ const orgFind = key => orgList().find(o => o.key === key);
 
 function orgPage() {
   const list = orgList();
-  const sub = t('Each branch has its own manager account. The organization owner sees every branch without changing it, and a citizen holds one ticket per service across the whole organization each day.',
-    'لكل فرع حساب مسؤول خاص به، ومالك الجهة يرى كل الفروع دون أن يعدّل فيها، والمواطن يحجز تذكرة واحدة للخدمة في الجهة كلها يوميًا.');
+  const sub = t('A facility becomes a main branch here, with a limit on its branches. Its manager then adds branches from the app, sees every branch and can stop or resume them. Each branch has its own manager account, and a citizen holds one ticket per service across the whole organization each day.',
+    'تُرقّى المنشأة هنا إلى فرع رئيسي مع حد لعدد فروعها. بعدها يضيف مسؤولها الفروع من التطبيق، ويرى كل الفروع ويستطيع إيقافها أو إعادة تشغيلها. لكل فرع حساب مسؤول خاص به، والمواطن يحجز تذكرة واحدة للخدمة في الجهة كلها يوميًا.');
   return head(L('organizations'), sub, btn(t('Create organization', 'إنشاء جهة'), 'orgCreate()')) +
     (list.length ? list.map(orgCard).join('') :
       '<div class="panel section"><p class="orgempty">' + t('No organizations yet.', 'لا توجد جهات بعد.') + '</p></div>');
@@ -73,14 +76,19 @@ function orgCard(o) {
   const action = (label, fn) => '<button class="outline" onclick="' + fn + '">' + label + '</button>';
   const badge = s => '<span class="badge' + (s === 'Active' ? '' : ' off') + '">' + esc(tr(s)) + '</span>';
   const count = o.branches.length === 1 ? t('1 branch', 'فرع واحد') : fmt(o.branches.length) + ' ' + t('branches', 'فروع');
+  const isMain = b => String(b.id) === String(o.mainId);
   const rowsHtml = o.branches.map(b =>
-    '<tr><td dir="ltr">#' + esc(b.id) + '</td><td><b>' + esc(b.label) + '</b></td><td dir="ltr">' + esc(b.phone || '—') + '</td><td>' +
+    '<tr><td dir="ltr">#' + esc(b.id) + '</td><td><b>' + esc(b.label) + '</b>' +
+    (isMain(b) ? ' <span class="badge">' + t('Main branch', 'الفرع الرئيسي') + '</span>' : '') + '</td><td dir="ltr">' + esc(b.phone || '—') + '</td><td>' +
     badge(b.missing ? 'Closed' : b.active ? 'Active' : 'Stopped') + '</td><td>' +
     (b.missing ? '' : action(b.active ? t('Stop branch', 'إيقاف الفرع') : t('Resume branch', 'إعادة تشغيل الفرع'),
       "orgToggleBranch('" + k + "','" + esc(b.id) + "'," + (b.active ? 'false' : 'true') + ')')) + '</td></tr>').join('');
-  const owner = '<div class="orgowner"><span class="label">' + t('Owner account', 'حساب مالك الجهة') + '</span>' +
-    (o.owner ? '<b dir="ltr">' + esc(o.owner) + '</b>' :
-      '<span class="muted">' + t('None yet', 'لا يوجد بعد') + '</span>' + action(t('Create owner account', 'إنشاء حساب المالك'), "orgOwnerForm('" + k + "')")) + '</div>';
+  const main = o.branches.find(isMain);
+  const owner = '<div class="orgowner"><span class="label">' + t('Main branch', 'الفرع الرئيسي') + '</span>' +
+    (main ? '<b>' + esc(main.label) + '</b>' : '<span class="muted">' + t('Not chosen yet', 'لم يُحدَّد بعد') + '</span>') +
+    '<span class="label">' + t('Branches', 'الفروع') + '</span><b>' + fmt(o.branches.length) + ' / ' + fmt(o.limit) + '</b>' +
+    (main ? '' : action(t('Choose main branch', 'اختيار الفرع الرئيسي'), "orgSetMain('" + k + "')")) +
+    action(t('Change limit', 'تعديل حد الفروع'), "orgLimit('" + k + "')") + '</div>';
   return '<div class="panel section orgcard" data-org="' + k + '"><div class="panelhead"><h2>' + esc(o.name) +
     ' <span class="muted">(' + count + ')</span></h2><span class="orgactions">' +
     action(t('Rename', 'تعديل الاسم'), "orgRename('" + k + "')") +
@@ -100,9 +108,14 @@ const branchFields = () =>
   optional(field('address', t('Branch address', 'عنوان الفرع'))) +
   select('plan', t('Plan', 'الخطة'), ['Basic', 'Professional']) +
   field('amount', t('Subscription amount (USD)', 'قيمة الاشتراك بالدولار'), 0, 'number');
-const ownerFields = () =>
-  field('ownerPhone', t('Owner login phone', 'هاتف دخول مالك الجهة'), '', 'tel') +
-  passwordField('ownerPassword', t('Owner initial password (12+ characters)', 'كلمة مرور المالك الأولية (١٢ حرفًا على الأقل)'));
+const limitField = (value = 5) =>
+  field('limit', t('Branches allowed, the main branch included', 'عدد الفروع المسموح، مع الفرع الرئيسي'), value, 'number');
+function readLimit(o, atLeast = 1) {
+  const n = Number(o.limit);
+  if (!Number.isInteger(n) || n < Math.max(1, atLeast) || n > 100)
+    throw Error(t('Enter a whole number of branches from ' + Math.max(1, atLeast) + ' to 100.', 'أدخلي عددًا صحيحًا للفروع من ' + Math.max(1, atLeast) + ' إلى ١٠٠.'));
+  return n;
+}
 
 function orgForm(title, body, apply) {
   modal(title, '<form id="orgForm">' + body + '<p id="orgError" role="alert"></p>' + foot() + '</form>');
@@ -135,12 +148,13 @@ function orgCreate() {
   const cats = live ? categories.map(c => [c.key, categoryLabel(c)]) : data.categories.map(c => [c.key, name(c)]);
   const body = field('orgName', t('Organization name', 'اسم الجهة')) +
     select('category', t('Category', 'الفئة'), cats) +
-    select('source', t('First branch', 'الفرع الأول'), [['new', t('A new branch account', 'حساب فرع جديد')], ...free.map(([v, n]) => [v, t('Existing facility: ', 'منشأة موجودة: ') + n])]) +
-    '<p class="muted">' + t('For an existing facility only the branch name is used; its manager account stays the same.', 'عند اختيار منشأة موجودة يُستخدم اسم الفرع فقط، ويبقى حساب مسؤولها كما هو.') + '</p>' +
-    branchFields();
+    select('source', t('Main branch', 'الفرع الرئيسي'), [['new', t('A new branch account', 'حساب فرع جديد')], ...free.map(([v, n]) => [v, t('Existing facility: ', 'منشأة موجودة: ') + n])]) +
+    '<p class="muted">' + t('To upgrade an existing facility, choose it: only the branch name is used, and its manager account stays the same and becomes the main branch.', 'لترقية منشأة موجودة اختاريها: يُستخدم اسم الفرع فقط، ويبقى حساب مسؤولها كما هو ويصبح الفرع الرئيسي.') + '</p>' +
+    branchFields() + limitField();
   orgForm(t('Create organization', 'إنشاء جهة'), body, async o => {
     const orgName = o.orgName.trim(), branch = o.branch.trim();
     if (!orgName || !branch) throw Error(t('Enter the organization and branch names.', 'أدخلي اسم الجهة واسم الفرع.'));
+    const limit = readLimit(o);
     if (!live) {
       let id = Number(o.source);
       if (o.source === 'new') {
@@ -148,7 +162,7 @@ function orgCreate() {
         id = next('facilities');
         write('facilities', { id, name: orgJoin(orgName, branch), arabic: orgJoin(orgName, branch), email: o.phone, state: 'Active', plan: o.plan }, id);
       }
-      (cache.orgs ||= []).unshift({ key: 'demo-' + Date.now(), name: orgName, isActive: true, owner: '', branchIds: [id], branchNames: { [id]: branch } });
+      (cache.orgs ||= []).unshift({ key: 'demo-' + Date.now(), name: orgName, isActive: true, owner: '', mainId: id, limit, branchIds: [id], branchNames: { [id]: branch } });
       log('facilities', 'Organization created', orgName);
       return;
     }
@@ -156,14 +170,15 @@ function orgCreate() {
     if (o.source === 'new') {
       needNewBranch(o);
       await provision({ ...o, name: orgJoin(orgName, branch), extra: { orgId: oid, orgName, branchName: branch },
-        more: id => [writeDoc('organizations/' + oid, { name: orgName, categoryId: o.category, ownerUid: '', isActive: true, branchIds: [id] }, { exists: false }, false, 'createdAt')] });
+        more: (id, uid) => [writeDoc('organizations/' + oid, { name: orgName, categoryId: o.category, ownerUid: uid, mainFacilityId: id, branchLimit: limit, isActive: true, branchIds: [id] }, { exists: false }, false, 'createdAt')] });
       return;
     }
     const fac = await fetchDoc('facilities/' + o.source);
     if (!fac) throw Error(t('That facility no longer exists.', 'هذه المنشأة لم تعد موجودة.'));
     if (fac.orgId) throw Error(t('That facility already belongs to an organization.', 'هذه المنشأة تتبع جهة أخرى.'));
+    if (!fac.ownerUid) throw Error(t('That facility has no manager account yet.', 'هذه المنشأة ليس لها حساب مسؤول بعد.'));
     await commit([
-      writeDoc('organizations/' + oid, { name: orgName, categoryId: fac.categoryId || o.category, ownerUid: '', isActive: true, branchIds: [fac.key] }, { exists: false }, false, 'createdAt'),
+      writeDoc('organizations/' + oid, { name: orgName, categoryId: fac.categoryId || o.category, ownerUid: fac.ownerUid, mainFacilityId: fac.key, branchLimit: limit, isActive: true, branchIds: [fac.key] }, { exists: false }, false, 'createdAt'),
       writeDoc('facilities/' + fac.key, { orgId: oid, orgName, branchName: branch, name: orgJoin(orgName, branch) }, { updateTime: fac.version }, true),
       auditWrite('Organization created', 'organization', oid),
     ]);
@@ -173,67 +188,70 @@ function orgCreate() {
 function orgAddBranch(key) {
   const org = orgFind(key);
   if (!org) return;
-  const askOwner = !org.owner && org.branches.length >= 1;
-  const body = '<p>' + esc(org.name) + '</p>' + branchFields() +
-    (askOwner ? '<p class="muted">' + t('With a second branch the organization needs an owner account to see all branches.', 'مع الفرع الثاني تحتاج الجهة حساب مالك يرى كل الفروع.') + '</p>' + ownerFields() : '');
+  const full = () => t('The organization has reached its branch limit. Raise the limit first.', 'وصلت الجهة إلى حد الفروع. ارفعي الحد أولًا.');
+  const body = '<p>' + esc(org.name) + '</p>' + branchFields();
   orgForm(t('Add branch', 'إضافة فرع'), body, async o => {
     const branch = o.branch.trim();
     if (!branch) throw Error(t('Enter the branch name.', 'أدخلي اسم الفرع.'));
     needNewBranch(o);
-    if (askOwner) localPhone(o.ownerPhone);
+    if (org.branches.length >= org.limit) throw Error(full());
     if (!live) {
       const id = next('facilities');
       write('facilities', { id, name: orgJoin(org.name, branch), arabic: orgJoin(org.name, branch), email: o.phone, state: 'Active', plan: o.plan }, id);
       org.raw.branchIds.push(id);
       (org.raw.branchNames ||= {})[id] = branch;
-      if (askOwner) org.raw.owner = o.ownerPhone;
       log('facilities', 'Branch added', orgJoin(org.name, branch));
       return;
     }
     const doc0 = await fetchDoc('organizations/' + key);
     if (!doc0) throw Error(t('That organization no longer exists.', 'هذه الجهة لم تعد موجودة.'));
+    if ((doc0.branchIds || []).length >= (Number(doc0.branchLimit) || 1)) throw Error(full());
     await provision({ ...o, category: doc0.categoryId, name: orgJoin(doc0.name, branch),
       extra: { orgId: key, orgName: doc0.name, branchName: branch },
       more: id => [writeDoc('organizations/' + key, { branchIds: [...(doc0.branchIds || []), id] }, { updateTime: doc0.version }, true)] });
-    if (askOwner) {
-      try { await createOwner(key, o.ownerPhone, o.ownerPassword); }
-      catch (e) { throw Error(t('The branch was added, but the owner account was not: ', 'أُضيف الفرع، لكن لم يُنشأ حساب المالك: ') + e.message); }
-    }
   });
 }
 
-function orgOwnerForm(key) {
+// The most branches the organization may have, the main branch included.
+// Never below the branches it already has.
+function orgLimit(key) {
   const org = orgFind(key);
   if (!org) return;
-  orgForm(t('Create owner account', 'إنشاء حساب المالك'), '<p>' + esc(org.name) + '</p>' + ownerFields(), async o => {
-    localPhone(o.ownerPhone);
-    if (!live) { org.raw.owner = o.ownerPhone; log('facilities', 'Owner account created', org.name); return; }
-    await createOwner(key, o.ownerPhone, o.ownerPassword);
+  orgForm(t('Change branch limit', 'تعديل حد الفروع'), '<p>' + esc(org.name) + '</p>' + limitField(org.limit) +
+    '<p class="muted">' + t('The main branch adds branches from the app until this number is reached.', 'يضيف الفرع الرئيسي الفروع من التطبيق حتى يصل إلى هذا العدد.') + '</p>', async o => {
+    const limit = readLimit(o, org.branches.length);
+    if (!live) { org.raw.limit = limit; log('facilities', 'Branch limit changed', org.name); return; }
+    const doc0 = await fetchDoc('organizations/' + key);
+    if (!doc0) throw Error(t('That organization no longer exists.', 'هذه الجهة لم تعد موجودة.'));
+    if (limit < (doc0.branchIds || []).length) throw Error(t('The limit cannot be below the branches the organization has.', 'لا يمكن أن يكون الحد أقل من عدد فروع الجهة الحالية.'));
+    await commit([
+      writeDoc('organizations/' + key, { branchLimit: limit }, { updateTime: doc0.version }, true),
+      auditWrite('Branch limit changed', 'organization', key),
+    ]);
   });
 }
 
-// The owner signs in with a phone like branch managers do; the app opens the
-// branches view for the 'organization' role.
-async function createOwner(key, rawPhone, password) {
-  const phone = localPhone(rawPhone), email = 'p970' + phone.slice(1) + '@login.dawrok.invalid';
-  if ((password || '').length < 12) throw Error(t('The owner password needs 12 characters or more.', 'كلمة مرور المالك ١٢ حرفًا على الأقل.'));
-  const org = await fetchDoc('organizations/' + key);
-  if (!org) throw Error(t('That organization no longer exists.', 'هذه الجهة لم تعد موجودة.'));
-  if (org.ownerUid) throw Error(t('This organization already has an owner account.', 'لهذه الجهة حساب مالك بالفعل.'));
-  const uid = crypto.randomUUID();
-  await identity('signUp', { localId: uid, email, password, displayName: org.name, returnSecureToken: false, disabled: true });
-  try {
+// For an organization made before main branches: one of its branches becomes
+// the main one, and its manager becomes the organization's owner.
+function orgSetMain(key) {
+  const org = orgFind(key);
+  if (!org) return;
+  const choices = org.branches.filter(b => !b.missing).map(b => [String(b.id), b.label]);
+  if (!choices.length) return;
+  orgForm(t('Choose main branch', 'اختيار الفرع الرئيسي'), '<p>' + esc(org.name) + '</p>' + select('main', t('Main branch', 'الفرع الرئيسي'), choices) + limitField(Math.max(org.limit, org.branches.length)) +
+    '<p class="muted">' + t('Its manager will add and manage the other branches from the app. A separate owner account, if any, no longer sees the branches.', 'سيضيف مسؤوله الفروع الأخرى ويديرها من التطبيق. وإن كان للجهة حساب مالك منفصل فلن يرى الفروع بعد الآن.') + '</p>', async o => {
+    const limit = readLimit(o, org.branches.length);
+    if (!live) { org.raw.mainId = Number(o.main); org.raw.limit = limit; log('facilities', 'Main branch chosen', org.name); return; }
+    const doc0 = await fetchDoc('organizations/' + key);
+    const fac = await fetchDoc('facilities/' + o.main);
+    if (!doc0 || !fac) throw Error(t('That branch no longer exists.', 'هذا الفرع لم يعد موجودًا.'));
+    if (!(doc0.branchIds || []).includes(fac.key) || fac.orgId !== key) throw Error(t('That facility is not a branch of this organization.', 'هذه المنشأة ليست فرعًا لهذه الجهة.'));
+    if (!fac.ownerUid) throw Error(t('That branch has no manager account yet.', 'هذا الفرع ليس له حساب مسؤول بعد.'));
     await commit([
-      writeDoc('users/' + uid, { uid, email, phone, role: 'organization', status: 'active', orgId: key, displayName: org.name }, { exists: false }, false, 'createdAt'),
-      writeDoc('organizations/' + key, { ownerUid: uid }, { updateTime: org.version }, true),
-      auditWrite('Organization owner created', 'organization', key),
+      writeDoc('organizations/' + key, { mainFacilityId: fac.key, ownerUid: fac.ownerUid, branchLimit: limit }, { updateTime: doc0.version }, true),
+      auditWrite('Main branch chosen', 'organization', key),
     ]);
-  } catch (e) {
-    const check = await fetchDoc('users/' + uid);
-    if (check?.orgId !== key) { if (!check) await identity('delete', { localId: uid }); throw e; }
-  }
-  try { await identity('update', { localId: uid, disableUser: false }); }
-  catch { throw Error(t('Owner saved. Enable the account in Firebase Authentication to finish.', 'حُفظ المالك. فعّلي حسابه من Firebase Authentication للإكمال.')); }
+  });
 }
 
 function orgRename(key) {

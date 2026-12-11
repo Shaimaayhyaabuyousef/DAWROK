@@ -22,6 +22,7 @@ import 'employee_profile_screen.dart';
 import 'facilities_screen.dart';
 import 'facility_home_screen.dart';
 import 'organization_home_screen.dart';
+import 'facility_new_password_screen.dart';
 import 'facility_profile_screen.dart';
 import 'facility_queues_screen.dart';
 import 'facility_scan_screen.dart';
@@ -108,6 +109,7 @@ class MyApp extends StatelessWidget {
         'citizen_settings': (_) => const CitizenSettingsScreen(),
         'app_settings': (_) => const CitizenSettingsScreen(),
         'facility_home_screen': (_) => const FacilityHomeScreen(),
+        'facility_new_password': (_) => const FacilityNewPasswordScreen(),
         'organization_home_screen': (_) => const OrganizationHomeScreen(),
         'facility_queues_screen': (_) => const FacilityQueuesScreen(),
         'facility_scan_screen': (_) => const FacilityScanScreen(),

@@ -19,15 +19,85 @@ service cloud.firestore {
     function orgOf(fid) {
       return get(/databases/$(database)/documents/facilities/$(fid)).data.get('orgId', fid);
     }
-    // The owner of a whole organization: reads all its branches, changes none.
+    // The owner of a whole organization: the manager of its main branch, or
+    // on older organizations a separate owner account. Sees every branch.
     function orgOwner(oid) {
       let u = userDoc(request.auth.uid);
       let o = get(/databases/$(database)/documents/organizations/$(oid)).data;
-      return signedIn() && u.role == 'organization' && u.status == 'active'
-        && u.orgId == oid && o.ownerUid == request.auth.uid && o.isActive == true;
+      return signedIn() && o.ownerUid == request.auth.uid && o.isActive == true
+        && u.get('status','') == 'active'
+        && ((u.role == 'organization' && u.get('orgId','') == oid)
+          || (u.role == 'facility' && mainBranchOwner(oid, u, o)));
+    }
+    // The signed-in facility manager runs the organization's main branch.
+    function mainBranchOwner(oid, u, o) {
+      return u.get('facilityId','') != '' && o.get('mainFacilityId','') == u.facilityId
+        && get(/databases/$(database)/documents/facilities/$(u.facilityId)).data.get('orgId','') == oid;
     }
     function orgViewer(fid) {
-      return signedIn() && userDoc(request.auth.uid).role == 'organization' && orgOwner(orgOf(fid));
+      return signedIn() && orgOwner(orgOf(fid));
+    }
+    // A branch the main branch's manager adds: its number is new, its name is
+    // the organization's, and it joins the organization's list within the limit.
+    function newBranch(fid, d) {
+      let oid = d.get('orgId','');
+      let o = get(/databases/$(database)/documents/organizations/$(oid)).data;
+      return signedIn() && oid is string && oid != ''
+        && userDoc(request.auth.uid).role == 'facility' && orgOwner(oid)
+        && fid.matches('^[1-9][0-9]{5}$')
+        && d.keys().hasOnly(['facilityNumber','ownerUid','name','categoryId','phone','address',
+          'isActive','isOnline','nextWindowNumber','orgId','orgName','branchName','createdAt'])
+        && d.keys().hasAll(['facilityNumber','ownerUid','name','categoryId','phone','address',
+          'isActive','isOnline','nextWindowNumber','orgId','orgName','branchName','createdAt'])
+        && d.facilityNumber == fid
+        && d.ownerUid is string && d.ownerUid.size() >= 6 && d.ownerUid.size() <= 128
+        && d.ownerUid != request.auth.uid
+        && d.categoryId == o.categoryId
+        && d.orgName == o.name
+        && d.branchName is string && d.branchName.size() > 0 && d.branchName.size() <= 60
+        && d.name == o.name + ' · ' + d.branchName && d.name.size() <= 120
+        && d.phone is string && d.phone.matches('^05[69][0-9]{7}$')
+        && d.address is string && d.address.size() <= 200
+        && d.isActive == true && d.isOnline == false && d.nextWindowNumber == 0
+        && d.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/organizations/$(oid)).data.branchIds
+          == o.branchIds.concat([fid]);
+    }
+    // The organization's list grows by exactly one branch created in the same
+    // write, and never past the limit the administrator set.
+    function branchAdded(oid) {
+      let before = resource.data.branchIds;
+      let after = request.resource.data.branchIds;
+      return after is list && after.size() == before.size() + 1
+        && after.size() <= resource.data.get('branchLimit', 1)
+        && after == before.concat([after[before.size()]])
+        && after[before.size()] is string
+        && !exists(/databases/$(database)/documents/facilities/$(after[before.size()]))
+        && getAfter(/databases/$(database)/documents/facilities/$(after[before.size()])).data.get('orgId','') == oid;
+    }
+    // The main branch's manager stops or resumes another branch of theirs.
+    function branchSwitch(fid) {
+      let oid = resource.data.get('orgId','');
+      return signedIn() && oid != '' && userDoc(request.auth.uid).role == 'facility' && orgOwner(oid)
+        && get(/databases/$(database)/documents/organizations/$(oid)).data.get('mainFacilityId','') != fid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isActive','isOnline'])
+        && request.resource.data.isActive is bool
+        && request.resource.data.get('isOnline', false)
+          == (request.resource.data.isActive ? resource.data.get('isOnline', false) : false);
+    }
+    // A new branch account links itself to the branch reserved for it, once.
+    function branchManagerJoins(uid, d) {
+      let f = get(/databases/$(database)/documents/facilities/$(d.facilityId)).data;
+      return isSelf(uid) && !('role' in request.auth.token)
+        && d.keys().hasOnly(['uid','role','status','facilityId','displayName','email','phone','mustChangePassword','createdAt'])
+        && d.keys().hasAll(['uid','role','status','facilityId','displayName','email','phone','mustChangePassword','createdAt'])
+        && d.uid == uid && d.role == 'facility' && d.status == 'active'
+        && d.facilityId is string && d.facilityId.matches('^[1-9][0-9]{5}$')
+        && f.ownerUid == uid && f.get('orgId','') != '' && f.isActive == true
+        && d.phone == f.phone && d.displayName == f.name
+        && d.email == request.auth.token.email
+        && d.email == 'p970' + f.phone.replace('^0', '') + '@login.dawrok.invalid'
+        && d.mustChangePassword == true && d.createdAt == request.time;
     }
     // Floors are names the branch manager sets; a queue may only use one of them.
     function validFloors(list) {
@@ -618,6 +688,12 @@ service cloud.firestore {
     match /users/{uid} {
       allow get: if isSelf(uid);
       allow list: if false;
+      allow create: if branchManagerJoins(uid, request.resource.data);
+      // A branch manager replaces the password the main branch chose.
+      allow update: if isSelf(uid) && resource.data.role == 'facility'
+        && resource.data.get('mustChangePassword', false) == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mustChangePassword'])
+        && request.resource.data.mustChangePassword == false;
       allow create: if isSelf(uid)
         && (!('role' in request.auth.token) || request.auth.token.role == 'citizen')
         && request.resource.data.keys().hasOnly([
@@ -746,15 +822,19 @@ service cloud.firestore {
 
     match /organizations/{oid} {
       allow get, list: if orgOwner(oid);
-      allow create, update, delete: if false;
+      allow update: if userDoc(request.auth.uid).role == 'facility' && orgOwner(oid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['branchIds'])
+        && branchAdded(oid);
+      allow create, delete: if false;
     }
 
     match /facilities/{fid} {
       allow get, list: if resource.data.isActive == true
         || (signedIn() && facilityOwner(fid)) || staffActive(fid)
-        || (signedIn() && userDoc(request.auth.uid).role == 'organization'
-          && orgOwner(resource.data.get('orgId', fid)));
-      allow create, delete: if false;
+        || (signedIn() && orgOwner(resource.data.get('orgId', fid)));
+      allow create: if newBranch(fid, request.resource.data);
+      allow delete: if false;
+      allow update: if branchSwitch(fid);
       allow update: if facilityOwner(fid)
         && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['name','phone','address','isOnline','nextWindowNumber','floors','workStartMinutes','workEndMinutes'])

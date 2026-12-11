@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'citizen_identity_service.dart';
 import 'employee_access_service.dart';
+import 'branch_service.dart';
 
 /// Shared sign-in: the role is resolved from a trusted Firestore profile.
 /// This service never creates a facility account or changes anyone's role.
@@ -40,7 +41,12 @@ class AppAuthService {
   Future<String> destinationForUser(User user) async {
     // The rules for users/{uid} must allow the user to read *only*
     // their own document. The role is provisioned by an admin.
-    final snapshot = await _db.collection('users').doc(user.uid).get();
+    var snapshot = await _db.collection('users').doc(user.uid).get();
+    // A branch's manager signing in for the first time: the main branch
+    // reserved the branch for this login; link it now if that was not done.
+    if (!snapshot.exists && await _linkReservedBranch(user)) {
+      snapshot = await _db.collection('users').doc(user.uid).get();
+    }
     final data = snapshot.data();
     if (data == null) {
       // Employees have independent Auth identities; owner approval creates
@@ -73,6 +79,7 @@ class AppAuthService {
       if (facilityId is! String || facilityId.trim().isEmpty) {
         throw StateError('This account is not linked to a facility yet.');
       }
+      if (data['mustChangePassword'] == true) return 'facility_new_password';
       return 'facility_home_screen';
     }
 
@@ -88,6 +95,14 @@ class AppAuthService {
     }
 
     throw StateError('This account type cannot sign in here.');
+  }
+
+  Future<bool> _linkReservedBranch(User user) async {
+    try {
+      return await BranchService.linkOnSignIn(_db, user);
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Used by Splash to restore a previously signed-in citizen or facility.

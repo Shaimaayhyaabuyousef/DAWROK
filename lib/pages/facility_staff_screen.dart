@@ -6,6 +6,8 @@ import 'facility_nav.dart';
 import 'facility_staff_store.dart';
 import 'facility_add_staff_screen.dart';
 import 'facility_staff_code_dialog.dart';
+import 'facility_branches_panel.dart';
+import '../services/branch_service.dart';
 import 'package:first_project/l10n/app_language.dart';
 
 import 'package:first_project/theme/app_theme.dart';
@@ -17,9 +19,19 @@ class FacilityStaffScreen extends StatefulWidget {
 }
 
 class _FacilityStaffScreenState extends State<FacilityStaffScreen> {
+  /// 0: staff, 1: branches (a main branch only).
+  int _tab = 0;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        await BranchService.instance.load();
+      } catch (e) {
+        debugPrint('DAWROK main branch check: $e');
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
         await FacilityStaffStore.instance.refresh();
@@ -33,9 +45,32 @@ class _FacilityStaffScreenState extends State<FacilityStaffScreen> {
     });
   }
 
-  @override Widget build(BuildContext context) => Scaffold(
+  @override Widget build(BuildContext context) => ValueListenableBuilder<MainBranch?>(
+    valueListenable: BranchService.instance.current,
+    builder: (context, _, __) {
+      final org = BranchService.instance.isMain ? BranchService.instance.current.value : null;
+      if (org == null) return _staffPage(context, top: 45);
+      return Scaffold(
+        backgroundColor: bg(Colors.white),
+        body: SafeArea(bottom: false, child: Column(children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(19, 18, 19, 10),
+            child: ManagementTabs(selected: _tab, onSelect: (i) => setState(() => _tab = i)),
+          ),
+          Expanded(child: _tab == 0 ? _staffBody(context, top: 6) : FacilityBranchesPanel(org: org)),
+        ])),
+        bottomNavigationBar: const FacilityBottomNav(selected: 2),
+      );
+    },
+  );
+
+  Widget _staffPage(BuildContext context, {required double top}) => Scaffold(
     backgroundColor: bg(Colors.white),
-    body: SafeArea(bottom: false, child: AnimatedBuilder(
+    body: SafeArea(bottom: false, child: _staffBody(context, top: top)),
+    bottomNavigationBar: const FacilityBottomNav(selected: 2),
+  );
+
+  Widget _staffBody(BuildContext context, {required double top}) => AnimatedBuilder(
       animation: FacilityStaffStore.instance,
       builder: (context, _) {
         final store = FacilityStaffStore.instance;
@@ -47,7 +82,7 @@ class _FacilityStaffScreenState extends State<FacilityStaffScreen> {
           );
         }
         return Column(children: [
-        Expanded(child: ListView(padding: const EdgeInsetsDirectional.fromSTEB(19, 45, 19, 20), children: [
+        Expanded(child: ListView(padding: EdgeInsetsDirectional.fromSTEB(19, top, 19, 20), children: [
           if (FacilityStaffStore.instance.error != null) ...[
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -61,9 +96,7 @@ class _FacilityStaffScreenState extends State<FacilityStaffScreen> {
         ])),
       ]);
       },
-    )),
-    bottomNavigationBar: const FacilityBottomNav(selected: 2),
-  );
+    );
 
   Widget _addButton(BuildContext context) => SizedBox(height: 54, child: ElevatedButton.icon(
     onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FacilityAddStaffScreen())),
@@ -243,4 +276,53 @@ class _FacilityStaffScreenState extends State<FacilityStaffScreen> {
     StaffRole.supervisor => 'Queue Supervisor: Oversees staff and queue operations.',
     StaffRole.logistics => 'Logistics: Coordinates deliveries and service operations.',
   };
+}
+
+/// The two parts of a main branch's Management tab.
+class ManagementTabs extends StatelessWidget {
+  final int selected;
+  final ValueChanged<int> onSelect;
+  const ManagementTabs({super.key, required this.selected, required this.onSelect});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(
+      color: bg(Color(0xFFF1F6FB)),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Row(children: [
+      _tab(0, 'Staff', Icons.badge_outlined),
+      _tab(1, 'Branches', Icons.account_tree_outlined),
+    ]),
+  );
+
+  Widget _tab(int i, String label, IconData icon) {
+    final on = i == selected;
+    return Expanded(child: Semantics(
+      selected: on,
+      button: true,
+      child: InkWell(
+        key: ValueKey('management-tab-$i'),
+        borderRadius: BorderRadius.circular(11),
+        onTap: () => onSelect(i),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          height: 42,
+          decoration: BoxDecoration(
+            color: on ? bg(Colors.white) : Colors.transparent,
+            borderRadius: BorderRadius.circular(11),
+            boxShadow: on ? const [BoxShadow(color: Color(0x142A5C86), blurRadius: 6, offset: Offset(0, 2))] : null,
+          ),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(icon, size: 18, color: on ? facilityBlue : facilityMuted),
+            const SizedBox(width: 6),
+            Text(tr(label), style: TextStyle(
+              color: on ? facilityDark : facilityMuted,
+              fontWeight: on ? FontWeight.w700 : FontWeight.w500, fontSize: 14)),
+          ]),
+        ),
+      ),
+    ));
+  }
 }

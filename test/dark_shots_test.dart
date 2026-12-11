@@ -1,4 +1,10 @@
 import 'package:first_project/pages/organization_home_screen.dart';
+import 'package:first_project/pages/facility_branches_panel.dart';
+import 'package:first_project/pages/facility_add_branch_screen.dart';
+import 'package:first_project/pages/facility_new_password_screen.dart';
+import 'package:first_project/pages/facility_staff_screen.dart';
+import 'package:first_project/pages/other_branches.dart';
+import 'package:first_project/services/branch_service.dart';
 import 'package:first_project/pages/facility_floors_screen.dart';
 import 'package:first_project/pages/work_hours_card.dart';
 import 'package:first_project/pages/facilities_screen.dart';
@@ -214,6 +220,46 @@ void main() {
         {'service': 'Document Processing', 'floor': L('الطابق الأول', 'First floor'), 'isActive': false},
       ],
       sum: const BranchSummary(waiting: 14, called: 3, activeQueues: 2, allQueues: 3),
+    ),
+    'management_branches': () => Scaffold(
+      body: SafeArea(child: Column(children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(19, 18, 19, 10),
+          child: ManagementTabs(selected: 1, onSelect: (_) {}),
+        ),
+        Expanded(child: BranchesPanelView(
+          name: L('بنك فلسطين', 'Bank of Palestine'),
+          count: 3,
+          limit: 5,
+          onAdd: () {},
+          cards: [
+            BranchManageCard(isMain: true, active: true, card: BranchCardView(
+              facility: {'branchName': L('رام الله', 'Ramallah'), 'address': L('شارع الإرسال', 'Irsal St'), 'isActive': true, 'isOnline': true},
+              sum: const BranchSummary(waiting: 9, called: 2, activeQueues: 3, allQueues: 3))),
+            BranchManageCard(isMain: false, active: true, onSwitch: () {}, card: BranchCardView(
+              facility: {'branchName': L('الرمال', 'Rimal'), 'address': L('شارع عمر المختار', 'Omar Al-Mukhtar St'), 'isActive': true, 'isOnline': true},
+              sum: const BranchSummary(waiting: 14, called: 3, activeQueues: 4, allQueues: 5))),
+            BranchManageCard(isMain: false, active: false, onSwitch: () {}, card: BranchCardView(
+              facility: {'branchName': L('تل الهوى', 'Tal al-Hawa'), 'isActive': false, 'isOnline': false},
+              sum: const BranchSummary())),
+          ],
+        )),
+      ])),
+    ),
+    'add_branch': () => FacilityAddBranchScreen(
+      org: MainBranch(uid: 'u', orgId: 'o', mainFacilityId: '200001', name: L('بنك فلسطين', 'Bank of Palestine'),
+          branchIds: const ['200001', '200002', '200003'], limit: 5),
+      save: (_) async => const BranchAdded('200004'),
+    ),
+    'new_password': () => FacilityNewPasswordScreen(replace: (_, __) async {}),
+    'other_branches': () => Scaffold(
+      body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
+        OtherBranchesView(orgName: L('بنك فلسطين', 'Bank of Palestine'), branches: [
+          (label: L('الرمال', 'Rimal'), open: true, waiting: 14, onTap: () {}),
+          (label: L('تل الهوى', 'Tal al-Hawa'), open: true, waiting: 0, onTap: () {}),
+          (label: L('الشيخ رضوان', 'Sheikh Radwan'), open: false, waiting: null, onTap: () {}),
+        ]),
+      ])),
     ),
     'floors': () => FacilityFloorsView(
       floors: [L('الطابق الأرضي', 'Ground floor'), L('الطابق الأول', 'First floor'), L('الطابق الثاني', 'Second floor')],

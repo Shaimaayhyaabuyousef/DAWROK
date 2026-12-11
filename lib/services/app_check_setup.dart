@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -29,6 +30,20 @@ class AppCheckSetup {
       );
     } catch (e) {
       debugPrint('DAWROK App Check: $e');
+    }
+  }
+
+  /// The same proof for a second Firebase app on this device, such as the
+  /// one that creates a branch manager's login.
+  static Future<void> activateFor(FirebaseApp app) async {
+    if (kIsWeb || deviceCode == null) return;
+    try {
+      await FirebaseAppCheck.instanceFor(app: app).activate(
+        providerAndroid: AndroidDebugProvider(debugToken: deviceCode!),
+        providerApple: AppleDebugProvider(debugToken: deviceCode!),
+      );
+    } catch (e) {
+      debugPrint('DAWROK App Check (second app): $e');
     }
   }
 

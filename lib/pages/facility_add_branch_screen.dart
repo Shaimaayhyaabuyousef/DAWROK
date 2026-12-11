@@ -81,6 +81,7 @@ class _FacilityAddBranchScreenState extends State<FacilityAddBranchScreen> {
       final save = widget.save ?? ((d) => BranchService.instance.addBranch(widget.org, d));
       final added = await save(draft);
       if (!mounted) return;
+      setState(() => _working = false);
       await _done(draft, added);
       if (mounted) Navigator.of(context).pop(added);
     } catch (e) {

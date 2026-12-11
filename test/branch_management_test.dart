@@ -184,6 +184,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('save-branch')));
       await tester.pumpAndSettle();
+      // The form was accepted: no field or form message.
+      expect(find.text('Required'), findsNothing);
+      expect(find.text('Enter a valid 059 or 056 mobile number.'), findsNothing);
+      expect(find.text('The password needs 8 characters or more.'), findsNothing);
+      expect(find.byKey(const ValueKey('branch-error')), findsNothing);
       expect(find.text('Add this branch?'), findsOneWidget);
       await tester.tap(find.text('Add'));
       await tester.pumpAndSettle();

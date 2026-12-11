@@ -153,9 +153,10 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('branch-address')), 'Omar St');
       await tester.enterText(find.byKey(const ValueKey('branch-phone')), '0599000002');
       await tester.enterText(find.byKey(const ValueKey('branch-password')), 'secret12');
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text('Citizens will see: Bank · Rimal'), findsOneWidget);
       await tester.ensureVisible(find.byKey(const ValueKey('save-branch')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('save-branch')));
       await tester.pumpAndSettle();
       // Asked first.
@@ -178,10 +179,12 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('branch-name')), 'Rimal');
       await tester.enterText(find.byKey(const ValueKey('branch-phone')), '0599000002');
       await tester.enterText(find.byKey(const ValueKey('branch-password')), 'secret12');
-      await tester.pump();
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const ValueKey('save-branch')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('save-branch')));
       await tester.pumpAndSettle();
+      expect(find.text('Add this branch?'), findsOneWidget);
       await tester.tap(find.text('Add'));
       await tester.pumpAndSettle();
       expect(find.text('This mobile number already has an account.'), findsOneWidget);

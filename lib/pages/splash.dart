@@ -91,15 +91,16 @@ class SplashView extends StatelessWidget {
                           children: [
                             // Soft light behind the mark.
                             Positioned(
-                              top: 125,
+                              top: 105,
                               child: Container(
-                                width: 340,
-                                height: 340,
+                                width: 380,
+                                height: 380,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   gradient: RadialGradient(
                                     colors: [
-                                      bg(Color(0xffe4f4fe)),
+                                      bg(Color(0xffdff1fd)),
+                                      bg(Color(0xfff2f9ff)),
                                       bg(Color(0x00ffffff)),
                                     ],
                                   ),
@@ -130,8 +131,8 @@ class SplashView extends StatelessWidget {
                                   shape: BoxShape.circle,
                                   color: bg(Colors.white),
                                   boxShadow: const [
-                                    BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(-2, -3)),
-                                    BoxShadow(color: Color(0x332196F3), blurRadius: 14, offset: Offset(2, 6)),
+                                    BoxShadow(color: Color(0x0D000000), blurRadius: 5, offset: Offset(-1, -2)),
+                                    BoxShadow(color: Color(0x222196F3), blurRadius: 10, offset: Offset(0, 4)),
                                   ],
                                 ),
                               ),
@@ -149,8 +150,8 @@ class SplashView extends StatelessWidget {
                                   border: Border.all(color: bd(Color(0xffd6ecfa))),
                                 ),
                                 child: SvgPicture.asset(
-                                  'assets/images/logo_wordmark.svg',
-                                  width: 112,
+                                  'assets/images/logo_mark.svg',
+                                  width: 120,
                                   semanticsLabel: 'DAWROK',
                                 ),
                               ),

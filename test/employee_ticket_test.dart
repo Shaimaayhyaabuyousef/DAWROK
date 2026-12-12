@@ -3,6 +3,7 @@ import 'package:first_project/services/employee_work_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:first_project/services/ticket_code.dart';
+import 'package:first_project/pages/queue_ticket_screen.dart';
 
 void main() {
   test('manual and QR entry identify the same ticket within its queue', () {
@@ -71,6 +72,25 @@ void main() {
       expect(TicketCode.looksLikeCode('K7P4'), isTrue);
       expect(TicketCode.looksLikeCode('13'), isFalse);
       expect(TicketCode.looksLikeCode('K0P4'), isFalse);
+    });
+
+    testWidgets('is shown on the citizen ticket, under the QR', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: QueueTicketScreen(
+          liveTicket: false,
+          ticketNumber: 'ABC',
+          queueNumber: 17,
+          facilityName: 'Bank',
+          idNumber: '123456789',
+          createdAt: DateTime(2026, 11, 18, 7),
+          estimatedWaiting: '10 min',
+          qrPayload: 'DAWROK|ticket=BK-1|facility=f|queue=q',
+        ),
+      ));
+      await tester.pump();
+      final code = find.byKey(const ValueKey('ticket-code'), skipOffstage: false);
+      expect(code, findsOneWidget);
+      expect(find.descendant(of: code, matching: find.text(TicketCode.of('BK-1')), skipOffstage: false), findsOneWidget);
     });
 
     test('is found from the ticket QR', () {

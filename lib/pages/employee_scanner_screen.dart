@@ -1,3 +1,4 @@
+import '../services/ticket_code.dart';
 import 'dart:async';
 import '../services/queue_schedule.dart';
 import '../services/server_clock.dart';
@@ -148,28 +149,32 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
       _failure = null;
     });
     try {
-      final code = employeeTicketCode(raw, widget.facilityId, widget.queueId);
+      final input = raw.trim();
       final tickets = (await _tickets.get(
         const GetOptions(source: Source.server),
       )).docs;
       final current = tickets.where(_calledHere).firstOrNull?.id;
-      var ticket = tickets.where((d) => d.id == code).firstOrNull;
-      if (ticket == null &&
-          !raw.trim().startsWith('DAWROK|') &&
-          int.tryParse(code) != null) {
-        final day = QueueSchedule.dayKey(await ServerClock.now());
-        final matches = tickets
-            .where(
-              (d) =>
-                  d.data()['dayKey'] == day &&
-                  d.data()['queuePosition'] == int.tryParse(code),
-            )
-            .toList();
-        if (matches.length == 1) ticket = matches.single;
+      QueryDocumentSnapshot<Map<String, dynamic>>? ticket;
+      final short = TicketCode.normalize(input);
+      if (!input.startsWith('DAWROK|') && TicketCode.looksLikeCode(short)) {
+        // The code on the ticket: only its holder knows it.
+        final open = tickets.where((d) =>
+            {'waiting', 'called'}.contains(d.data()['status']) &&
+            TicketCode.of(d.id) == short);
+        ticket = open.where((d) => d.id == current).firstOrNull ?? open.firstOrNull;
+        if (ticket == null) {
+          throw StateError('This code does not match any open ticket in this queue.');
+        }
+      } else if (!input.startsWith('DAWROK|') && RegExp(r'^[0-9]+$').hasMatch(short)) {
+        // The turn number is called aloud, so it proves nothing.
+        throw StateError('Enter the 4-character code shown on the ticket, not the turn number.');
+      } else {
+        final code = employeeTicketCode(raw, widget.facilityId, widget.queueId);
+        ticket = tickets.where((d) => d.id == code).firstOrNull;
       }
       if (ticket == null) {
         throw StateError(
-          'Ticket not found in this queue. Check the ticket ID.',
+          'Ticket not found in this queue. Check the ticket code.',
         );
       }
       if (!{'waiting', 'called'}.contains(ticket.data()['status'])) {
@@ -312,13 +317,16 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
                     enabled: !_busy,
                     textAlign: TextAlign.center,
                     textInputAction: TextInputAction.done,
+                    textCapitalization: TextCapitalization.characters,
+                    autocorrect: false,
+                    enableSuggestions: false,
                     onSubmitted: (v) => _verify(v),
                     onChanged: (_) => setState(() {
                       _match = null;
                       _failure = null;
                     }),
                     decoration: InputDecoration(
-                      hintText: tr('Ticket ID or turn number'),
+                      hintText: tr('Ticket code (4 characters)'),
                       isDense: true,
                       filled: true,
                       fillColor: bg(Color(0xfffafbfd)),

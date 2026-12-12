@@ -1,3 +1,4 @@
+import '../services/ticket_code.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/queue_floors.dart';
 import '../services/booking_cancellation.dart';
@@ -87,6 +88,12 @@ class QueueTicketScreen extends StatelessWidget {
     final minute = time.minute.toString().padLeft(2, '0');
     final period = time.hour >= 12 ? 'PM' : 'AM';
     return '$hour:$minute $period';
+  }
+
+  /// The ticket's short code, worked out from its id in the QR.
+  String? get _shortCode {
+    final id = TicketCode.idInQr(qrPayload);
+    return id == null || id.isEmpty ? null : TicketCode.of(id);
   }
 
   String? get _facilityId =>
@@ -582,6 +589,33 @@ class QueueTicketScreen extends StatelessWidget {
                     errorCorrectionLevel: QrErrorCorrectLevel.M,
                   ),
                 ),
+                if (_shortCode != null) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    key: const ValueKey('ticket-code'),
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: bg(Color(0xFFF1F8FF)),
+                      border: Border.all(color: bd(Color(0xFFCFE6FB))),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(children: [
+                      Text(tr('Ticket code'), style: TextStyle(color: fg(Color(0xFF66758B)), fontSize: 11, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 2),
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Text(_shortCode!, style: TextStyle(
+                          color: _ticketPrimary, fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: 6)),
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    tr('If the QR cannot be scanned, show this code at the window. Keep it to yourself.'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: fg(Color(0xFF66758B)), fontSize: 11),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Text(
                   tr('SCAN YOUR TICKET AT THE CENTER'),

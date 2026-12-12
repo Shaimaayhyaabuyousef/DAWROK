@@ -4,6 +4,7 @@ import 'package:first_project/pages/facility_add_branch_screen.dart';
 import 'package:first_project/pages/facility_new_password_screen.dart';
 import 'package:first_project/pages/facility_staff_screen.dart';
 import 'package:first_project/pages/other_branches.dart';
+import 'package:first_project/pages/splash.dart';
 import 'package:first_project/services/branch_service.dart';
 import 'package:first_project/pages/facility_floors_screen.dart';
 import 'package:first_project/pages/work_hours_card.dart';
@@ -221,6 +222,7 @@ void main() {
       ],
       sum: const BranchSummary(waiting: 14, called: 3, activeQueues: 2, allQueues: 3),
     ),
+    'splash': () => const SplashView(),
     'management_branches': () => Scaffold(
       body: SafeArea(child: Column(children: [
         Padding(

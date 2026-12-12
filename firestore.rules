@@ -37,104 +37,6 @@ service cloud.firestore {
     function orgViewer(fid) {
       return signedIn() && orgOwner(orgOf(fid));
     }
-    // A branch the main branch's manager adds: its number is new, its name is
-    // the organization's, and it joins the organization's list within the limit.
-    function newBranch(fid, d) {
-      let oid = d.get('orgId','');
-      let o = get(/databases/$(database)/documents/organizations/$(oid)).data;
-      return signedIn() && oid is string && oid != ''
-        && userDoc(request.auth.uid).role == 'facility' && orgOwner(oid)
-        && fid.matches('^[1-9][0-9]{5}$')
-        && d.keys().hasOnly(['facilityNumber','ownerUid','name','categoryId','phone','address',
-          'isActive','isOnline','nextWindowNumber','orgId','orgName','branchName','createdAt'])
-        && d.keys().hasAll(['facilityNumber','ownerUid','name','categoryId','phone','address',
-          'isActive','isOnline','nextWindowNumber','orgId','orgName','branchName','createdAt'])
-        && d.facilityNumber == fid
-        && d.ownerUid is string && d.ownerUid.size() >= 6 && d.ownerUid.size() <= 128
-        && d.ownerUid != request.auth.uid
-        && d.categoryId == o.categoryId
-        && d.orgName == o.name
-        && d.branchName is string && d.branchName.size() > 0 && d.branchName.size() <= 60
-        && d.name == o.name + ' · ' + d.branchName && d.name.size() <= 120
-        && d.phone is string && d.phone.matches('^05[69][0-9]{7}$')
-        && d.address is string && d.address.size() <= 200
-        && d.isActive == true && d.isOnline == false && d.nextWindowNumber == 0
-        && d.createdAt == request.time
-        && getAfter(/databases/$(database)/documents/organizations/$(oid)).data.branchIds
-          == o.branchIds.concat([fid]);
-    }
-    // The organization's list grows by exactly one branch created in the same
-    // write, and never past the limit the administrator set.
-    function branchAdded(oid) {
-      let before = resource.data.branchIds;
-      let after = request.resource.data.branchIds;
-      return after is list && after.size() == before.size() + 1
-        && after.size() <= resource.data.get('branchLimit', 1)
-        && after == before.concat([after[before.size()]])
-        && after[before.size()] is string
-        && !exists(/databases/$(database)/documents/facilities/$(after[before.size()]))
-        && getAfter(/databases/$(database)/documents/facilities/$(after[before.size()])).data.get('orgId','') == oid;
-    }
-    // The main branch's manager stops or resumes another branch of theirs.
-    function branchSwitch(fid) {
-      let oid = resource.data.get('orgId','');
-      return signedIn() && oid != '' && userDoc(request.auth.uid).role == 'facility' && orgOwner(oid)
-        && get(/databases/$(database)/documents/organizations/$(oid)).data.get('mainFacilityId','') != fid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isActive','isOnline'])
-        && request.resource.data.isActive is bool
-        && request.resource.data.get('isOnline', false)
-          == (request.resource.data.isActive ? resource.data.get('isOnline', false) : false);
-    }
-    // A new branch account links itself to the branch reserved for it, once.
-    function branchManagerJoins(uid, d) {
-      let f = get(/databases/$(database)/documents/facilities/$(d.facilityId)).data;
-      return isSelf(uid) && !('role' in request.auth.token)
-        && d.keys().hasOnly(['uid','role','status','facilityId','displayName','email','phone','mustChangePassword','createdAt'])
-        && d.keys().hasAll(['uid','role','status','facilityId','displayName','email','phone','mustChangePassword','createdAt'])
-        && d.uid == uid && d.role == 'facility' && d.status == 'active'
-        && d.facilityId is string && d.facilityId.matches('^[1-9][0-9]{5}$')
-        && f.ownerUid == uid && f.get('orgId','') != '' && f.isActive == true
-        && d.phone == f.phone && d.displayName == f.name
-        && d.email == request.auth.token.email
-        && d.email == 'p970' + f.phone.replace('^0', '') + '@login.dawrok.invalid'
-        && d.mustChangePassword == true && d.createdAt == request.time;
-    }
-    // Floors are names the branch manager sets; a queue may only use one of them.
-    function validFloors(list) {
-      return list is list && list.size() <= 20;
-    }
-    // What a facility writes about a service and what to bring: short text.
-    function validServiceInfo(q) {
-      return q.get('about','') is string && q.get('about','').size() <= 400
-        && q.get('bring','') is string && q.get('bring','').size() <= 300;
-    }
-    function validFloor(fid,q) {
-      return q.get('floor','') is string
-        && (q.get('floor','') == ''
-          || q.get('floor','') in get(/databases/$(database)/documents/facilities/$(fid)).data.get('floors',[]));
-    }
-    // The facility's working hours; set together, at least 30 minutes long.
-    function validWorkHours(f) {
-      return (!('workStartMinutes' in f) && !('workEndMinutes' in f))
-        || (f.get('workStartMinutes',-1) is int && f.get('workEndMinutes',-1) is int
-          && f.workStartMinutes >= 0 && f.workEndMinutes <= 1440
-          && f.workEndMinutes - f.workStartMinutes >= 30);
-    }
-    // A queue's booking hours sit inside the facility's working hours, once
-    // the facility has set them.
-    function withinWork(fid,q) {
-      let f = get(/databases/$(database)/documents/facilities/$(fid)).data;
-      return !('workStartMinutes' in f)
-        || (q.startsAtMinutes >= f.workStartMinutes && q.endsAtMinutes <= f.workEndMinutes);
-    }
-    // When citizens may book in a queue (minutes of the facility's day).
-    // Older queues without these hours take bookings all day.
-    function validBookingHours(q) {
-      return (!('bookingOpensMinutes' in q) && !('bookingClosesMinutes' in q))
-        || (q.get('bookingOpensMinutes',-1) is int && q.get('bookingClosesMinutes',-1) is int
-          && q.bookingOpensMinutes >= 0 && q.bookingClosesMinutes <= 1440
-          && q.bookingClosesMinutes > q.bookingOpensMinutes);
-    }
     // The facility's minute of the day now: summer time
     // (UTC+3) for 2026–2030 as in facilityWall, else UTC+2. Whole numbers
     // only: compared in milliseconds.
@@ -157,9 +59,6 @@ service cloud.firestore {
       return !('workStartMinutes' in f)
         || (nowWallMinutes() >= f.workStartMinutes && nowWallMinutes() < f.workEndMinutes);
     }
-    function bookingOpenNow(q) {
-      return !('bookingOpensMinutes' in q) || openBetween(nowWallMinutes(), q);
-    }
     function facilityPublished(fid) {
       return get(/databases/$(database)/documents/facilities/$(fid)).data.isActive == true
         && get(/databases/$(database)/documents/facilities/$(fid)).data.isOnline == true;
@@ -176,7 +75,6 @@ service cloud.firestore {
       let sec = t.toMillis();
       return t + duration.value(sec >= 1000 * summer[i] && sec < 1000 * winter[i] ? 3 : 2,'h');
     }
-    function slotKey(t) { return pad2(t.hours()) + pad2(t.minutes()); }
     function guardPath(uid, day) {
       return /databases/$(database)/documents/users/$(uid)/booking_days/$(day);
     }
@@ -220,43 +118,12 @@ service cloud.firestore {
     function counterPath(fid,qid,w) {
       return /databases/$(database)/documents/facilities/$(fid)/counters/$(qid + '_' + string(w));
     }
-    function validQueueService(fid,q) {
-      return q.schemaVersion == 3 && q.serviceId is string && q.serviceId.size() > 0
-        && getAfter(servicePath(fid,q.serviceId)).data.name == q['service']
-        && getAfter(servicePath(fid,q.serviceId)).data.isActive == true;
-    }
-    function validCounter(fid,cid,c) {
-      let q = getAfter(queuePath(fid,c.queueId)).data;
-      return existsAfter(queuePath(fid,c.queueId)) && c.keys().hasOnly(['queueId','windowNumber','name','floor','isActive','createdAt','updatedAt'])
-        && c.windowNumber is int && c.windowNumber >= 1 && c.windowNumber <= 20
-        && cid == c.queueId + '_' + string(c.windowNumber)
-        && c.name is string && c.name.size() > 0 && c.name.size() <= 120
-        && c.floor is string && c.floor.size() <= 80 && c.isActive is bool
-        && (!c.isActive || (c.windowNumber <= q.get('windowCount',1) && q.archived == false))
-        && c.updatedAt == request.time;
-    }
-    function bookingServiceMatches(b) {
-      let q = get(queuePath(b.facilityId,b.queueId)).data;
-      return b['service'] == q['service'] && b.serviceId == q.get('serviceId','')
-        && (q.get('schemaVersion',0) != 3 || get(servicePath(b.facilityId,q.serviceId)).data.isActive == true);
-    }
     function adminNotification(uid,n) {
       return admin() && n.keys().hasOnly(['type','bookingId','delta','message','senderId','read','createdAt'])
         && n.type == 'notice' && n.delta == 0 && n.read == false && n.createdAt == request.time
         && n.senderId == request.auth.uid && n.message is string && n.message.size() > 0 && n.message.size() <= 2000
         && n.bookingId is string && (n.bookingId == '' || get(bookingPath(n.bookingId)).data.citizenId == uid)
         && (exists(/databases/$(database)/documents/users/$(uid)) || exists(memberRef(uid)));
-    }
-    function validScanLog(fid,l) {
-      return l.keys().hasOnly(['actorUid','actorRole','staffId','bookingId','label','identifier','outcome','createdAt'])
-        && l.actorUid == request.auth.uid && l.createdAt == request.time
-        && ((l.actorRole == 'facility' && l.staffId == '' && facilityOwner(fid)) || (l.actorRole == 'employee' && staffOperator(fid) && l.staffId == get(memberRef(request.auth.uid)).data.staffId))
-        && l.label is string && l.label.size() > 0 && l.label.size() <= 100
-        && l.identifier is string && l.identifier.size() <= 25
-        && l.bookingId is string && l.outcome in ['verified','repeated','invalid']
-        && ((l.outcome == 'invalid' && l.bookingId == '')
-          || (l.outcome in ['verified','repeated'] && get(bookingPath(l.bookingId)).data.facilityId == fid
-            && (l.actorRole == 'facility' || assignedQueue(fid,get(bookingPath(l.bookingId)).data.queueId))));
     }
     function pointPath(uid,id) {
       return /databases/$(database)/documents/citizen_accounts/$(uid)/point_transactions/$(id);
@@ -266,15 +133,6 @@ service cloud.firestore {
       return entry.bookingId == bid && entry.points == points && entry.reason == reason && entry.createdAt == request.time;
     }
 
-    function validProgress(fid,qid,day,p) {
-      let b = get(bookingPath(p.ticketId)).data;
-      return p.keys().hasOnly(['position','ticketId','updatedAt','avgServiceSeconds'])
-        && p.updatedAt == request.time && p.position is int && p.ticketId is string
-        && p.get('avgServiceSeconds',0) is int && p.get('avgServiceSeconds',0) >= 0 && p.get('avgServiceSeconds',0) <= 7200
-        && b.facilityId == fid && b.queueId == qid && b.dayKey == day
-        && b.status == 'called' && b.get('postponedTo',b.queuePosition) == p.position
-        && laneOperator(b,b.windowNumber);
-    }
     function lanePath(fid,qid,w) {
       return /databases/$(database)/documents/facilities/$(fid)/queues/$(qid)/lanes/$(w);
     }
@@ -307,23 +165,6 @@ service cloud.firestore {
       return b.get('routingVersion',0) != 2 ||
         (get(p).data.ticketId == bid && getAfter(p).data.ticketId == '' && getAfter(p).data.updatedAt == request.time);
     }
-    function validLaneWrite(fid,qid,w) {
-      let next = request.resource.data.ticketId;
-      let old = resource == null ? '' : resource.data.ticketId;
-      let id = next == '' ? old : next;
-      let b = getAfter(bookingPath(id)).data;
-      return b.facilityId == fid && b.queueId == qid && (
-        (next != '' && old == '' && b.status == 'called' && string(b.windowNumber) == w
-          && b.calledAt == request.time && laneOperator(b,b.windowNumber) && validWindow(fid,qid,b.windowNumber))
-        || (next == '' && old != '' && b.status in ['waiting','served','absent','cancelled']
-          && get(bookingPath(id)).data.status == 'called'
-          && string(get(bookingPath(id)).data.windowNumber) == w
-          && (laneOperator(b,get(bookingPath(id)).data.windowNumber)
-            || (b.status == 'cancelled' && isSelf(b.citizenId) && serviceCancelled(b))
-            || (b.status == 'cancelled' && b.cancelledBy == 'shift_ended' && b.closedAt == request.time
-              && (isSelf(b.citizenId) || staffActive(fid)))))
-      );
-    }
     match /clock_samples/{uid} {
       allow get: if isSelf(uid);
       allow create, update: if isSelf(uid) && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
@@ -339,49 +180,6 @@ service cloud.firestore {
       let b = getAfter(bookingPath(id)).data;
       return old.status in ['waiting','called'] && b.status == 'cancelled' && b.closedAt == request.time;
     }
-    function cancelTicket(id,b,a) {
-      let cap = getAfter(capPath(b.facilityId,b.queueId,b.dayKey)).data;
-      let guard = getAfter(guardPath(b.citizenId,b.dayKey)).data;
-      let ev = getAfter(/databases/$(database)/documents/citizen_accounts/$(b.citizenId)/events/$('cancel_'+id)).data;
-      return b.status in ['waiting','called'] && a.closedAt == request.time
-        && a.diff(b).affectedKeys().hasOnly(['status','closedAt','cancelledBy'])
-        && (a.cancelledBy == 'facility' ? (isSelf(b.citizenId) || facilityOwner(b.facilityId)) && serviceCancelled(b)
-          : a.cancelledBy == 'shift_ended' ? (isSelf(b.citizenId) || facilityOwner(b.facilityId) || staffActive(b.facilityId)) && shiftOver(b)
-          : a.cancelledBy == 'citizen' && isSelf(b.citizenId) && b.status == 'waiting')
-        && cap.lastCancelled == id && cap.updatedAt == request.time
-        && guard.lastCancelled == id && guard.updatedAt == request.time
-        && ev.createdAt == request.time
-        && (!b.get('offersPriority',false) || !existsAfter(offerPath(b,id)))
-        && (b.status != 'called' || releasedLane(b,id))
-        && (a.cancelledBy == 'citizen' && lateCancel(b)
-          ? getAfter(accountPath(b.citizenId)).data.lastAction == 'late_cancel'
-            && getAfter(accountPath(b.citizenId)).data.lastBookingId == id && getAfter(accountPath(b.citizenId)).data.updatedAt == request.time
-          : (b.get('reward','none') == 'none' || getAfter(accountPath(b.citizenId)).data.lastAction == 'refund'
-            && getAfter(accountPath(b.citizenId)).data.lastBookingId == id && getAfter(accountPath(b.citizenId)).data.updatedAt == request.time));
-    }
-    function cancelGuard(uid,day,a,b) {
-      let id = a.lastCancelled;
-      let t = getAfter(bookingPath(id)).data;
-      let qk = t.facilityId+'_'+t.queueId;
-      let ok = orgOf(t.facilityId)+'|'+t['service'];
-      let key = qk in b.queues && b.queues[qk] == id ? qk
-        : ok in b.queues && b.queues[ok] == id ? ok : t.facilityId+'|'+t['service'];
-      return t.citizenId == uid && t.dayKey == day && cancelling(id)
-        && a.diff(b).affectedKeys().hasOnly(['queues','slots','updatedAt','lastCancelled'])
-        && b.queues[key] == id && b.slots[t.slot] == id
-        && !(key in a.queues) && !(t.slot in a.slots)
-        && a.queues.diff(b.queues).affectedKeys().hasOnly([key])
-        && a.slots.diff(b.slots).affectedKeys().hasOnly([t.slot]) && a.updatedAt == request.time;
-    }
-    function refund(uid,a,b) {
-      let id = a.lastBookingId;
-      let t = getAfter(bookingPath(id)).data;
-      return t.citizenId == uid && cancelling(id) && t.reward in ['extra','priority']
-        && !(t.cancelledBy == 'citizen' && lateCancel(t))
-        && a.diff(b).affectedKeys().hasOnly(['points','lastAction','lastBookingId','updatedAt'])
-        && a.points == b.points + 100 && a.updatedAt == request.time
-        && hasPointEntry(uid,id,'refund_',100,'refund');
-    }
     function offerPath(b,id) {
       return /databases/$(database)/documents/facilities/$(b.facilityId)/queues/$(b.queueId)/priority_offers/$(id);
     }
@@ -393,58 +191,6 @@ service cloud.firestore {
         && exists(offerPath(b,target)) && !existsAfter(offerPath(b,target))
         && b.dispatchPosition == old.queuePosition && getAfter(bookingPath(target)).data.priorityBuyer == id;
     }
-    function validOffer(fid,qid,id,a) {
-      let b = getAfter(bookingPath(id)).data;
-      return b.facilityId == fid && b.queueId == qid && b.citizenId == request.auth.uid && b.createdAt == request.time
-        && accountData(b.citizenId).streak > 0 && b.offersPriority == true && b.reward != 'priority'
-        && a.keys().hasOnly(['slotStart','position']) && a.position == b.queuePosition && a.slotStart == b.slotStart;
-    }
-    function swapTarget(id,b,a) {
-      let buyer = getAfter(bookingPath(a.priorityBuyer)).data;
-      return a.diff(b).affectedKeys().hasOnly(['priorityBuyer','dispatchPosition'])
-        && !('priorityBuyer' in b) && buyer.createdAt == request.time && buyer.reward == 'priority'
-        && validSwap(a.priorityBuyer,buyer) && buyer.priorityTarget == id && buyer.citizenId == request.auth.uid && a.dispatchPosition == buyer.queuePosition;
-    }
-    function ticketUpdate(bid,b,a) {
-      let changed = a.diff(b).affectedKeys();
-      let lane = lanePath(b.facilityId,b.queueId,string(a.windowNumber));
-      return (
-        // The citizen is at the facility before their window: a free counter may call them early.
-        b.status == 'waiting' && a.status == 'waiting' && b.citizenId == request.auth.uid
-        && changed.hasOnly(['arrivedAt']) && !('arrivedAt' in b) && a.arrivedAt == request.time
-        && request.time < b.slotStart && request.time >= b.slotStart - duration.value(120,'m')
-      ) || (
-        b.status == 'waiting' && a.status == 'called'
-        && changed.hasOnly(['status','calledAt','windowNumber','routingVersion'])
-        && (!b.get('offersPriority',false) || !existsAfter(offerPath(b,bid)))
-        && a.routingVersion == 2 && a.calledAt == request.time
-        && (b.slotStart <= request.time || 'arrivedAt' in b)
-        && workingNow(b.facilityId)
-        && validWindow(b.facilityId,b.queueId,a.windowNumber) && laneOperator(b,a.windowNumber)
-        && (!exists(lane) || get(lane).data.ticketId == '')
-        && getAfter(lane).data.ticketId == bid && getAfter(lane).data.updatedAt == request.time
-      ) || (
-        b.status == 'called' && a.status == 'waiting'
-        && changed.hasOnly(['status','postponements','postponedAt','windowNumber','postponedTo'])
-        && a.postponements == b.postponements + 1 && a.postponedAt == request.time && a.windowNumber == 0
-        && (!('postponedTo' in a) || (a.postponedTo is int && a.postponedTo > b.queuePosition
-          && a.postponedTo > b.get('postponedTo',0)))
-        && (laneOperator(b,b.windowNumber) || (b.get('routingVersion',0) != 2 && assignedQueue(b.facilityId,b.queueId))) && releasedLane(b,bid)
-      ) || (
-        b.status == 'called' && a.status in ['served','absent']
-        && changed.hasOnly(['status','closedAt']) && a.closedAt == request.time
-        && (laneOperator(b,b.windowNumber) || (b.get('routingVersion',0) != 2 && assignedQueue(b.facilityId,b.queueId)))
-        && (a.status != 'absent' || b.checkedIn == false && graceOver(b))
-        && releasedLane(b,bid) && scoredClose(bid)
-        && (a.status != 'served' || b.checkedIn == true)
-      ) || (
-        a.status == b.status && b.status == 'called'
-        && changed.hasOnly(['checkedIn']) && b.checkedIn == false && a.checkedIn == true
-        && workingNow(b.facilityId)
-        && (laneOperator(b,b.windowNumber) || (b.get('routingVersion',0) != 2 && assignedQueue(b.facilityId,b.queueId)))
-        && (b.get('routingVersion',0) != 2 || get(lanePath(b.facilityId,b.queueId,string(b.windowNumber))).data.ticketId == bid)
-      );
-    }
 
     function accountPath(uid) { return /databases/$(database)/documents/citizen_accounts/$(uid); }
     function accountData(uid) { return exists(accountPath(uid)) ? get(accountPath(uid)).data : {'points':0,'streak':0,'suspendedAt':null,'reviewRequired':false}; }
@@ -452,52 +198,6 @@ service cloud.firestore {
     function canBook(uid) {
       let a = accountData(uid);
       return !a.reviewRequired && (a.suspendedAt == null || request.time >= a.suspendedAt + duration.value(7,'d'));
-    }
-    function accountShape(a) {
-      return a.keys().hasOnly(['points','streak','suspendedAt','reviewRequired','lastBookingId','lastAction','updatedAt'])
-        && a.points is int && a.streak is int && a.streak >= 0
-        && (a.suspendedAt == null || a.suspendedAt is timestamp)
-        && a.reviewRequired is bool && a.lastBookingId is string && a.updatedAt == request.time;
-    }
-    function scoreResult(uid,a) {
-      let old = accountData(uid);
-      let before = get(bookingPath(a.lastBookingId)).data;
-      let after = getAfter(bookingPath(a.lastBookingId)).data;
-      let absent = after.status == 'absent';
-      let firstBan = absent && old.suspendedAt == null && old.streak + 1 >= 3;
-      let review = old.reviewRequired || (absent && old.suspendedAt != null && request.time >= old.suspendedAt + duration.value(7,'d'));
-      return before.citizenId == uid && before.status == 'called'
-        && (facilityOwner(before.facilityId) || staffOperator(before.facilityId))
-        && after.status in ['served','absent'] && after.closedAt == request.time
-        && a.lastAction == after.status && a.points == old.points + (absent ? -5 : 5)
-        && a.streak == (!absent || firstBan ? 0 : old.streak + 1)
-        && a.suspendedAt == (firstBan ? request.time : old.suspendedAt) && a.reviewRequired == review
-        && hasPointEntry(uid,a.lastBookingId,'result_',absent ? -5 : 5,after.status);
-    }
-    function redeemPoints(uid,a) {
-      let old = accountData(uid);
-      let ticket = getAfter(bookingPath(a.lastBookingId)).data;
-      return isSelf(uid) && canBook(uid) && old.points >= 100 && !exists(bookingPath(a.lastBookingId))
-        && ticket.citizenId == uid && ticket.createdAt == request.time
-        && ticket.get('reward','none') in ['extra','priority'] && a.points == old.points - 100
-        && a.streak == old.streak && a.suspendedAt == old.suspendedAt && a.reviewRequired == old.reviewRequired && a.lastAction == 'redeem'
-        && hasPointEntry(uid,a.lastBookingId,'book_',-100,'redeem');
-    }
-    function paidReward(uid,bid,reward) {
-      let after = getAfter(accountPath(uid)).data;
-      return reward == 'none' || (reward in ['extra','priority'] && after.lastBookingId == bid && after.lastAction == 'redeem'
-        && after.updatedAt == request.time && after.points == accountData(uid).points - 100);
-    }
-    function cancelCapacity(fid,qid,day,old,a) {
-      let id = a.lastCancelled;
-      let b = getAfter(bookingPath(id)).data;
-      return b.facilityId == fid && b.queueId == qid && b.dayKey == day && cancelling(id)
-        && a.diff(old).affectedKeys().hasOnly(['cancelled','lastCancelled','rewardReserved','slots','updatedAt'])
-        && (a.get('slots',{}) == old.get('slots',{})
-          || (a.slots.diff(old.get('slots',{})).affectedKeys().hasOnly([b.slot])
-            && a.slots[b.slot] == old.slots[b.slot] - 1))
-        && a.cancelled == old.get('cancelled',0)+1 && a.updatedAt == request.time
-        && a.get('rewardReserved',0) == old.get('rewardReserved',0) - (b.get('reward','none') == 'extra' ? 1 : 0);
     }
     function inServiceHours(q,b) {
       let wall = facilityWall(b.slotStart);
@@ -517,16 +217,6 @@ service cloud.firestore {
       let count = math.floor(span / q.get('arrivalMinutes',15));
       return count < 1 ? 0 : math.floor((q.capacity + count - 1) / count);
     }
-    // Booking rules a facility chooses for each service.
-    function validQueuePolicy(q) {
-      return q.get('arrivalMinutes',15) in [5,10,15,30,45,60]
-        && q.get('graceMinutes',10) is int && q.get('graceMinutes',10) >= 0 && q.get('graceMinutes',10) <= 60
-        && q.get('bookAheadDays',0) is int && q.get('bookAheadDays',0) >= 0 && q.get('bookAheadDays',0) <= 7
-        && q.get('openDays',[1,2,3,4,5,6,7]) is list && q.get('openDays',[1,2,3,4,5,6,7]).size() >= 1
-        && q.get('openDays',[1,2,3,4,5,6,7]).hasOnly([1,2,3,4,5,6,7])
-        && q.get('noticeMinutes',30) in [15,30,60]
-        && q.endsAtMinutes - q.startsAtMinutes >= q.get('arrivalMinutes',15);
-    }
     // The service day of this ticket has ended (its day passed, or its hours did).
     function shiftOver(b) {
       let q = get(queuePath(b.facilityId,b.queueId)).data;
@@ -545,15 +235,6 @@ service cloud.firestore {
     function lateCancel(b) {
       return request.time >= b.slotStart - duration.value(15,'m');
     }
-    function lateCancelScore(uid,a) {
-      let old = accountData(uid);
-      let t = getAfter(bookingPath(a.lastBookingId)).data;
-      return isSelf(uid) && t.citizenId == uid && cancelling(a.lastBookingId)
-        && t.cancelledBy == 'citizen' && lateCancel(t) && a.lastAction == 'late_cancel'
-        && a.points == old.points - 2 && a.streak == old.streak
-        && a.suspendedAt == old.suspendedAt && a.reviewRequired == old.reviewRequired
-        && hasPointEntry(uid,a.lastBookingId,'late_',-2,'late_cancel');
-    }
     // The ticket takes one place in its arrival window; a regular place only
     // while the window has room.
     function windowPlace(q,b,old,after,extra) {
@@ -562,26 +243,86 @@ service cloud.firestore {
         && after.get('slots',{}).diff(old.get('slots',{})).affectedKeys().hasOnly([b.slot])
         && (extra || used < perWindow(q));
     }
-    function validCapacity(b) {
-      let q = get(queuePath(b.facilityId,b.queueId)).data;
-      let path = capPath(b.facilityId,b.queueId,b.dayKey);
-      let old = exists(path) ? get(path).data : {'reserved':0};
-      let after = getAfter(path).data;
-      let extra = b.get('reward','none') == 'extra';
-      return inServiceHours(q,b) && b.queuePosition is int && b.queuePosition == old.reserved + 1
-        && (!b.get('offersPriority',false) || existsAfter(offerPath(b,after.lastBookingId)))
-        && after.lastSlotStart == b.slotStart
-        && windowPlace(q,b,old,after,extra)
-        && after.reserved == old.reserved + 1
-        && after.get('rewardReserved',0) == old.get('rewardReserved',0) + (extra ? 1 : 0)
-        && (extra ? (old.reserved - old.get('cancelled',0) - old.get('rewardReserved',0) >= q.capacity && after.get('rewardReserved',0) <= q.get('rewardCapacity',0))
-          : (old.reserved - old.get('cancelled',0) - old.get('rewardReserved',0) < q.capacity));
-    }
     function scoredClose(bid) {
       let a = getAfter(accountPath(resource.data.citizenId)).data;
       return a.lastBookingId == bid && a.lastAction == request.resource.data.status && a.updatedAt == request.time && request.resource.data.closedAt == request.time;
     }
     match /citizen_accounts/{uid} {
+      // Helpers used only in this block.
+      function refund(uid,a,b) {
+        let id = a.lastBookingId;
+        let t = getAfter(bookingPath(id)).data;
+        return t.citizenId == uid && cancelling(id) && t.reward in ['extra','priority']
+          && !(t.cancelledBy == 'citizen' && lateCancel(t))
+          && a.diff(b).affectedKeys().hasOnly(['points','lastAction','lastBookingId','updatedAt'])
+          && a.points == b.points + 100 && a.updatedAt == request.time
+          && hasPointEntry(uid,id,'refund_',100,'refund');
+      }
+      function accountShape(a) {
+        return a.keys().hasOnly(['points','streak','suspendedAt','reviewRequired','lastBookingId','lastAction','updatedAt'])
+          && a.points is int && a.streak is int && a.streak >= 0
+          && (a.suspendedAt == null || a.suspendedAt is timestamp)
+          && a.reviewRequired is bool && a.lastBookingId is string && a.updatedAt == request.time;
+      }
+      function scoreResult(uid,a) {
+        let old = accountData(uid);
+        let before = get(bookingPath(a.lastBookingId)).data;
+        let after = getAfter(bookingPath(a.lastBookingId)).data;
+        let absent = after.status == 'absent';
+        let firstBan = absent && old.suspendedAt == null && old.streak + 1 >= 3;
+        let review = old.reviewRequired || (absent && old.suspendedAt != null && request.time >= old.suspendedAt + duration.value(7,'d'));
+        return before.citizenId == uid && before.status == 'called'
+          && (facilityOwner(before.facilityId) || staffOperator(before.facilityId))
+          && after.status in ['served','absent'] && after.closedAt == request.time
+          && a.lastAction == after.status && a.points == old.points + (absent ? -5 : 5)
+          && a.streak == (!absent || firstBan ? 0 : old.streak + 1)
+          && a.suspendedAt == (firstBan ? request.time : old.suspendedAt) && a.reviewRequired == review
+          && hasPointEntry(uid,a.lastBookingId,'result_',absent ? -5 : 5,after.status);
+      }
+      function redeemPoints(uid,a) {
+        let old = accountData(uid);
+        let ticket = getAfter(bookingPath(a.lastBookingId)).data;
+        return isSelf(uid) && canBook(uid) && old.points >= 100 && !exists(bookingPath(a.lastBookingId))
+          && ticket.citizenId == uid && ticket.createdAt == request.time
+          && ticket.get('reward','none') in ['extra','priority'] && a.points == old.points - 100
+          && a.streak == old.streak && a.suspendedAt == old.suspendedAt && a.reviewRequired == old.reviewRequired && a.lastAction == 'redeem'
+          && hasPointEntry(uid,a.lastBookingId,'book_',-100,'redeem');
+      }
+      function lateCancelScore(uid,a) {
+        let old = accountData(uid);
+        let t = getAfter(bookingPath(a.lastBookingId)).data;
+        return isSelf(uid) && t.citizenId == uid && cancelling(a.lastBookingId)
+          && t.cancelledBy == 'citizen' && lateCancel(t) && a.lastAction == 'late_cancel'
+          && a.points == old.points - 2 && a.streak == old.streak
+          && a.suspendedAt == old.suspendedAt && a.reviewRequired == old.reviewRequired
+          && hasPointEntry(uid,a.lastBookingId,'late_',-2,'late_cancel');
+      }
+      function validPointEntry(uid,pid,e) {
+        let b = getAfter(bookingPath(e.bookingId)).data;
+        let a = getAfter(accountPath(uid)).data;
+        return e.keys().hasOnly(['bookingId','points','reason','createdAt'])
+          && e.createdAt == request.time && b.citizenId == uid
+          && a.lastBookingId == e.bookingId && a.updatedAt == request.time
+          && ((pid == 'book_' + e.bookingId && isSelf(uid) && e.reason == 'redeem'
+              && e.points == -100 && a.lastAction == 'redeem' && b.createdAt == request.time && b.reward in ['extra','priority'])
+            || (pid == 'result_' + e.bookingId && (facilityOwner(b.facilityId) || staffOperator(b.facilityId))
+              && b.closedAt == request.time && b.status in ['served','absent'] && a.lastAction == b.status
+              && e.reason == b.status && e.points == (b.status == 'served' ? 5 : -5))
+            || (pid == 'late_' + e.bookingId && isSelf(uid) && e.reason == 'late_cancel' && e.points == -2
+              && a.lastAction == 'late_cancel' && b.status == 'cancelled' && b.closedAt == request.time));
+      }
+      function validAccountEvent(uid,eid,e) {
+        let b = getAfter(bookingPath(e.bookingId)).data;
+        return b.citizenId == uid && ((eid == 'book_' + e.bookingId && isSelf(uid) && b.createdAt == request.time
+            && e.type == 'booking' && e.delta == (b.get('reward','none') == 'none' ? 0 : -100))
+          || (eid == 'cancel_'+e.bookingId && cancelling(e.bookingId)
+            && (b.cancelledBy == 'citizen' && lateCancel(b)
+              ? e.type == 'late_cancelled' && e.delta == -2
+              : e.type == (b.cancelledBy == 'facility' ? 'service_cancelled' : b.cancelledBy == 'shift_ended' ? 'expired' : 'cancelled')
+                && e.delta == (b.get('reward','none') == 'none' ? 0 : 100)))
+          || (eid == 'result_' + e.bookingId && (facilityOwner(b.facilityId) || staffOperator(b.facilityId))
+            && b.closedAt == request.time && e.type == b.status && b.status in ['served','absent'] && e.delta == (b.status == 'served' ? 5 : -5)));
+      }
       allow get: if isSelf(uid) || admin() || (signedIn() &&
         ((exists(/databases/$(database)/documents/users/$(request.auth.uid)) && userDoc(request.auth.uid).role == 'facility' && userDoc(request.auth.uid).status == 'active')
         || (exists(memberRef(request.auth.uid)) && staffOperator(get(memberRef(request.auth.uid)).data.facilityId))));
@@ -613,56 +354,31 @@ service cloud.firestore {
             || validAccountEvent(uid,eid,request.resource.data));
       }
     }
-    function validPointEntry(uid,pid,e) {
-      let b = getAfter(bookingPath(e.bookingId)).data;
-      let a = getAfter(accountPath(uid)).data;
-      return e.keys().hasOnly(['bookingId','points','reason','createdAt'])
-        && e.createdAt == request.time && b.citizenId == uid
-        && a.lastBookingId == e.bookingId && a.updatedAt == request.time
-        && ((pid == 'book_' + e.bookingId && isSelf(uid) && e.reason == 'redeem'
-            && e.points == -100 && a.lastAction == 'redeem' && b.createdAt == request.time && b.reward in ['extra','priority'])
-          || (pid == 'result_' + e.bookingId && (facilityOwner(b.facilityId) || staffOperator(b.facilityId))
-            && b.closedAt == request.time && b.status in ['served','absent'] && a.lastAction == b.status
-            && e.reason == b.status && e.points == (b.status == 'served' ? 5 : -5))
-          || (pid == 'late_' + e.bookingId && isSelf(uid) && e.reason == 'late_cancel' && e.points == -2
-            && a.lastAction == 'late_cancel' && b.status == 'cancelled' && b.closedAt == request.time));
-    }
 
-    function validAccountEvent(uid,eid,e) {
-      let b = getAfter(bookingPath(e.bookingId)).data;
-      return b.citizenId == uid && ((eid == 'book_' + e.bookingId && isSelf(uid) && b.createdAt == request.time
-          && e.type == 'booking' && e.delta == (b.get('reward','none') == 'none' ? 0 : -100))
-        || (eid == 'cancel_'+e.bookingId && cancelling(e.bookingId)
-          && (b.cancelledBy == 'citizen' && lateCancel(b)
-            ? e.type == 'late_cancelled' && e.delta == -2
-            : e.type == (b.cancelledBy == 'facility' ? 'service_cancelled' : b.cancelledBy == 'shift_ended' ? 'expired' : 'cancelled')
-              && e.delta == (b.get('reward','none') == 'none' ? 0 : 100)))
-        || (eid == 'result_' + e.bookingId && (facilityOwner(b.facilityId) || staffOperator(b.facilityId))
-          && b.closedAt == request.time && e.type == b.status && b.status in ['served','absent'] && e.delta == (b.status == 'served' ? 5 : -5)));
-    }
-    function validReporter(r) {
-      let profile = exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        ? userDoc(request.auth.uid) : {};
-      return (r.reporterRole == 'citizen' && profile.get('role','') == 'citizen' && r.reporterFacilityId == '')
-        || (r.reporterRole == 'facility' && profile.get('role','') == 'facility'
-          && facilityOwner(r.reporterFacilityId))
-        || (r.reporterRole == 'employee' && profile.get('role','') != 'citizen'
-          && profile.get('role','') != 'facility' && exists(memberRef(request.auth.uid))
-          && get(memberRef(request.auth.uid)).data.state == 'active'
-          && get(memberRef(request.auth.uid)).data.facilityId == r.reporterFacilityId);
-    }
     // Profile photos and facility logos: one small JPEG kept with the account.
     function validProfilePhoto(p) {
       return p.keys().hasOnly(['bytes','contentType','updatedAt'])
         && p.bytes is bytes && p.bytes.size() > 0 && p.bytes.size() <= 80000
         && p.contentType == 'image/jpeg' && p.updatedAt == request.time;
     }
-    function validReportPhoto(p) {
-      return p.keys().hasOnly(['bytes','contentType','createdAt'])
-        && p.bytes is bytes && p.bytes.size() > 0 && p.bytes.size() <= 200000
-        && p.contentType == 'image/jpeg' && p.createdAt == request.time;
-    }
     match /reports/{rid} {
+      // Helpers used only in this block.
+      function validReporter(r) {
+        let profile = exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          ? userDoc(request.auth.uid) : {};
+        return (r.reporterRole == 'citizen' && profile.get('role','') == 'citizen' && r.reporterFacilityId == '')
+          || (r.reporterRole == 'facility' && profile.get('role','') == 'facility'
+            && facilityOwner(r.reporterFacilityId))
+          || (r.reporterRole == 'employee' && profile.get('role','') != 'citizen'
+            && profile.get('role','') != 'facility' && exists(memberRef(request.auth.uid))
+            && get(memberRef(request.auth.uid)).data.state == 'active'
+            && get(memberRef(request.auth.uid)).data.facilityId == r.reporterFacilityId);
+      }
+      function validReportPhoto(p) {
+        return p.keys().hasOnly(['bytes','contentType','createdAt'])
+          && p.bytes is bytes && p.bytes.size() > 0 && p.bytes.size() <= 200000
+          && p.contentType == 'image/jpeg' && p.createdAt == request.time;
+      }
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['uid','reporterRole','reporterFacilityId','type',
           'facilityId','facilityName','message','anonymous','hasPhoto','status','createdAt'])
@@ -695,6 +411,35 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
+      // Helpers used only in this block.
+      // A new branch account links itself to the branch reserved for it, once.
+      function branchManagerJoins(uid, d) {
+        let f = get(/databases/$(database)/documents/facilities/$(d.facilityId)).data;
+        return isSelf(uid) && !('role' in request.auth.token)
+          && d.keys().hasOnly(['uid','role','status','facilityId','displayName','email','phone','mustChangePassword','createdAt'])
+          && d.keys().hasAll(['uid','role','status','facilityId','displayName','email','phone','mustChangePassword','createdAt'])
+          && d.uid == uid && d.role == 'facility' && d.status == 'active'
+          && d.facilityId is string && d.facilityId.matches('^[1-9][0-9]{5}$')
+          && f.ownerUid == uid && f.get('orgId','') != '' && f.isActive == true
+          && d.phone == f.phone && d.displayName == f.name
+          && d.email == request.auth.token.email
+          && d.email == 'p970' + f.phone.replace('^0', '') + '@login.dawrok.invalid'
+          && d.mustChangePassword == true && d.createdAt == request.time;
+      }
+      function cancelGuard(uid,day,a,b) {
+        let id = a.lastCancelled;
+        let t = getAfter(bookingPath(id)).data;
+        let qk = t.facilityId+'_'+t.queueId;
+        let ok = orgOf(t.facilityId)+'|'+t['service'];
+        let key = qk in b.queues && b.queues[qk] == id ? qk
+          : ok in b.queues && b.queues[ok] == id ? ok : t.facilityId+'|'+t['service'];
+        return t.citizenId == uid && t.dayKey == day && cancelling(id)
+          && a.diff(b).affectedKeys().hasOnly(['queues','slots','updatedAt','lastCancelled'])
+          && b.queues[key] == id && b.slots[t.slot] == id
+          && !(key in a.queues) && !(t.slot in a.slots)
+          && a.queues.diff(b.queues).affectedKeys().hasOnly([key])
+          && a.slots.diff(b.slots).affectedKeys().hasOnly([t.slot]) && a.updatedAt == request.time;
+      }
       allow get: if isSelf(uid);
       allow list: if false;
       allow create: if branchManagerJoins(uid, request.resource.data);
@@ -830,6 +575,19 @@ service cloud.firestore {
     }
 
     match /organizations/{oid} {
+      // Helpers used only in this block.
+      // The organization's list grows by exactly one branch created in the same
+      // write, and never past the limit the administrator set.
+      function branchAdded(oid) {
+        let before = resource.data.branchIds;
+        let after = request.resource.data.branchIds;
+        return after is list && after.size() == before.size() + 1
+          && after.size() <= resource.data.get('branchLimit', 1)
+          && after == before.concat([after[before.size()]])
+          && after[before.size()] is string
+          && !exists(/databases/$(database)/documents/facilities/$(after[before.size()]))
+          && getAfter(/databases/$(database)/documents/facilities/$(after[before.size()])).data.get('orgId','') == oid;
+      }
       allow get, list: if orgOwner(oid);
       allow update: if userDoc(request.auth.uid).role == 'facility' && orgOwner(oid)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['branchIds'])
@@ -838,6 +596,176 @@ service cloud.firestore {
     }
 
     match /facilities/{fid} {
+      // Helpers used only in this block.
+      // A branch the main branch's manager adds: its number is new, its name is
+      // the organization's, and it joins the organization's list within the limit.
+      function newBranch(fid, d) {
+        let oid = d.get('orgId','');
+        let o = get(/databases/$(database)/documents/organizations/$(oid)).data;
+        return signedIn() && oid is string && oid != ''
+          && userDoc(request.auth.uid).role == 'facility' && orgOwner(oid)
+          && fid.matches('^[1-9][0-9]{5}$')
+          && d.keys().hasOnly(['facilityNumber','ownerUid','name','categoryId','phone','address',
+            'isActive','isOnline','nextWindowNumber','orgId','orgName','branchName','createdAt'])
+          && d.keys().hasAll(['facilityNumber','ownerUid','name','categoryId','phone','address',
+            'isActive','isOnline','nextWindowNumber','orgId','orgName','branchName','createdAt'])
+          && d.facilityNumber == fid
+          && d.ownerUid is string && d.ownerUid.size() >= 6 && d.ownerUid.size() <= 128
+          && d.ownerUid != request.auth.uid
+          && d.categoryId == o.categoryId
+          && d.orgName == o.name
+          && d.branchName is string && d.branchName.size() > 0 && d.branchName.size() <= 60
+          && d.name == o.name + ' · ' + d.branchName && d.name.size() <= 120
+          && d.phone is string && d.phone.matches('^05[69][0-9]{7}$')
+          && d.address is string && d.address.size() <= 200
+          && d.isActive == true && d.isOnline == false && d.nextWindowNumber == 0
+          && d.createdAt == request.time
+          && getAfter(/databases/$(database)/documents/organizations/$(oid)).data.branchIds
+            == o.branchIds.concat([fid]);
+      }
+      // The main branch's manager stops or resumes another branch of theirs.
+      function branchSwitch(fid) {
+        let oid = resource.data.get('orgId','');
+        return signedIn() && oid != '' && userDoc(request.auth.uid).role == 'facility' && orgOwner(oid)
+          && get(/databases/$(database)/documents/organizations/$(oid)).data.get('mainFacilityId','') != fid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isActive','isOnline'])
+          && request.resource.data.isActive is bool
+          && request.resource.data.get('isOnline', false)
+            == (request.resource.data.isActive ? resource.data.get('isOnline', false) : false);
+      }
+      // Floors are names the branch manager sets; a queue may only use one of them.
+      function validFloors(list) {
+        return list is list && list.size() <= 20;
+      }
+      // What a facility writes about a service and what to bring: short text.
+      function validServiceInfo(q) {
+        return q.get('about','') is string && q.get('about','').size() <= 400
+          && q.get('bring','') is string && q.get('bring','').size() <= 300;
+      }
+      function validFloor(fid,q) {
+        return q.get('floor','') is string
+          && (q.get('floor','') == ''
+            || q.get('floor','') in get(/databases/$(database)/documents/facilities/$(fid)).data.get('floors',[]));
+      }
+      // The facility's working hours; set together, at least 30 minutes long.
+      function validWorkHours(f) {
+        return (!('workStartMinutes' in f) && !('workEndMinutes' in f))
+          || (f.get('workStartMinutes',-1) is int && f.get('workEndMinutes',-1) is int
+            && f.workStartMinutes >= 0 && f.workEndMinutes <= 1440
+            && f.workEndMinutes - f.workStartMinutes >= 30);
+      }
+      // A queue's booking hours sit inside the facility's working hours, once
+      // the facility has set them.
+      function withinWork(fid,q) {
+        let f = get(/databases/$(database)/documents/facilities/$(fid)).data;
+        return !('workStartMinutes' in f)
+          || (q.startsAtMinutes >= f.workStartMinutes && q.endsAtMinutes <= f.workEndMinutes);
+      }
+      // When citizens may book in a queue (minutes of the facility's day).
+      // Older queues without these hours take bookings all day.
+      function validBookingHours(q) {
+        return (!('bookingOpensMinutes' in q) && !('bookingClosesMinutes' in q))
+          || (q.get('bookingOpensMinutes',-1) is int && q.get('bookingClosesMinutes',-1) is int
+            && q.bookingOpensMinutes >= 0 && q.bookingClosesMinutes <= 1440
+            && q.bookingClosesMinutes > q.bookingOpensMinutes);
+      }
+      function bookingOpenNow(q) {
+        return !('bookingOpensMinutes' in q) || openBetween(nowWallMinutes(), q);
+      }
+      function validQueueService(fid,q) {
+        return q.schemaVersion == 3 && q.serviceId is string && q.serviceId.size() > 0
+          && getAfter(servicePath(fid,q.serviceId)).data.name == q['service']
+          && getAfter(servicePath(fid,q.serviceId)).data.isActive == true;
+      }
+      function validCounter(fid,cid,c) {
+        let q = getAfter(queuePath(fid,c.queueId)).data;
+        return existsAfter(queuePath(fid,c.queueId)) && c.keys().hasOnly(['queueId','windowNumber','name','floor','isActive','createdAt','updatedAt'])
+          && c.windowNumber is int && c.windowNumber >= 1 && c.windowNumber <= 20
+          && cid == c.queueId + '_' + string(c.windowNumber)
+          && c.name is string && c.name.size() > 0 && c.name.size() <= 120
+          && c.floor is string && c.floor.size() <= 80 && c.isActive is bool
+          && (!c.isActive || (c.windowNumber <= q.get('windowCount',1) && q.archived == false))
+          && c.updatedAt == request.time;
+      }
+      function validScanLog(fid,l) {
+        return l.keys().hasOnly(['actorUid','actorRole','staffId','bookingId','label','identifier','outcome','createdAt'])
+          && l.actorUid == request.auth.uid && l.createdAt == request.time
+          && ((l.actorRole == 'facility' && l.staffId == '' && facilityOwner(fid)) || (l.actorRole == 'employee' && staffOperator(fid) && l.staffId == get(memberRef(request.auth.uid)).data.staffId))
+          && l.label is string && l.label.size() > 0 && l.label.size() <= 100
+          && l.identifier is string && l.identifier.size() <= 25
+          && l.bookingId is string && l.outcome in ['verified','repeated','invalid']
+          && ((l.outcome == 'invalid' && l.bookingId == '')
+            || (l.outcome in ['verified','repeated'] && get(bookingPath(l.bookingId)).data.facilityId == fid
+              && (l.actorRole == 'facility' || assignedQueue(fid,get(bookingPath(l.bookingId)).data.queueId))));
+      }
+      function validProgress(fid,qid,day,p) {
+        let b = get(bookingPath(p.ticketId)).data;
+        return p.keys().hasOnly(['position','ticketId','updatedAt','avgServiceSeconds'])
+          && p.updatedAt == request.time && p.position is int && p.ticketId is string
+          && p.get('avgServiceSeconds',0) is int && p.get('avgServiceSeconds',0) >= 0 && p.get('avgServiceSeconds',0) <= 7200
+          && b.facilityId == fid && b.queueId == qid && b.dayKey == day
+          && b.status == 'called' && b.get('postponedTo',b.queuePosition) == p.position
+          && laneOperator(b,b.windowNumber);
+      }
+      function validLaneWrite(fid,qid,w) {
+        let next = request.resource.data.ticketId;
+        let old = resource == null ? '' : resource.data.ticketId;
+        let id = next == '' ? old : next;
+        let b = getAfter(bookingPath(id)).data;
+        return b.facilityId == fid && b.queueId == qid && (
+          (next != '' && old == '' && b.status == 'called' && string(b.windowNumber) == w
+            && b.calledAt == request.time && laneOperator(b,b.windowNumber) && validWindow(fid,qid,b.windowNumber))
+          || (next == '' && old != '' && b.status in ['waiting','served','absent','cancelled']
+            && get(bookingPath(id)).data.status == 'called'
+            && string(get(bookingPath(id)).data.windowNumber) == w
+            && (laneOperator(b,get(bookingPath(id)).data.windowNumber)
+              || (b.status == 'cancelled' && isSelf(b.citizenId) && serviceCancelled(b))
+              || (b.status == 'cancelled' && b.cancelledBy == 'shift_ended' && b.closedAt == request.time
+                && (isSelf(b.citizenId) || staffActive(fid)))))
+        );
+      }
+      function validOffer(fid,qid,id,a) {
+        let b = getAfter(bookingPath(id)).data;
+        return b.facilityId == fid && b.queueId == qid && b.citizenId == request.auth.uid && b.createdAt == request.time
+          && accountData(b.citizenId).streak > 0 && b.offersPriority == true && b.reward != 'priority'
+          && a.keys().hasOnly(['slotStart','position']) && a.position == b.queuePosition && a.slotStart == b.slotStart;
+      }
+      function cancelCapacity(fid,qid,day,old,a) {
+        let id = a.lastCancelled;
+        let b = getAfter(bookingPath(id)).data;
+        return b.facilityId == fid && b.queueId == qid && b.dayKey == day && cancelling(id)
+          && a.diff(old).affectedKeys().hasOnly(['cancelled','lastCancelled','rewardReserved','slots','updatedAt'])
+          && (a.get('slots',{}) == old.get('slots',{})
+            || (a.slots.diff(old.get('slots',{})).affectedKeys().hasOnly([b.slot])
+              && a.slots[b.slot] == old.slots[b.slot] - 1))
+          && a.cancelled == old.get('cancelled',0)+1 && a.updatedAt == request.time
+          && a.get('rewardReserved',0) == old.get('rewardReserved',0) - (b.get('reward','none') == 'extra' ? 1 : 0);
+      }
+      // Booking rules a facility chooses for each service.
+      function validQueuePolicy(q) {
+        return q.get('arrivalMinutes',15) in [5,10,15,30,45,60]
+          && q.get('graceMinutes',10) is int && q.get('graceMinutes',10) >= 0 && q.get('graceMinutes',10) <= 60
+          && q.get('bookAheadDays',0) is int && q.get('bookAheadDays',0) >= 0 && q.get('bookAheadDays',0) <= 7
+          && q.get('openDays',[1,2,3,4,5,6,7]) is list && q.get('openDays',[1,2,3,4,5,6,7]).size() >= 1
+          && q.get('openDays',[1,2,3,4,5,6,7]).hasOnly([1,2,3,4,5,6,7])
+          && q.get('noticeMinutes',30) in [15,30,60]
+          && q.endsAtMinutes - q.startsAtMinutes >= q.get('arrivalMinutes',15);
+      }
+      function validCapacity(b) {
+        let q = get(queuePath(b.facilityId,b.queueId)).data;
+        let path = capPath(b.facilityId,b.queueId,b.dayKey);
+        let old = exists(path) ? get(path).data : {'reserved':0};
+        let after = getAfter(path).data;
+        let extra = b.get('reward','none') == 'extra';
+        return inServiceHours(q,b) && b.queuePosition is int && b.queuePosition == old.reserved + 1
+          && (!b.get('offersPriority',false) || existsAfter(offerPath(b,after.lastBookingId)))
+          && after.lastSlotStart == b.slotStart
+          && windowPlace(q,b,old,after,extra)
+          && after.reserved == old.reserved + 1
+          && after.get('rewardReserved',0) == old.get('rewardReserved',0) + (extra ? 1 : 0)
+          && (extra ? (old.reserved - old.get('cancelled',0) - old.get('rewardReserved',0) >= q.capacity && after.get('rewardReserved',0) <= q.get('rewardCapacity',0))
+            : (old.reserved - old.get('cancelled',0) - old.get('rewardReserved',0) < q.capacity));
+      }
       allow get, list: if resource.data.isActive == true
         || (signedIn() && facilityOwner(fid)) || staffActive(fid)
         || (signedIn() && orgOwner(resource.data.get('orgId', fid)));
@@ -1145,6 +1073,84 @@ service cloud.firestore {
 
 
     match /bookings/{bid} {
+      // Helpers used only in this block.
+      function slotKey(t) { return pad2(t.hours()) + pad2(t.minutes()); }
+      function bookingServiceMatches(b) {
+        let q = get(queuePath(b.facilityId,b.queueId)).data;
+        return b['service'] == q['service'] && b.serviceId == q.get('serviceId','')
+          && (q.get('schemaVersion',0) != 3 || get(servicePath(b.facilityId,q.serviceId)).data.isActive == true);
+      }
+      function cancelTicket(id,b,a) {
+        let cap = getAfter(capPath(b.facilityId,b.queueId,b.dayKey)).data;
+        let guard = getAfter(guardPath(b.citizenId,b.dayKey)).data;
+        let ev = getAfter(/databases/$(database)/documents/citizen_accounts/$(b.citizenId)/events/$('cancel_'+id)).data;
+        return b.status in ['waiting','called'] && a.closedAt == request.time
+          && a.diff(b).affectedKeys().hasOnly(['status','closedAt','cancelledBy'])
+          && (a.cancelledBy == 'facility' ? (isSelf(b.citizenId) || facilityOwner(b.facilityId)) && serviceCancelled(b)
+            : a.cancelledBy == 'shift_ended' ? (isSelf(b.citizenId) || facilityOwner(b.facilityId) || staffActive(b.facilityId)) && shiftOver(b)
+            : a.cancelledBy == 'citizen' && isSelf(b.citizenId) && b.status == 'waiting')
+          && cap.lastCancelled == id && cap.updatedAt == request.time
+          && guard.lastCancelled == id && guard.updatedAt == request.time
+          && ev.createdAt == request.time
+          && (!b.get('offersPriority',false) || !existsAfter(offerPath(b,id)))
+          && (b.status != 'called' || releasedLane(b,id))
+          && (a.cancelledBy == 'citizen' && lateCancel(b)
+            ? getAfter(accountPath(b.citizenId)).data.lastAction == 'late_cancel'
+              && getAfter(accountPath(b.citizenId)).data.lastBookingId == id && getAfter(accountPath(b.citizenId)).data.updatedAt == request.time
+            : (b.get('reward','none') == 'none' || getAfter(accountPath(b.citizenId)).data.lastAction == 'refund'
+              && getAfter(accountPath(b.citizenId)).data.lastBookingId == id && getAfter(accountPath(b.citizenId)).data.updatedAt == request.time));
+      }
+      function swapTarget(id,b,a) {
+        let buyer = getAfter(bookingPath(a.priorityBuyer)).data;
+        return a.diff(b).affectedKeys().hasOnly(['priorityBuyer','dispatchPosition'])
+          && !('priorityBuyer' in b) && buyer.createdAt == request.time && buyer.reward == 'priority'
+          && validSwap(a.priorityBuyer,buyer) && buyer.priorityTarget == id && buyer.citizenId == request.auth.uid && a.dispatchPosition == buyer.queuePosition;
+      }
+      function ticketUpdate(bid,b,a) {
+        let changed = a.diff(b).affectedKeys();
+        let lane = lanePath(b.facilityId,b.queueId,string(a.windowNumber));
+        return (
+          // The citizen is at the facility before their window: a free counter may call them early.
+          b.status == 'waiting' && a.status == 'waiting' && b.citizenId == request.auth.uid
+          && changed.hasOnly(['arrivedAt']) && !('arrivedAt' in b) && a.arrivedAt == request.time
+          && request.time < b.slotStart && request.time >= b.slotStart - duration.value(120,'m')
+        ) || (
+          b.status == 'waiting' && a.status == 'called'
+          && changed.hasOnly(['status','calledAt','windowNumber','routingVersion'])
+          && (!b.get('offersPriority',false) || !existsAfter(offerPath(b,bid)))
+          && a.routingVersion == 2 && a.calledAt == request.time
+          && (b.slotStart <= request.time || 'arrivedAt' in b)
+          && workingNow(b.facilityId)
+          && validWindow(b.facilityId,b.queueId,a.windowNumber) && laneOperator(b,a.windowNumber)
+          && (!exists(lane) || get(lane).data.ticketId == '')
+          && getAfter(lane).data.ticketId == bid && getAfter(lane).data.updatedAt == request.time
+        ) || (
+          b.status == 'called' && a.status == 'waiting'
+          && changed.hasOnly(['status','postponements','postponedAt','windowNumber','postponedTo'])
+          && a.postponements == b.postponements + 1 && a.postponedAt == request.time && a.windowNumber == 0
+          && (!('postponedTo' in a) || (a.postponedTo is int && a.postponedTo > b.queuePosition
+            && a.postponedTo > b.get('postponedTo',0)))
+          && (laneOperator(b,b.windowNumber) || (b.get('routingVersion',0) != 2 && assignedQueue(b.facilityId,b.queueId))) && releasedLane(b,bid)
+        ) || (
+          b.status == 'called' && a.status in ['served','absent']
+          && changed.hasOnly(['status','closedAt']) && a.closedAt == request.time
+          && (laneOperator(b,b.windowNumber) || (b.get('routingVersion',0) != 2 && assignedQueue(b.facilityId,b.queueId)))
+          && (a.status != 'absent' || b.checkedIn == false && graceOver(b))
+          && releasedLane(b,bid) && scoredClose(bid)
+          && (a.status != 'served' || b.checkedIn == true)
+        ) || (
+          a.status == b.status && b.status == 'called'
+          && changed.hasOnly(['checkedIn']) && b.checkedIn == false && a.checkedIn == true
+          && workingNow(b.facilityId)
+          && (laneOperator(b,b.windowNumber) || (b.get('routingVersion',0) != 2 && assignedQueue(b.facilityId,b.queueId)))
+          && (b.get('routingVersion',0) != 2 || get(lanePath(b.facilityId,b.queueId,string(b.windowNumber))).data.ticketId == bid)
+        );
+      }
+      function paidReward(uid,bid,reward) {
+        let after = getAfter(accountPath(uid)).data;
+        return reward == 'none' || (reward in ['extra','priority'] && after.lastBookingId == bid && after.lastAction == 'redeem'
+          && after.updatedAt == request.time && after.points == accountData(uid).points - 100);
+      }
       allow get, list: if signedIn()
         && (resource.data.citizenId == request.auth.uid
           || facilityOwner(resource.data.facilityId)

@@ -27,12 +27,7 @@ service cloud.firestore {
       return signedIn() && o.ownerUid == request.auth.uid && o.isActive == true
         && u.get('status','') == 'active'
         && ((u.role == 'organization' && u.get('orgId','') == oid)
-          || (u.role == 'facility' && mainBranchOwner(oid, u, o)));
-    }
-    // The signed-in facility manager runs the organization's main branch.
-    function mainBranchOwner(oid, u, o) {
-      return u.get('facilityId','') != '' && o.get('mainFacilityId','') == u.facilityId
-        && get(/databases/$(database)/documents/facilities/$(u.facilityId)).data.get('orgId','') == oid;
+          || (u.role == 'facility' && u.get('facilityId','') == o.get('mainFacilityId','-')));
     }
     function orgViewer(fid) {
       return signedIn() && orgOwner(orgOf(fid));
@@ -51,13 +46,6 @@ service cloud.firestore {
     }
     function openBetween(m, q) {
       return m >= q.bookingOpensMinutes && m < q.bookingClosesMinutes;
-    }
-    // The service window works only during the facility's working hours
-    // (none set yet: not held back). Booking hours play no part here.
-    function workingNow(fid) {
-      let f = get(/databases/$(database)/documents/facilities/$(fid)).data;
-      return !('workStartMinutes' in f)
-        || (nowWallMinutes() >= f.workStartMinutes && nowWallMinutes() < f.workEndMinutes);
     }
     function facilityPublished(fid) {
       return get(/databases/$(database)/documents/facilities/$(fid)).data.isActive == true
@@ -707,6 +695,13 @@ service cloud.firestore {
           && b.status == 'called' && b.get('postponedTo',b.queuePosition) == p.position
           && laneOperator(b,b.windowNumber);
       }
+      // A ticket is called to a window only during the facility's working
+      // hours (none set yet: not held back). Booking hours play no part here.
+      function workingNow(fid) {
+        let f = get(/databases/$(database)/documents/facilities/$(fid)).data;
+        let m = nowWallMinutes();
+        return !('workStartMinutes' in f) || (m >= f.workStartMinutes && m < f.workEndMinutes);
+      }
       function validLaneWrite(fid,qid,w) {
         let next = request.resource.data.ticketId;
         let old = resource == null ? '' : resource.data.ticketId;
@@ -714,7 +709,8 @@ service cloud.firestore {
         let b = getAfter(bookingPath(id)).data;
         return b.facilityId == fid && b.queueId == qid && (
           (next != '' && old == '' && b.status == 'called' && string(b.windowNumber) == w
-            && b.calledAt == request.time && laneOperator(b,b.windowNumber) && validWindow(fid,qid,b.windowNumber))
+            && b.calledAt == request.time && laneOperator(b,b.windowNumber) && validWindow(fid,qid,b.windowNumber)
+            && workingNow(fid))
           || (next == '' && old != '' && b.status in ['waiting','served','absent','cancelled']
             && get(bookingPath(id)).data.status == 'called'
             && string(get(bookingPath(id)).data.windowNumber) == w
@@ -1120,7 +1116,6 @@ service cloud.firestore {
           && (!b.get('offersPriority',false) || !existsAfter(offerPath(b,bid)))
           && a.routingVersion == 2 && a.calledAt == request.time
           && (b.slotStart <= request.time || 'arrivedAt' in b)
-          && workingNow(b.facilityId)
           && validWindow(b.facilityId,b.queueId,a.windowNumber) && laneOperator(b,a.windowNumber)
           && (!exists(lane) || get(lane).data.ticketId == '')
           && getAfter(lane).data.ticketId == bid && getAfter(lane).data.updatedAt == request.time
@@ -1141,7 +1136,6 @@ service cloud.firestore {
         ) || (
           a.status == b.status && b.status == 'called'
           && changed.hasOnly(['checkedIn']) && b.checkedIn == false && a.checkedIn == true
-          && workingNow(b.facilityId)
           && (laneOperator(b,b.windowNumber) || (b.get('routingVersion',0) != 2 && assignedQueue(b.facilityId,b.queueId)))
           && (b.get('routingVersion',0) != 2 || get(lanePath(b.facilityId,b.queueId,string(b.windowNumber))).data.ticketId == bid)
         );

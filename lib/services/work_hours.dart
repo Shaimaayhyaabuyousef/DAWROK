@@ -1,5 +1,7 @@
+import 'facility_time.dart';
+
 /// The facility's working hours, set once by its manager from the facility
-/// home. Each queue's booking hours (when its tickets get arrival times) must
+/// home. The service windows open only inside them. Each queue's booking hours (when its tickets get arrival times) must
 /// sit inside them.
 class WorkHours {
   final int start;
@@ -22,6 +24,21 @@ class WorkHours {
 
   /// Whether booking hours [from]–[to] fit inside these working hours.
   bool contains(int from, int to) => from >= start && to <= end && from < to;
+
+  /// Whether the facility is within its working hours at [now].
+  bool openAt(DateTime now) {
+    final w = FacilityTime.wall(now);
+    final m = w.hour * 60 + w.minute;
+    return m >= start && m < end;
+  }
+
+  /// Why the service window cannot work at [now], or null when it can.
+  /// A facility that has not set its hours yet is not held back.
+  static String? windowClosed(Map<String, dynamic>? facility, DateTime now) {
+    final h = of(facility);
+    if (h == null || h.openAt(now)) return null;
+    return 'The window opens only during working hours (${h.label}).';
+  }
 
   Map<String, int> toFields() => {'workStartMinutes': start, 'workEndMinutes': end};
 

@@ -1,3 +1,4 @@
+import '../services/work_hours.dart';
 import '../services/ticket_code.dart';
 import 'dart:async';
 import '../services/queue_schedule.dart';
@@ -102,6 +103,10 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
       .where('facilityId', isEqualTo: widget.facilityId)
       .where('queueId', isEqualTo: widget.queueId);
   late final _updates = _tickets.snapshots();
+  late final _facilityDoc = FirebaseFirestore.instance
+      .collection('facilities')
+      .doc(widget.facilityId)
+      .snapshots();
   late final _queueDoc = FirebaseFirestore.instance
       .collection('facilities')
       .doc(widget.facilityId)
@@ -204,6 +209,8 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
       if (mounted) setState(() => _match = {...data, 'ticketId': ticket!.id});
     } on StateError catch (error) {
       if (mounted) setState(() => _failure = error.message);
+      // Outside working hours is not a wrong code.
+      if (error.message.startsWith('The window opens only')) return;
       try {
         await QueueAuditService.record(
           widget.facilityId,
@@ -309,7 +316,31 @@ class _EmployeeScannerScreenState extends State<EmployeeScannerScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 42),
+                const SizedBox(height: 18),
+                StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                  stream: _facilityDoc,
+                  builder: (context, f) {
+                    final closed = WorkHours.windowClosed(f.data?.data(), ServerClock.estimate);
+                    if (closed == null) return const SizedBox.shrink();
+                    return Container(
+                      key: const ValueKey('window-closed'),
+                      margin: const EdgeInsets.symmetric(horizontal: 12),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: bg(Color(0xFFFFF7E8)),
+                        border: Border.all(color: bd(Color(0xFFF6D38A))),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(children: [
+                        Icon(Icons.schedule_rounded, color: fg(Color(0xFFB86A00)), size: 20),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(tr(closed), style: TextStyle(
+                            color: fg(Color(0xFF8A5100)), fontSize: 12.5, fontWeight: FontWeight.w600))),
+                      ]),
+                    );
+                  },
+                ),
+                const SizedBox(height: 24),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: TextField(

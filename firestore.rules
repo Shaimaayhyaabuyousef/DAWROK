@@ -150,6 +150,13 @@ service cloud.firestore {
     function openBetween(m, q) {
       return m >= q.bookingOpensMinutes && m < q.bookingClosesMinutes;
     }
+    // The service window works only during the facility's working hours
+    // (none set yet: not held back). Booking hours play no part here.
+    function workingNow(fid) {
+      let f = get(/databases/$(database)/documents/facilities/$(fid)).data;
+      return !('workStartMinutes' in f)
+        || (nowWallMinutes() >= f.workStartMinutes && nowWallMinutes() < f.workEndMinutes);
+    }
     function bookingOpenNow(q) {
       return !('bookingOpensMinutes' in q) || openBetween(nowWallMinutes(), q);
     }
@@ -412,6 +419,7 @@ service cloud.firestore {
         && (!b.get('offersPriority',false) || !existsAfter(offerPath(b,bid)))
         && a.routingVersion == 2 && a.calledAt == request.time
         && (b.slotStart <= request.time || 'arrivedAt' in b)
+        && workingNow(b.facilityId)
         && validWindow(b.facilityId,b.queueId,a.windowNumber) && laneOperator(b,a.windowNumber)
         && (!exists(lane) || get(lane).data.ticketId == '')
         && getAfter(lane).data.ticketId == bid && getAfter(lane).data.updatedAt == request.time
@@ -432,6 +440,7 @@ service cloud.firestore {
       ) || (
         a.status == b.status && b.status == 'called'
         && changed.hasOnly(['checkedIn']) && b.checkedIn == false && a.checkedIn == true
+        && workingNow(b.facilityId)
         && (laneOperator(b,b.windowNumber) || (b.get('routingVersion',0) != 2 && assignedQueue(b.facilityId,b.queueId)))
         && (b.get('routingVersion',0) != 2 || get(lanePath(b.facilityId,b.queueId,string(b.windowNumber))).data.ticketId == bid)
       );

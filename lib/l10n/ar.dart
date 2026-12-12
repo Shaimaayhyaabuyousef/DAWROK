@@ -1144,6 +1144,7 @@ const Map<String, String> arabicPatterns = {
   r'(\d+) queues': '\$1 طوابير',
   r'(\d+) branches': '\$1 فروع',
   r'Branches: (\d+) of (\d+)': 'الفروع: \$1 من \$2',
+  r'The window opens only during working hours \((.+)\)\.': 'الشباك يعمل فقط خلال ساعات العمل (\$1).',
   r'Citizens will see: (.+)': 'سيظهر للمستفيد: \$1',
   r'Other branches of (.+)': 'فروع أخرى لـ\$1',
   r'(\d+) waiting': '\$1 ينتظرون',

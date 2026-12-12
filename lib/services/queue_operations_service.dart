@@ -1,3 +1,4 @@
+import 'work_hours.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
@@ -12,6 +13,14 @@ class QueueOperationsService {
   QueueOperationsService._();
   static final instance = QueueOperationsService._();
   final db = FirebaseFirestore.instance;
+
+  /// The window calls and checks in tickets only during the facility's
+  /// working hours; booking hours play no part here.
+  Future<void> _openNow(String fid) async {
+    final f = (await db.collection('facilities').doc(fid).get()).data();
+    final closed = WorkHours.windowClosed(f, ServerClock.estimate);
+    if (closed != null) throw StateError(closed);
+  }
 
   Future<void> _log(String fid, String label, String id) async {
     try {
@@ -90,6 +99,7 @@ class QueueOperationsService {
     bool owner = false,
   }) async {
     await ServerClock.now();
+    await _openNow(fid);
     // Refetch after a conflict: another window may have taken the candidate.
     for (var attempt = 0; attempt < 4; attempt++) {
       final snap = await db
@@ -176,6 +186,8 @@ class QueueOperationsService {
     int window, {
     bool owner = false,
   }) async {
+    await ServerClock.now();
+    await _openNow(fid);
     final ref = db.collection('bookings').doc(id);
     return db.runTransaction((tx) async {
       if (owner) await checkOwnerWindow(tx, fid, qid, window);

@@ -48,6 +48,15 @@ class _SplashState extends State<Splash> {
   }
 
   @override
+  Widget build(BuildContext context) => const SplashView();
+}
+
+/// What the splash shows while the session is restored: the mark in its
+/// rings, the name, and a bar that fills while it waits.
+class SplashView extends StatelessWidget {
+  const SplashView({super.key});
+
+  @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
@@ -80,88 +89,155 @@ class _SplashState extends State<Splash> {
                         child: Stack(
                           alignment: Alignment.topCenter,
                           children: [
+                            // Soft light behind the mark.
                             Positioned(
-                              top: 130,
+                              top: 125,
                               child: Container(
-                                width: 320,
-                                height: 320,
+                                width: 340,
+                                height: 340,
                                 decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
                                   gradient: RadialGradient(
-                                    center: Alignment(0, .5),
                                     colors: [
-                                      bg(Color(0xffdcf1fc)),
+                                      bg(Color(0xffe4f4fe)),
                                       bg(Color(0x00ffffff)),
                                     ],
                                   ),
                                 ),
                               ),
                             ),
+                            // Outer ring.
                             Positioned(
-                              top: 190,
-                              child: SvgPicture.asset(
-                                'assets/images/logo_wordmark.svg',
-                                width: 330,
-                                semanticsLabel: 'DAWROK',
+                              top: 199,
+                              child: Container(
+                                key: const ValueKey('splash-ring'),
+                                width: 192,
+                                height: 192,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: bg(Color(0xffeef8ff)),
+                                  border: Border.all(color: bd(Color(0xffcde8f8)), width: 1.2),
+                                ),
+                              ),
+                            ),
+                            // Raised white disc.
+                            Positioned(
+                              top: 215,
+                              child: Container(
+                                width: 160,
+                                height: 160,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: bg(Colors.white),
+                                  boxShadow: const [
+                                    BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(-2, -3)),
+                                    BoxShadow(color: Color(0x332196F3), blurRadius: 14, offset: Offset(2, 6)),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            // The mark inside its own circle.
+                            Positioned(
+                              top: 232,
+                              child: Container(
+                                width: 126,
+                                height: 126,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: bg(Colors.white),
+                                  border: Border.all(color: bd(Color(0xffd6ecfa))),
+                                ),
+                                child: SvgPicture.asset(
+                                  'assets/images/logo_wordmark.svg',
+                                  width: 112,
+                                  semanticsLabel: 'DAWROK',
+                                ),
                               ),
                             ),
                             Positioned(
-                              top: 485,
-                              child: _Dots([
-                                ac(Color(0xFF2196F3)),
-                                ac(Color(0xff38bdf8)),
-                                ac(Color(0xff10b981)),
-                              ]),
+                              top: 462,
+                              child: Directionality(
+                                textDirection: TextDirection.ltr,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      'DAWROK',
+                                      style: TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 25,
+                                        fontWeight: FontWeight.w700,
+                                        color: fg(Color(0xff1e293b)),
+                                      ),
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                                      child: Container(width: 2, height: 24, color: ac(Color(0xff0ea5f0))),
+                                    ),
+                                    Text(
+                                      'دَوْرُك',
+                                      style: TextStyle(
+                                        fontFamily: 'IBMPlexSansArabic',
+                                        fontSize: 27,
+                                        fontWeight: FontWeight.w700,
+                                        color: ac(Color(0xff0ea5f0)),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                             Positioned(
-                              top: 544,
+                              top: 553,
                               child: Row(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
                                     tr('VERIFYING SECURE CIVIL IDENTITY...'),
                                     style: TextStyle(
                                       fontSize: 11,
-                                      letterSpacing: .5,
+                                      letterSpacing: .6,
                                       color: fg(Color(0xff64748b)),
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                  SizedBox(width: 5),
+                                  const SizedBox(width: 6),
                                   Icon(
                                     Icons.sync,
                                     size: 15,
-                                    color: fg(Color(0xFF2196F3)),
+                                    color: ac(Color(0xff0ea5f0)),
                                   ),
                                 ],
                               ),
                             ),
+                            // Fills over the time the splash stays up.
                             Positioned(
-                              bottom: 109,
-                              child: _Dots([
-                                ac(Color(0xff062367)),
-                                ac(Color(0xff00695c)),
-                                ac(Color(0xff004568)),
-                              ]),
-                            ),
-                            Positioned(
-                              bottom: 76,
-                              child: Text(
-                                tr('Preparing facility services and appointments...'),
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: fg(Color(0xff454656)),
-                                ),
-                              ),
-                            ),
-                            Positioned(
-                              bottom: 52,
-                              child: SizedBox(
-                                width: 192,
-                                height: 6,
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: LinearProgressIndicator(
-                                    color: fg(Color(0xff09276a)),
-                                    backgroundColor: bg(Color(0xffe2e7fb)),
+                              top: 655,
+                              child: TweenAnimationBuilder<double>(
+                                tween: Tween(begin: 0.08, end: 1),
+                                duration: const Duration(milliseconds: 2200),
+                                curve: Curves.easeInOut,
+                                builder: (context, v, _) => Container(
+                                  key: const ValueKey('splash-progress'),
+                                  width: 192,
+                                  height: 8,
+                                  padding: const EdgeInsets.all(1),
+                                  decoration: BoxDecoration(
+                                    color: bg(Color(0xffe2e7fb)),
+                                    borderRadius: BorderRadius.circular(5),
+                                    border: Border.all(color: bd(Color(0xff8792a2)), width: .8),
+                                  ),
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: FractionallySizedBox(
+                                    widthFactor: v,
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: ac(Color(0xff4dabf5)),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -179,23 +255,4 @@ class _SplashState extends State<Splash> {
       ),
     );
   }
-}
-
-class _Dots extends StatelessWidget {
-  const _Dots(this.colors);
-  final List<Color> colors;
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      for (final color in colors)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: DecoratedBox(
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            child: const SizedBox.square(dimension: 10),
-          ),
-        ),
-    ],
-  );
 }

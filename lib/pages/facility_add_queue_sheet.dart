@@ -118,9 +118,8 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
       final hours = queue.bookingHours ?? const BookingHours(0, 1439);
       _from = TimeOfDay(hour: hours.opens ~/ 60, minute: hours.opens % 60);
       _to = TimeOfDay(hour: hours.closes ~/ 60, minute: hours.closes % 60);
-      _arrival = QueuePolicy.arrivalChoices.contains(queue.policy.arrivalMinutes)
-          ? queue.policy.arrivalMinutes
-          : 15;
+      // Kept as saved, even a length no longer offered for new queues.
+      _arrival = queue.policy.arrivalMinutes;
       _grace = queue.policy.graceMinutes;
       _notice = queue.policy.noticeMinutes;
       _ahead = queue.policy.bookAheadDays;
@@ -543,7 +542,11 @@ class _QueueSheetContentState extends State<_QueueSheetContent> {
           ],
           _ruleTitle('Arrival window length',
               'Each ticket gets a time window of this length to arrive.'),
-          _chips<int>(QueuePolicy.arrivalChoices, _arrival, (v) => '${v}m',
+          _chips<int>(
+              QueuePolicy.arrivalChoices.contains(_arrival)
+                  ? QueuePolicy.arrivalChoices
+                  : ([...QueuePolicy.arrivalChoices, _arrival]..sort()),
+              _arrival, (v) => '${v}m',
               (v) => setState(() => _arrival = v), key: 'arrival'),
           const SizedBox(height: 14),
           _ruleTitle('Grace time',

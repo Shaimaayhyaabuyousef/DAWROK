@@ -84,6 +84,27 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
     }
   }
 
+  /// Stops or runs the same queue again: it keeps all its settings, and
+  /// each day its numbers start from 1, so it never has to be made again.
+  Future<void> _switch(BuildContext context, FacilityQueue queue, bool run) async {
+    if (!await confirmAction(context,
+        title: run ? 'Run this queue?' : 'Stop this queue?',
+        message: run
+            ? 'Citizens can book in it again with the same settings. Each day its numbers start from 1.'
+            : 'Citizens can no longer book in it. Tickets already booked stay and are served, and all its settings are kept for when you run it again.',
+        confirmLabel: run ? 'Run' : 'Stop',
+        icon: run ? Icons.play_arrow_rounded : Icons.pause_rounded,
+        destructive: !run)) {
+      return;
+    }
+    try {
+      await FacilityQueueStore.instance.setActive(queue.windowNumber, run);
+      if (context.mounted) await showSuccess(context, run ? 'Queue running' : 'Queue stopped');
+    } catch (e) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('$e'))));
+    }
+  }
+
   Future<void> _edit(BuildContext context, FacilityQueue queue) async {
     final draft = await showFacilityAddQueueSheet(context,
         editing: queue, floors: FacilityQueueStore.instance.floors,
@@ -380,11 +401,8 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
               const SizedBox(width: 6),
               Expanded(child: _actionButton('Edit', Icons.edit_square, ac(Colors.white), ac(Color(0xFF354258)), () => _edit(context, queue))),
               const SizedBox(width: 6),
-              Expanded(child: _actionButton(active ? 'Pause booking' : 'Open booking', null, ac(Color(0xFFFF9000)), ac(Color(0xFFFFDEAF)), () {
-                FacilityQueueStore.instance.setActive(queue.windowNumber, !active).catchError((Object e) {
-                  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('$e'))));
-                });
-              })),
+              Expanded(child: _actionButton(active ? 'Stop queue' : 'Run queue', null, ac(Color(0xFFFF9000)), ac(Color(0xFFFFDEAF)),
+                  () => _switch(context, queue, !active))),
             ],
           ),
         ],

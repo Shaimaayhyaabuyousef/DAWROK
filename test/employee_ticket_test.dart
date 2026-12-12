@@ -51,28 +51,6 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
-}
-
-class ListViewResults extends StatelessWidget {
-  const ListViewResults({super.key});
-  @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(24),
-    children: const [
-      EmployeeTicketResult(
-        match: {
-          'queuePosition': 13,
-          'ticketId': 'exampleVeryLongBookingIdentifier',
-          'citizenName': 'Long beneficiary name',
-          'service': 'Express service',
-        },
-      ),
-      EmployeeTicketResult(
-        failure:
-            'This is ticket #15, not #13. Please wait for the called turn.',
-      ),
-    ],
-  );
 
   group('ticket code', () {
     test('is four easy characters, the same for the same ticket', () {
@@ -102,3 +80,25 @@ class ListViewResults extends StatelessWidget {
   });
 }
 
+class ListViewResults extends StatelessWidget {
+  const ListViewResults({super.key});
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.all(24),
+    children: const [
+      EmployeeTicketResult(
+        match: {
+          'queuePosition': 13,
+          'ticketId': 'exampleVeryLongBookingIdentifier',
+          'citizenName': 'Long beneficiary name',
+          'service': 'Express service',
+        },
+      ),
+      EmployeeTicketResult(
+        failure:
+            'This is ticket #15, not #13. Please wait for the called turn.',
+      ),
+    ],
+  );
+
+}

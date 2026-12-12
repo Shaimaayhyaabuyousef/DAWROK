@@ -2,6 +2,7 @@ import 'package:first_project/pages/employee_ticket_result.dart';
 import 'package:first_project/services/employee_work_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:first_project/services/ticket_code.dart';
 
 void main() {
   test('manual and QR entry identify the same ticket within its queue', () {
@@ -72,4 +73,32 @@ class ListViewResults extends StatelessWidget {
       ),
     ],
   );
+
+  group('ticket code', () {
+    test('is four easy characters, the same for the same ticket', () {
+      final a = TicketCode.of('2Cpjh4PjheyMLNo2R0rx');
+      expect(a, hasLength(4));
+      expect(a.split('').every(TicketCode.alphabet.contains), isTrue);
+      expect(TicketCode.of('2Cpjh4PjheyMLNo2R0rx'), a);
+    });
+
+    test('differs between tickets', () {
+      final codes = {for (var i = 0; i < 300; i++) TicketCode.of('ticket-$i')};
+      expect(codes.length, greaterThan(290));
+    });
+
+    test('reads what the employee typed', () {
+      expect(TicketCode.normalize(' #k7p4 '), 'K7P4');
+      expect(TicketCode.normalize('k-7 p٤'), 'K7P4');
+      expect(TicketCode.looksLikeCode('K7P4'), isTrue);
+      expect(TicketCode.looksLikeCode('13'), isFalse);
+      expect(TicketCode.looksLikeCode('K0P4'), isFalse);
+    });
+
+    test('is found from the ticket QR', () {
+      expect(TicketCode.idInQr('DAWROK|ticket=BK-1|facility=f|queue=q'), 'BK-1');
+      expect(TicketCode.idInQr('DAWROK|facility=f|queue=q'), isNull);
+    });
+  });
 }
+

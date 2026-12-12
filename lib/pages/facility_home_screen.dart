@@ -1,23 +1,35 @@
+import '../services/branch_service.dart';
+import 'facility_queue_store.dart';
+import '../services/work_hours.dart';
+import 'work_hours_card.dart';
 import 'dart:math' as math;
+import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../services/facility_context.dart';
+import 'facility_qr.dart';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'action_dialogs.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import 'facility_queues_screen.dart';
 import 'facility_nav.dart';
+import 'package:first_project/l10n/app_language.dart';
 
+import 'package:first_project/theme/app_theme.dart';
+import 'work_notifications_screen.dart';
 // Home Facility - Dawrok
 // This screen is a UI prototype. Its online status and QR session are local
 // until they are connected to Firebase/the facility management backend.
 
-const Color _titleBlue = Color(0xFF69B8FB);
-const Color _primaryBlue = Color(0xFF08A6EE);
-const Color _pillBlue = Color(0xFF4EA9F2);
-const Color _darkText = Color(0xFF232D42);
-const Color _mutedText = Color(0xFF95A7C0);
-const Color _softBorder = Color(0xFFE0E8F2);
+Color get _titleBlue => fg(Color(0xFF69B8FB));
+Color get _primaryBlue => ac(Color(0xFF08A6EE));
+Color get _pillBlue => ac(Color(0xFF4EA9F2));
+Color get _darkText => fg(Color(0xFF232D42));
+Color get _mutedText => fg(Color(0xFF95A7C0));
+Color get _softBorder => bd(Color(0xFFE0E8F2));
 
 class FacilityHomeScreen extends StatefulWidget {
   final String facilityId;
@@ -29,7 +41,7 @@ class FacilityHomeScreen extends StatefulWidget {
 
   const FacilityHomeScreen({
     super.key,
-    this.facilityId = 'demo-facility',
+    this.facilityId = '',
     this.qrTitle = 'QR_Facility',
     this.onNavigationTap,
   });
@@ -39,23 +51,72 @@ class FacilityHomeScreen extends StatefulWidget {
 }
 
 class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
-  bool _online = true;
-  int _demoSession = DateTime.now().millisecondsSinceEpoch;
+  bool _online = false;
+  WorkHours? _work;
+  bool _workLoaded = false;
+  String _facilityId = '';
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _facilitySub;
 
-  // Placeholder payload. A production QR must come from a trusted server and
-  // have validation, expiry, and facility authorization behind it.
-  String get _qrPayload =>
-      'dawrok://facility/${Uri.encodeComponent(widget.facilityId)}'
-      '/check-in?demoSession=$_demoSession';
+  @override
+  void initState() {
+    super.initState();
+    _loadFacility();
+    // Whether this branch is its organization's main one (Management tab).
+    BranchService.instance.load().catchError((Object e) {
+      debugPrint('DAWROK main branch check: $e');
+      return null;
+    });
+  }
 
-  void _setOnline(bool online) {
-    setState(() => _online = online);
+  Future<void> _loadFacility() async {
+    try {
+      final id = await FacilityContext.instance.requireFacilityId();
+      if (!mounted) return;
+      setState(() => _facilityId = id);
+      _facilitySub = FirebaseFirestore.instance.collection('facilities').doc(id).snapshots().listen((doc) {
+        if (mounted) setState(() {
+          _online = doc.data()?['isOnline'] == true;
+          _work = WorkHours.of(doc.data());
+          _workLoaded = true;
+        });
+      });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(e.toString()))));
+    }
+  }
+
+  @override
+  void dispose() { _facilitySub?.cancel(); super.dispose(); }
+
+  // Citizens scan this from the search bar to open the facility and join a
+  // queue. It identifies the facility only; booking rules stay in Firestore.
+  String get _qrPayload => facilityQrPayload(_facilityId);
+
+  Future<void> _setOnline(bool online) async {
+    if (_facilityId.isEmpty) return;
+    if (!await confirmAction(context,
+        title: online ? 'Resume work?' : 'Stop work?',
+        message: online
+            ? 'Citizens will be able to book in your queues again.'
+            : 'Citizens will not be able to book until you resume work.',
+        icon: online ? Icons.play_arrow_rounded : Icons.pause_rounded,
+        destructive: !online)) {
+      return;
+    }
+    try {
+      await FirebaseFirestore.instance.collection('facilities').doc(_facilityId)
+          .update({'isOnline': online});
+      if (mounted) await showSuccess(context, online ? 'Work resumed' : 'Work stopped');
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr(e.toString()))));
+    }
   }
 
   void _refreshQr() {
-    setState(() => _demoSession = DateTime.now().microsecondsSinceEpoch);
+    setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('QR preview refreshed')),
+      SnackBar(content: Text(tr('QR preview refreshed'))),
     );
   }
 
@@ -63,10 +124,10 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => Dialog(
-        backgroundColor: Colors.white,
+        backgroundColor: bg(Colors.white),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 26),
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 18, 20, 26),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -74,9 +135,9 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      widget.qrTitle,
+                      tr(widget.qrTitle),
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _darkText,
                         fontSize: 23,
                         fontWeight: FontWeight.w500,
@@ -84,9 +145,9 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Close',
+                    tooltip: tr('Close'),
                     onPressed: () => Navigator.pop(dialogContext),
-                    icon: const Icon(Icons.close, color: _darkText),
+                    icon: Icon(Icons.close, color: _darkText),
                   ),
                 ],
               ),
@@ -98,8 +159,8 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
-                'Scan to check-in or manage queue',
+              Text(
+                tr('Citizens scan this code to open your facility and join a queue'),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 13, color: _mutedText),
               ),
@@ -131,26 +192,42 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: bg(Colors.white),
         body: SafeArea(
           bottom: false,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(22, 60, 22, 28),
+            padding: const EdgeInsetsDirectional.fromSTEB(18, 18, 18, 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Home Facility',
-                  style: TextStyle(
-                    color: _titleBlue,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w400,
-                    height: 1.18,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        tr('Home Facility'),
+                        style: TextStyle(
+                          color: _titleBlue,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w400,
+                          height: 1.18,
+                        ),
+                      ),
+                    ),
+                    if (_facilityId.isNotEmpty)
+                      WorkNotificationBell(facilityId: _facilityId),
+                  ],
                 ),
                 const SizedBox(height: 17),
                 _buildStatusCard(),
-                const SizedBox(height: 47),
+                const SizedBox(height: 12),
+                WorkHoursCard(
+                  work: _work,
+                  loaded: _workLoaded,
+                  onEdit: _facilityId.isEmpty ? null : _editWorkHours,
+                ),
+                const SizedBox(height: 16),
+                if (_facilityId.isNotEmpty) _FacilityOverview(key: ValueKey(_facilityId), id: _facilityId),
+                const SizedBox(height: 16),
                 Center(child: _buildActivationChip()),
                 const SizedBox(height: 19),
                 _buildQrCard(),
@@ -160,7 +237,7 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
             ),
           ),
         ),
-        bottomNavigationBar: _buildBottomNavigation(),
+        bottomNavigationBar: FacilityBottomNav(selected: 0, onTap: _onBottomTab),
       ),
     );
   }
@@ -170,7 +247,7 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
       height: 54,
       padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: bg(Colors.white),
         border: Border.all(color: _softBorder, width: 1),
         borderRadius: BorderRadius.circular(17),
         boxShadow: const [
@@ -187,7 +264,7 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
             width: 12,
             height: 12,
             decoration: BoxDecoration(
-              color: _online ? const Color(0xFF14B887) : Colors.redAccent,
+              color: _online ? bg(Color(0xFF14B887)) : Colors.redAccent,
               shape: BoxShape.circle,
             ),
           ),
@@ -195,14 +272,14 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
           Expanded(
             child: Text.rich(
               TextSpan(
-                style: const TextStyle(fontSize: 14, color: _darkText),
+                style: TextStyle(fontSize: 14, color: _darkText),
                 children: [
-                  const TextSpan(text: 'System status: '),
+                  TextSpan(text: tr('System status: ')),
                   TextSpan(
-                    text: _online ? 'Online' : 'Offline',
+                    text: tr(_online ? 'Online' : 'Offline'),
                     style: TextStyle(
                       color: _online
-                          ? const Color(0xFF00A575)
+                          ? fg(Color(0xFF00A575))
                           : Colors.redAccent,
                     ),
                   ),
@@ -212,7 +289,7 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
           ),
           Transform.scale(
             scale: 0.85,
-            alignment: Alignment.centerRight,
+            alignment: AlignmentDirectional.centerEnd,
             child: CupertinoSwitch(
               value: _online,
               activeTrackColor: _primaryBlue,
@@ -222,6 +299,65 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _editWorkHours() async {
+    final now = _work ?? const WorkHours(8 * 60, 14 * 60);
+    var from = TimeOfDay(hour: now.start ~/ 60, minute: now.start % 60);
+    var to = TimeOfDay(hour: now.end ~/ 60, minute: now.end % 60);
+    final picked = await showDialog<WorkHours>(
+      context: context,
+      builder: (c) => StatefulBuilder(builder: (c, set) {
+        Future<void> pick(bool start) async {
+          final t = await showTimePicker(context: c, initialTime: start ? from : to);
+          if (t == null) return;
+          set(() {
+            if (start) {
+              from = t;
+            } else {
+              to = t;
+            }
+          });
+        }
+        Widget box(String label, TimeOfDay t, bool start) => Expanded(
+              child: OutlinedButton(
+                onPressed: () => pick(start),
+                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12)),
+                child: Column(children: [
+                  Text(tr(label), style: const TextStyle(fontSize: 11)),
+                  const SizedBox(height: 3),
+                  Text(tr(WorkHours.clock12(t.hour * 60 + t.minute)),
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                ]),
+              ),
+            );
+        return AlertDialog(
+          title: Text(tr('Working hours')),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(tr('When the facility is open. Arrival times for every queue are given inside these hours.'),
+                style: const TextStyle(fontSize: 12.5)),
+            const SizedBox(height: 14),
+            Row(children: [box('Opens', from, true), const SizedBox(width: 10), box('Closes', to, false)]),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Cancel'))),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, WorkHours(from.hour * 60 + from.minute, to.hour * 60 + to.minute)),
+              child: Text(tr('Save')),
+            ),
+          ],
+        );
+      }),
+    );
+    if (picked == null || !mounted) return;
+    try {
+      await FacilityQueueStore.instance.setWorkHours(picked);
+      if (mounted) await showSuccess(context, 'Working hours saved');
+    } catch (e) {
+      if (!mounted) return;
+      final text = e is StateError ? e.message : '$e';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(text))));
+    }
   }
 
   Widget _buildActivationChip() {
@@ -238,17 +374,17 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
           ),
         ],
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.circle, size: 9, color: Colors.white),
+          Icon(Icons.circle, size: 9, color: fg(Colors.white)),
           SizedBox(width: 10),
           Text(
-            'Activation & Operation',
+            tr('Activation & Operation'),
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w400,
-              color: Colors.white,
+              color: fg(Colors.white),
             ),
           ),
         ],
@@ -258,9 +394,9 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
 
   Widget _buildQrCard() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 17),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 20, 16, 17),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: bg(Colors.white),
         border: Border.all(color: _softBorder, width: 1),
         borderRadius: BorderRadius.circular(25),
         boxShadow: const [
@@ -274,16 +410,16 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
       child: Column(
         children: [
           Text(
-            widget.qrTitle,
-            style: const TextStyle(
+            tr(widget.qrTitle),
+            style: TextStyle(
               fontSize: 26,
               fontWeight: FontWeight.w400,
               color: _darkText,
             ),
           ),
           const SizedBox(height: 3),
-          const Text(
-            'Scan to check-in or manage queue',
+          Text(
+            tr('Citizens scan this code to open your facility and join a queue'),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12.5, color: _mutedText),
           ),
@@ -301,9 +437,9 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
               TextButton.icon(
                 onPressed: _refreshQr,
                 icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Refresh'),
+                label: Text(tr('Refresh')),
                 style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFF697D9A),
+                  foregroundColor: fg(Color(0xFF697D9A)),
                   textStyle: const TextStyle(fontSize: 14),
                 ),
               ),
@@ -316,9 +452,9 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
               TextButton.icon(
                 onPressed: _showEnlargedQr,
                 icon: const Icon(Icons.fullscreen_rounded, size: 19),
-                label: const Text('Enlarge'),
+                label: Text(tr('Enlarge')),
                 style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFF697D9A),
+                  foregroundColor: fg(Color(0xFF697D9A)),
                   textStyle: const TextStyle(fontSize: 14),
                 ),
               ),
@@ -336,8 +472,8 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
         onPressed: () => _setOnline(!_online),
         style: OutlinedButton.styleFrom(
           foregroundColor: _darkText,
-          backgroundColor: Colors.white,
-          side: const BorderSide(color: Color(0xFFD3DFEE)),
+          backgroundColor: bg(Colors.white),
+          side: BorderSide(color: bd(Color(0xFFD3DFEE))),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
@@ -350,19 +486,19 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
             Container(
               width: 25,
               height: 25,
-              decoration: const BoxDecoration(
-                color: Color(0xFFF0F4F8),
+              decoration: BoxDecoration(
+                color: bg(Color(0xFFF0F4F8)),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 _online ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                color: const Color(0xFF62758E),
+                color: fg(Color(0xFF62758E)),
                 size: 18,
               ),
             ),
             const SizedBox(width: 9),
             Text(
-              _online ? 'Work stoppage' : 'Resume work',
+              tr(_online ? 'Work stoppage' : 'Resume work'),
               style: const TextStyle(fontSize: 15),
             ),
           ],
@@ -371,62 +507,59 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
     );
   }
 
-  Widget _buildBottomNavigation() {
-    const icons = <IconData>[
-      Icons.bar_chart_rounded,
-      Icons.receipt_long_outlined,
-      Icons.groups_outlined,
-      Icons.search_rounded,
-      Icons.account_circle_outlined,
-    ];
+}
 
-    const labels = <String>[
-      'Home',
-      'Bookings',
-      'Customers',
-      'Search',
-      'Profile',
-    ];
+class _FacilityOverview extends StatefulWidget {
+  const _FacilityOverview({super.key, required this.id});
+  final String id;
 
-    return SafeArea(
-      top: false,
-      child: Container(
-        height: 65,
-        color: Colors.white,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: List.generate(icons.length, (index) {
-            final selected = index == 0;
-            return Semantics(
-              button: true,
-              label: labels[index],
-              child: InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: () => _onBottomTab(index),
-                child: SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: Center(
-                    child: Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: selected ? const Color(0xFF65B8F8) : null,
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                      child: Icon(
-                        icons[index],
-                        color: selected ? Colors.white : _titleBlue,
-                        size: 27,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }),
-        ),
+  @override
+  State<_FacilityOverview> createState() => _FacilityOverviewState();
+}
+
+class _FacilityOverviewState extends State<_FacilityOverview> {
+  late Future<List<int>> _counts = _load();
+
+  Future<List<int>> _load() {
+    final db = FirebaseFirestore.instance;
+    final queues = db.collection('facilities').doc(widget.id).collection('queues');
+    final bookings = db.collection('bookings').where('facilityId', isEqualTo: widget.id);
+    // Older queues may have no archived field; they are still listed in Queues.
+    return Future.wait([
+      queues.get(const GetOptions(source: Source.server)).then(
+        (snapshot) => snapshot.docs.where((doc) => doc.data()['archived'] != true).length,
       ),
+      bookings.count().get().then((result) => result.count!),
+      bookings.where('status', isEqualTo: 'served').count().get().then((result) => result.count!),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const labels = ['Queues', 'Total bookings', 'Completed'];
+    const icons = [Icons.format_list_numbered, Icons.confirmation_number_outlined, Icons.task_alt];
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 14),
+      decoration: BoxDecoration(color: bg(Color(0xfff5fbff)), borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _softBorder)),
+      child: FutureBuilder<List<int>>(future: _counts, builder: (context, snapshot) => Column(children: [
+        Row(children: [
+          Expanded(child: Text(tr('Facility overview'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _darkText))),
+          IconButton(tooltip: tr('Refresh totals'), iconSize: 18, onPressed: snapshot.connectionState == ConnectionState.waiting
+            ? null : () => setState(() => _counts = _load()), icon: const Icon(Icons.refresh)),
+        ]),
+        if (snapshot.hasError)
+          Text(tr('Totals unavailable. Tap refresh to try again.'), style: TextStyle(fontSize: 13))
+        else
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: List.generate(3, (i) => Expanded(
+            child: Column(children: [
+              Icon(icons[i], size: 19, color: fg(Color(0xff087cc2))),
+              const SizedBox(height: 4),
+              Text(tr(snapshot.hasData ? snapshot.data![i].toString() : '—'), style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: _darkText)),
+              Text(tr(labels[i]), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: fg(Color(0xff526780)))),
+            ]),
+          ))),
+      ])),
     );
   }
 }
@@ -444,8 +577,9 @@ class _FacilityQrFrame extends StatelessWidget {
       height: size,
       padding: const EdgeInsets.all(9),
       decoration: BoxDecoration(
+        // QR codes stay dark-on-white so every scanner reads them.
         color: Colors.white,
-        border: Border.all(color: const Color(0xFFD8EEFA), width: 2),
+        border: Border.all(color: bd(Color(0xFFD8EEFA)), width: 2),
         borderRadius: BorderRadius.circular(17),
       ),
       child: CustomPaint(

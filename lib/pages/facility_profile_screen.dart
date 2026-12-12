@@ -1,7 +1,14 @@
 import 'package:flutter/material.dart';
+import 'action_dialogs.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../services/facility_context.dart';
 import 'package:flutter/services.dart';
 import 'facility_nav.dart';
+import 'package:first_project/l10n/app_language.dart';
 
+import 'package:first_project/theme/app_theme.dart';
+import 'package:first_project/services/profile_photo.dart';
+import 'photo_picker_sheet.dart';
 class FacilityProfileScreen extends StatefulWidget {
   const FacilityProfileScreen({super.key});
 
@@ -12,13 +19,43 @@ class FacilityProfileScreen extends StatefulWidget {
 
 class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
   final TextEditingController name =
-      TextEditingController(text: 'Family Bakery');
+      TextEditingController();
   final TextEditingController phone =
-      TextEditingController(text: '059-456-7890');
+      TextEditingController();
   final TextEditingController address =
-      TextEditingController(text: 'Al-Naser street, Zone B4');
+      TextEditingController();
 
-  final String id = '479-h79-907';
+  bool loaded = false;
+  String? facilityNumber;
+  String? _facilityId;
+  bool _logoBusy = false;
+  bool _hasLogo = false;
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final doc = await FacilityContext.instance.requireFacility();
+      if (!mounted) return;
+      _facilityId = doc.id;
+      ProfilePhoto.instance.facilityLogo(doc.id).then((b) {
+        if (mounted) setState(() => _hasLogo = b != null);
+      });
+      setState(() {
+        loaded = true;
+        facilityNumber = doc.data()?['facilityNumber'] as String?;
+        name.text = doc.data()?['name'] as String? ?? '';
+        phone.text = doc.data()?['phone'] as String? ?? '';
+        address.text = doc.data()?['address'] as String? ?? '';
+      });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr(e.toString()))));
+    }
+  }
 
   @override
   void dispose() {
@@ -28,51 +65,74 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
     super.dispose();
   }
 
-  void _save() {
-    if (name.text.trim().isEmpty ||
-        phone.text.trim().isEmpty ||
-        address.text.trim().isEmpty) {
+  Future<void> _save() async {
+    if (!loaded || name.text.trim().isEmpty ||
+        phone.text.trim().isEmpty || address.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please complete all required fields')),
-      );
+        SnackBar(content: Text(tr('Please complete all required fields'))));
       return;
     }
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Changes saved locally (demo only)')),
-    );
+    if (!await confirmAction(context, title: 'Save changes?',
+        icon: Icons.save_outlined)) {
+      return;
+    }
+    try {
+      final fid = await FacilityContext.instance.requireFacilityId();
+      await FirebaseFirestore.instance.collection('facilities').doc(fid).update({
+        'name': name.text.trim(),
+        'phone': phone.text.trim(),
+        'address': address.text.trim(),
+      });
+      if (mounted) await showSuccess(context, 'Changes saved successfully');
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr(e.toString()))));
+    }
   }
 
   void _copyId() {
-    Clipboard.setData(ClipboardData(text: id));
+    Clipboard.setData(ClipboardData(text: facilityNumber!));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Facility ID copied')),
+      SnackBar(content: Text(tr('Facility number copied'))),
     );
   }
 
-  void _showComingSoon(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
+  Future<void> _changeLogo() async {
+    final fid = _facilityId;
+    if (fid == null) return;
+    final changed = await changePhoto(
+      context,
+      title: 'Facility logo',
+      hasPhoto: _hasLogo,
+      save: (b) => ProfilePhoto.instance.saveFacilityLogo(fid, b),
+      remove: () => ProfilePhoto.instance.removeFacilityLogo(fid),
+      busy: (v) {
+        if (mounted) setState(() => _logoBusy = v);
+      },
     );
+    if (changed) {
+      final b = await ProfilePhoto.instance.facilityLogo(fid);
+      if (mounted) setState(() => _hasLogo = b != null);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: bg(Colors.white),
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(26, 24, 26, 22),
+          padding: const EdgeInsetsDirectional.fromSTEB(26, 24, 26, 22),
           children: [
             Align(
-              alignment: Alignment.centerRight,
+              alignment: AlignmentDirectional.centerEnd,
               child: IconButton(
-                onPressed: () =>
-                    _showComingSoon('Settings page coming soon'),
-                icon: const Icon(
+                tooltip: tr('Settings'),
+                onPressed: () => Navigator.pushNamed(context, 'app_settings'),
+                icon: Icon(
                   Icons.settings_outlined,
-                  color: Color(0xFF4B5C77),
+                  color: fg(Color(0xFF4B5C77)),
                   size: 29,
                 ),
               ),
@@ -87,34 +147,43 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
                     height: 142,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: const Color(0xFFE5F5FF),
+                      color: bg(Color(0xFFE5F5FF)),
                       border: Border.all(
-                        color: const Color(0xFFABE2FF),
+                        color: bd(Color(0xFFABE2FF)),
                         width: 3,
                       ),
                     ),
-                    child: const Icon(
-                      Icons.business_rounded,
-                      size: 66,
-                      color: Color(0xFF88C9F3),
-                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: _logoBusy
+                        ? Center(child: CircularProgressIndicator(
+                            color: fg(Color(0xFF00A7EB))))
+                        : FacilityLogo(
+                            facilityId: _facilityId,
+                            size: 136,
+                            radius: 68,
+                            fallback: Icon(
+                              Icons.business_rounded,
+                              size: 66,
+                              color: fg(Color(0xFF88C9F3)),
+                            ),
+                          ),
                   ),
-                  Positioned(
-                    right: -5,
+                  PositionedDirectional(
+                    end: -5,
                     bottom: 2,
                     child: CircleAvatar(
                       radius: 19,
-                      backgroundColor: const Color(0xFF00A7EB),
+                      backgroundColor: bg(Color(0xFF00A7EB)),
                       child: IconButton(
-                        tooltip: 'Change photo',
+                        tooltip: tr('Change photo'),
                         padding: EdgeInsets.zero,
-                        onPressed: () => _showComingSoon(
-                          'Photo picker is not connected yet',
-                        ),
-                        icon: const Icon(
+                        onPressed: _logoBusy || _facilityId == null
+                            ? null
+                            : _changeLogo,
+                        icon: Icon(
                           Icons.edit_outlined,
                           size: 18,
-                          color: Colors.white,
+                          color: fg(Colors.white),
                         ),
                       ),
                     ),
@@ -124,7 +193,7 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
             ),
             const SizedBox(height: 26),
             _box(
-              title: 'Name Of Facility',
+              title: tr('Name Of Facility'),
               badge: 'Required',
               child: TextField(
                 controller: name,
@@ -132,13 +201,13 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   enabledBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Color(0xFF00A6EB)),
+                    borderSide: BorderSide(color: bd(Color(0xFF00A6EB))),
                   ),
                   focusedBorder: UnderlineInputBorder(
                     borderSide: BorderSide(
-                      color: Color(0xFF00A6EB),
+                      color: bd(Color(0xFF00A6EB)),
                       width: 2,
                     ),
                   ),
@@ -147,11 +216,11 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
             ),
             const SizedBox(height: 15),
             _box(
-              title: 'ID Of Facility',
-              badge: '✔ Registered',
+              title: tr('Facility Number'),
+              badge: facilityNumber == null ? null : '✔ Registered',
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.badge_outlined,
                     color: facilityMuted,
                     size: 21,
@@ -159,46 +228,46 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      id,
-                      style: const TextStyle(
+                      tr(facilityNumber ?? (loaded ? 'Awaiting number from admin' : 'Loading…')),
+                      style: TextStyle(
                         fontSize: 17,
                         color: facilityDark,
                       ),
                     ),
                   ),
                   TextButton(
-                    onPressed: _copyId,
-                    child: const Text('Copy'),
+                    onPressed: facilityNumber == null ? null : _copyId,
+                    child: Text(tr('Copy')),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 15),
             _box(
-              title: 'Phone Of Facility',
+              title: tr('Phone Of Facility'),
               child: TextField(
                 controller: phone,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   prefixIcon: Icon(
                     Icons.phone_outlined,
-                    color: Color(0xFF00A6EB),
+                    color: fg(Color(0xFF00A6EB)),
                   ),
                   enabledBorder: UnderlineInputBorder(
                     borderSide: BorderSide(color: facilityBorder),
                   ),
                   focusedBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Color(0xFF00A6EB)),
+                    borderSide: BorderSide(color: bd(Color(0xFF00A6EB))),
                   ),
                 ),
               ),
             ),
             const SizedBox(height: 15),
             _box(
-              title: 'Address Of Facility',
+              title: tr('Address Of Facility'),
               child: TextField(
                 controller: address,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   prefixIcon: Icon(
                     Icons.location_on_outlined,
                     color: Colors.redAccent,
@@ -207,7 +276,7 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
                     borderSide: BorderSide(color: facilityBorder),
                   ),
                   focusedBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Color(0xFF00A6EB)),
+                    borderSide: BorderSide(color: bd(Color(0xFF00A6EB))),
                   ),
                 ),
               ),
@@ -218,14 +287,14 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
               child: ElevatedButton(
                 onPressed: _save,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF06A9EA),
-                  foregroundColor: Colors.white,
+                  backgroundColor: bg(Color(0xFF06A9EA)),
+                  foregroundColor: fg(Colors.white),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text(
-                  'Save Changes',
+                child: Text(
+                  tr('Save Changes'),
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
@@ -246,11 +315,11 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
     required Widget child,
   }) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(15, 14, 15, 12),
+      padding: const EdgeInsetsDirectional.fromSTEB(15, 14, 15, 12),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: const Color(0xFFD3ECFC)),
-        color: Colors.white,
+        border: Border.all(color: bd(Color(0xFFD3ECFC))),
+        color: bg(Colors.white),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0B0D5388),
@@ -266,21 +335,21 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
             children: [
               Expanded(
                 child: Text(
-                  title,
-                  style: const TextStyle(
+                  tr(title),
+                  style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF394962),
+                    color: fg(Color(0xFF394962)),
                     fontSize: 15,
                   ),
                 ),
               ),
               if (badge != null)
                 Text(
-                  badge,
+                  tr(badge),
                   style: TextStyle(
                     color: badge.contains('Registered')
-                        ? const Color(0xFF009B72)
-                        : const Color(0xFF008FD3),
+                        ? fg(Color(0xFF009B72))
+                        : fg(Color(0xFF008FD3)),
                     fontSize: 12,
                   ),
                 ),

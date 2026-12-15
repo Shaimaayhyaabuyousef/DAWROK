@@ -1,13 +1,34 @@
-import 'package:flutter/material.dart';
-import 'center_details_screen.dart';
+import '../services/queue_schedule.dart';
+import '../services/facility_groups.dart';
+import 'citizen_facility_scanner.dart';
 
-class FacilitiesScreen extends StatelessWidget {
-  const FacilitiesScreen({super.key});
+import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import 'center_details_screen.dart';
+import 'package:first_project/l10n/app_language.dart';
+
+import 'package:first_project/theme/app_theme.dart';
+import 'photo_picker_sheet.dart';
+class FacilitiesScreen extends StatefulWidget {
+  final String reward;
+
+  /// When set, only this organization's branches are listed.
+  final String? orgId;
+  final String orgName;
+  const FacilitiesScreen({super.key, this.reward = 'none', this.orgId, this.orgName = ''});
+  @override
+  State<FacilitiesScreen> createState() => _FacilitiesScreenState();
+}
+
+class _FacilitiesScreenState extends State<FacilitiesScreen> {
+  String? _categoryId;
+  String _search = '';
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: bg(Colors.white),
       body: SafeArea(
         child: SingleChildScrollView(
           child: Container(
@@ -21,12 +42,24 @@ class FacilitiesScreen extends StatelessWidget {
                   icon: const Icon(Icons.arrow_back_ios),
                 ),
                 const SizedBox(height: 10),
+                if (widget.orgId != null) ...[
+                  Text(widget.orgName, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: fg(Color(0xFF192337)))),
+                  Text(tr('Choose a branch'), style: TextStyle(color: fg(Colors.grey[600]!))),
+                  const SizedBox(height: 12),
+                ],
                 TextField(
+                  onChanged: (v) =>
+                      setState(() => _search = v.trim().toLowerCase()),
                   decoration: InputDecoration(
                     prefixIcon: const Icon(Icons.search, color: Colors.blue),
-                    hintText: 'Search facilities',
+                    suffixIcon: IconButton(
+                      tooltip: tr('Scan facility QR'),
+                      onPressed: () => openFacilityScanner(context),
+                      icon: const Icon(Icons.qr_code_scanner_rounded, color: Colors.blue),
+                    ),
+                    hintText: tr('Search facilities'),
                     filled: true,
-                    fillColor: Colors.grey[100],
+                    fillColor: bg(Colors.grey[100]!),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(30),
                       borderSide: BorderSide.none,
@@ -34,31 +67,59 @@ class FacilitiesScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 20),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _filterChip(Icons.business, 'All Facilities (8)', selected: true),
-                      const SizedBox(width: 10),
-                      _filterChip(Icons.bakery_dining_outlined, 'Bakeries & Bread (3)'),
-                      const SizedBox(width: 10),
-                      _filterChip(Icons.local_hospital_outlined, 'Medical'),
-                    ],
-                  ),
+                StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: FirebaseFirestore.instance
+                      .collection('facility_categories')
+                      .where('isActive', isEqualTo: true)
+                      .snapshots(),
+                  builder: (context, snapshot) {
+                    final categories = snapshot.data?.docs ?? [];
+                    return SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          GestureDetector(
+                            onTap: () => setState(() => _categoryId = null),
+                            child: _filterChip(
+                              Icons.business,
+                              'All Facilities',
+                              selected: _categoryId == null,
+                            ),
+                          ),
+                          for (final category in categories) ...[
+                            const SizedBox(width: 10),
+                            GestureDetector(
+                              onTap: () =>
+                                  setState(() => _categoryId = category.id),
+                              child: _filterChip(
+                                Icons.business_outlined,
+                                category.data()['name'] as String? ??
+                                    'Category',
+                                selected: _categoryId == category.id,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 20),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
-                    color: Colors.grey[100],
+                    color: bg(Colors.grey[100]!),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('Sort: ', style: TextStyle(color: Colors.grey[600])),
-                      const Text(
-                        'Closest geographically',
+                      Text(tr('Sort: '), style: TextStyle(color: fg(Colors.grey[600]!))),
+                      Text(
+                        tr('Closest geographically'),
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       const Icon(Icons.keyboard_arrow_down, size: 18),
@@ -66,58 +127,53 @@ class FacilitiesScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 20),
-                _facilityCard(
-                  context,
-                  icon: Icons.account_balance,
-                  name: 'Al-Nasr Humanitarian Center',
-                  verified: true,
-                  isOpen: true,
-                  status: 'Closes 04:00 PM',
-                  rating: '4.8 (340)',
-                  address: 'Al-Naser Street',
-                  from: '06:00 AM',
-                  to: '08:00 PM',
-                  registeredCount: 48,
-                  minWaitingMinutes: 15,
-                  maxWaitingMinutes: 20,
-                  occupancyPercent: 65,
-                ),
-                const SizedBox(height: 15),
-                _facilityCard(
-                  context,
-                  icon: Icons.bakery_dining_outlined,
-                  name: 'Central Family Bakery & Ration',
-                  verified: true,
-                  isOpen: true,
-                  status: 'Open until 02:00 PM',
-                  rating: '4.9 (512)',
-                  address: 'Al-Naser Street',
-                  from: '05:00 AM',
-                  to: '02:00 PM',
-                  claimed: 102,
-                  capacity: 150,
-                  registeredCount: 102,
-                  minWaitingMinutes: 15,
-                  maxWaitingMinutes: 20,
-                  occupancyPercent: 68,
-                ),
-                const SizedBox(height: 15),
-                _facilityCard(
-                  context,
-                  icon: Icons.local_hospital_outlined,
-                  name: 'Al-Shifa Relief Clinic & Dispensary',
-                  verified: false,
-                  medicalBadge: true,
-                  isOpen: false,
-                  status: 'Check availability before visiting',
-                  rating: '4.7 (189)',
-                  address: 'Al-Remal',
-                  from: '08:00 AM',
-                  to: '04:00 PM',
-                  registeredCount: 32,
-                  minWaitingMinutes: 10,
-                  maxWaitingMinutes: 15,
-                  occupancyPercent: 42,
+                StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: FirebaseFirestore.instance
+                      .collection('facilities')
+                      .where('isActive', isEqualTo: true)
+                      .snapshots(),
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError)
+                      return Text(tr('Unable to load facilities.'));
+                    if (!snapshot.hasData)
+                      return const Center(child: CircularProgressIndicator());
+                    final docs = {for (final d in snapshot.data!.docs) d.id: d};
+                    final matching = snapshot.data!.docs.where((d) {
+                      final info = d.data();
+                      final matchesCategory =
+                          _categoryId == null ||
+                          info['categoryId'] == _categoryId;
+                      final inOrg = widget.orgId == null ||
+                          orgIdOf(info) == widget.orgId;
+                      return matchesCategory && inOrg &&
+                          facilityMatches(info, _search);
+                    }).toList();
+                    // Branches of one organization show as one card; inside
+                    // an organization every branch is listed on its own.
+                    final filtered = widget.orgId != null
+                        ? [for (final d in matching) FacilityEntry.single(d.id, d.data())]
+                        : groupByOrganization(
+                            [for (final d in matching) MapEntry(d.id, d.data())]);
+                    if (filtered.isEmpty) {
+                      return Padding(
+                        padding: EdgeInsets.symmetric(vertical: 50),
+                        child: Center(
+                          child: Text(tr('No facilities available yet.')),
+                        ),
+                      );
+                    }
+                    return Column(
+                      children: [
+                        for (final entry in filtered) ...[
+                          entry.isGroup
+                              ? _organizationCard(context, entry)
+                              : _liveFacilityCard(context, docs[entry.id]!,
+                                  branchView: widget.orgId != null),
+                          const SizedBox(height: 15),
+                        ],
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
@@ -127,22 +183,102 @@ class FacilitiesScreen extends StatelessWidget {
     );
   }
 
+  Widget _liveFacilityCard(
+    BuildContext context,
+    QueryDocumentSnapshot<Map<String, dynamic>> doc, {
+    bool branchView = false,
+  }) {
+    final data = doc.data();
+    final branch = (data['branchName'] as String? ?? '').trim();
+    final online = data['isOnline'] == true;
+    Widget card(String from, String to,
+            {List<String> services = const [], String state = 'Closed now', bool bookable = false}) =>
+        _facilityCard(
+      context,
+      facilityId: doc.id,
+      icon: Icons.business_outlined,
+      name: data['name'] as String? ?? '',
+      title: branchView && branch.isNotEmpty ? branch : null,
+      verified: false,
+      isOpen: online,
+      rating: '—',
+      address: (data['address'] as String?)?.trim().isNotEmpty == true
+          ? data['address'] as String
+          : 'Address not added yet',
+      from: from,
+      to: to,
+      services: services,
+      bookingState: state,
+      bookable: bookable,
+    );
+    if (!online) return card('Closed', 'Closed');
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: doc.reference
+          .collection('queues')
+          .where('isActive', isEqualTo: true)
+          .where('archived', isEqualTo: false)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) return card('Unavailable', 'Unavailable', state: 'Unavailable');
+        if (!snapshot.hasData) return card('Loading…', 'Loading…', state: 'Loading…');
+        final queues = snapshot.data!.docs;
+        if (queues.isEmpty) return card('—', '—', state: 'No services yet');
+        final names = <String>[
+          for (final q in queues)
+            if ((q.data()['service'] as String?)?.trim().isNotEmpty == true)
+              q.data()['service'] as String,
+        ].toSet().toList();
+        final starts =
+            queues
+                .map((q) => (q.data()['startsAtMinutes'] as num?)?.toInt())
+                .whereType<int>()
+                .toList()
+              ..sort();
+        final ends =
+            queues
+                .map((q) => (q.data()['endsAtMinutes'] as num?)?.toInt())
+                .whereType<int>()
+                .toList()
+              ..sort();
+        return card(
+          starts.isEmpty ? 'Not set' : QueueSchedule.clock(starts.first),
+          ends.isEmpty ? 'Not set' : QueueSchedule.clock(ends.last),
+          services: names,
+          state: 'Booking available',
+          bookable: true,
+        );
+      },
+    );
+  }
+
+  Widget _organizationCard(BuildContext context, FacilityEntry entry) => OrganizationCard(
+        entry: entry,
+        onTap: () => Navigator.push(context, MaterialPageRoute<void>(
+          builder: (_) => FacilitiesScreen(
+            reward: widget.reward, orgId: entry.orgId, orgName: entry.orgName),
+        )),
+      );
+
   Widget _filterChip(IconData icon, String label, {bool selected = false}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
-        color: selected ? Colors.blue : Colors.white,
+        color: selected ? Colors.blue : bg(Colors.white),
         borderRadius: BorderRadius.circular(25),
-        border: Border.all(color: selected ? Colors.blue : Colors.grey[300]!),
+        border: Border.all(color: selected ? Colors.blue : bd(Colors.grey[300]!)!),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: selected ? Colors.white : Colors.grey[700]),
+          Icon(
+            icon,
+            size: 18,
+            color: selected ? fg(Colors.white) : fg(Colors.grey[700]!),
+          ),
           const SizedBox(width: 6),
           Text(
-            label,
+            tr(label),
             style: TextStyle(
-              color: selected ? Colors.white : Colors.grey[700],
+              color: selected ? fg(Colors.white) : fg(Colors.grey[700]!),
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -155,6 +291,8 @@ class FacilitiesScreen extends StatelessWidget {
     BuildContext context, {
     required IconData icon,
     required String name,
+    String? title,
+    String? facilityId,
     bool verified = false,
     bool medicalBadge = false,
     bool isOpen = true,
@@ -163,6 +301,9 @@ class FacilitiesScreen extends StatelessWidget {
     required String address,
     required String from,
     required String to,
+    List<String> services = const [],
+    String bookingState = 'Booking available',
+    bool bookable = true,
     int? claimed,
     int? capacity,
     int registeredCount = 48,
@@ -171,7 +312,7 @@ class FacilitiesScreen extends StatelessWidget {
     int occupancyPercent = 65,
   }) {
     return Material(
-      color: Colors.white,
+      color: bg(Colors.white),
       borderRadius: BorderRadius.circular(15),
       child: InkWell(
         borderRadius: BorderRadius.circular(15),
@@ -180,7 +321,9 @@ class FacilitiesScreen extends StatelessWidget {
             context,
             MaterialPageRoute(
               builder: (_) => CenterDetailsScreen(
+                reward: widget.reward,
                 name: name,
+                facilityId: facilityId,
                 address: address,
                 rating: rating,
                 openingFrom: from,
@@ -200,7 +343,7 @@ class FacilitiesScreen extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            border: Border.all(color: Colors.grey[200]! ),
+            border: Border.all(color: bd(Colors.grey[200]!)!),
             borderRadius: BorderRadius.circular(15),
           ),
           child: Column(
@@ -208,14 +351,17 @@ class FacilitiesScreen extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    width: 50,
-                    height: 50,
-                    decoration: BoxDecoration(
-                      color: Colors.blue[50],
-                      borderRadius: BorderRadius.circular(12),
+                  FacilityLogo(
+                    facilityId: facilityId,
+                    fallback: Container(
+                      width: 50,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: Colors.blue[50],
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(icon, color: Colors.blue),
                     ),
-                    child: Icon(icon, color: Colors.blue),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -226,7 +372,7 @@ class FacilitiesScreen extends StatelessWidget {
                           children: [
                             Expanded(
                               child: Text(
-                                name,
+                                tr(title ?? name),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
                                   fontSize: 16,
@@ -235,32 +381,58 @@ class FacilitiesScreen extends StatelessWidget {
                               ),
                             ),
                             if (verified)
-                              const Icon(Icons.verified, color: Colors.blue, size: 18),
+                              const Icon(
+                                Icons.verified,
+                                color: Colors.blue,
+                                size: 18,
+                              ),
                             if (medicalBadge) ...[
                               const SizedBox(width: 5),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
                                 decoration: BoxDecoration(
                                   color: Colors.blue[50],
                                   borderRadius: BorderRadius.circular(10),
                                 ),
-                                child: const Text(
-                                  'Medical',
-                                  style: TextStyle(color: Colors.blue, fontSize: 11),
+                                child: Text(
+                                  tr('Medical'),
+                                  style: TextStyle(
+                                    color: Colors.blue,
+                                    fontSize: 11,
+                                  ),
                                 ),
                               ),
                             ],
                           ],
                         ),
                         if (status != null)
-                          Text(status, style: TextStyle(color: Colors.grey[600])),
-                        Row(
-                          children: [
-                            const Icon(Icons.star, color: Colors.orange, size: 14),
-                            const SizedBox(width: 4),
-                            Text(rating),
-                          ],
-                        ),
+                          Text(
+                            tr(status),
+                            style: TextStyle(color: fg(Colors.grey[600]!)),
+                          ),
+                        if (services.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Row(
+                              children: [
+                                Icon(Icons.layers_outlined, color: fg(Colors.grey[600]!), size: 15),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    services.length <= 2
+                                        ? services.map(tr).join(' · ')
+                                        : '${services.take(2).map(tr).join(' · ')} ${tr('+${services.length - 2} more')}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(color: fg(Colors.grey[700]!), fontSize: 12.5),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -279,23 +451,43 @@ class FacilitiesScreen extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.location_on_outlined, color: Colors.blue, size: 18),
+                        const Icon(
+                          Icons.location_on_outlined,
+                          color: Colors.blue,
+                          size: 18,
+                        ),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Address', style: TextStyle(color: Colors.grey[600])),
-                              Text(address, style: const TextStyle(fontWeight: FontWeight.bold)),
+                              Text(
+                                tr('Address'),
+                                style: TextStyle(color: fg(Colors.grey[600]!)),
+                              ),
+                              Text(
+                                tr(address),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ],
                           ),
                         ),
                         const SizedBox(width: 6),
-                        const Flexible(
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: bookable ? bg(Color(0xFFE8F5E9)) : bg(Color(0xFFF1F3F6)),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
                           child: Text(
-                            'Booking available',
-                            textAlign: TextAlign.end,
-                            style: TextStyle(color: Colors.grey, fontSize: 11),
+                            tr(bookingState),
+                            style: TextStyle(
+                              color: bookable ? fg(Color(0xFF2E7D32)) : fg(Colors.grey[700]!),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
@@ -307,13 +499,19 @@ class FacilitiesScreen extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              'Quota Capacity ($claimed/$capacity claimed)',
-                              style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                              tr('Quota Capacity ($claimed/$capacity claimed)'),
+                              style: TextStyle(
+                                color: fg(Colors.grey[600]!),
+                                fontSize: 12,
+                              ),
                             ),
                           ),
                           Text(
-                            '${((claimed / capacity) * 100).round()}% Filled',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                            tr('${((claimed / capacity) * 100).round()}% Filled'),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
                           ),
                         ],
                       ),
@@ -321,7 +519,9 @@ class FacilitiesScreen extends StatelessWidget {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(10),
                         child: LinearProgressIndicator(
-                          value: (claimed / capacity).clamp(0.0, 1.0).toDouble(),
+                          value: (claimed / capacity)
+                              .clamp(0.0, 1.0)
+                              .toDouble(),
                           backgroundColor: Colors.blue[100],
                           color: Colors.blue,
                           minHeight: 6,
@@ -334,37 +534,116 @@ class FacilitiesScreen extends StatelessWidget {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('From', style: TextStyle(color: Colors.grey[600])),
-                            Text(from, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.blue)),
+                            Text(
+                              tr('From'),
+                              style: TextStyle(color: fg(Colors.grey[600]!)),
+                            ),
+                            Text(
+                              tr(from),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: Colors.blue,
+                              ),
+                            ),
                           ],
                         ),
                         const SizedBox(width: 20),
-                        Container(width: 1, height: 30, color: Colors.grey[300]),
+                        Container(
+                          width: 1,
+                          height: 30,
+                          color: bg(Colors.grey[300]!),
+                        ),
                         const SizedBox(width: 20),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('To', style: TextStyle(color: Colors.grey[600])),
-                            Text(to, style: const TextStyle(fontWeight: FontWeight.bold)),
+                            Text(
+                              tr('To'),
+                              style: TextStyle(color: fg(Colors.grey[600]!)),
+                            ),
+                            Text(
+                              tr(to),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ],
                         ),
                         const Spacer(),
-                        const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.blue),
+                        const Icon(
+                          Icons.arrow_forward_ios,
+                          size: 14,
+                          color: Colors.blue,
+                        ),
                       ],
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 8),
-              const Align(
-                alignment: Alignment.centerRight,
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
                 child: Text(
-                  'Tap to view details',
-                  style: TextStyle(color: Colors.blue, fontSize: 11, fontWeight: FontWeight.w600),
+                  tr('Tap to view details'),
+                  style: TextStyle(
+                    color: Colors.blue,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// An organization with several branches: one card that opens its branches.
+class OrganizationCard extends StatelessWidget {
+  final FacilityEntry entry;
+  final VoidCallback onTap;
+  const OrganizationCard({super.key, required this.entry, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final n = entry.branchIds.length;
+    return Material(
+      color: bg(Colors.white),
+      borderRadius: BorderRadius.circular(15),
+      child: InkWell(
+        key: ValueKey('org-${entry.orgId}'),
+        borderRadius: BorderRadius.circular(15),
+        onTap: onTap,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            border: Border.all(color: bd(Colors.grey[200]!)!),
+            borderRadius: BorderRadius.circular(15),
+          ),
+          child: Row(children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: bg(Color(0xFFE8F4FF)),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.account_tree_outlined, color: Colors.blue),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(entry.orgName, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: fg(Color(0xFF192337)))),
+                const SizedBox(height: 3),
+                Text(tr('$n branches · Choose the closest'),
+                    style: TextStyle(color: fg(Colors.grey[600]!), fontSize: 12.5)),
+              ],
+            )),
+            const Icon(Icons.chevron_right, color: Colors.blue),
+          ]),
         ),
       ),
     );

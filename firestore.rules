@@ -75,6 +75,9 @@ service cloud.firestore {
     function bookingPath(id) {
       return /databases/$(database)/documents/bookings/$(id);
     }
+    function creditPath(fid) {
+      return /databases/$(database)/documents/credits/$(fid);
+    }
 
 
     function memberRef(uid) {
@@ -938,6 +941,13 @@ service cloud.firestore {
           allow create, update: if validProgress(fid,qid,day,request.resource.data);
         }
         match /days/{day} {
+          // A queue's day takes one unit of the facility's credit with its
+          // first ticket, and one more with every further 150 tickets. The
+          // booking that needs the unit takes it in the same write.
+          function paidFor(n) {
+            let c = getAfter(creditPath(fid)).data;
+            return c.chargeQueue == qid && c.chargeDay == day && c.chargeNo == n && c.updatedAt == request.time;
+          }
           allow get: if facilityOwner(fid) || citizen() || orgViewer(fid);
           allow update: if 'lastCancelled' in request.resource.data && cancelCapacity(fid,qid,day,resource.data,request.resource.data);
           allow list, delete: if false;
@@ -946,6 +956,7 @@ service cloud.firestore {
             && request.resource.data.keys().hasOnly(
               ['reserved','rewardReserved','lastBookingId','lastSlotStart','slots','updatedAt'])
             && request.resource.data.reserved == 1
+            && paidFor(1)
             && request.resource.data.updatedAt == request.time
             && getAfter(bookingPath(request.resource.data.lastBookingId)).data.createdAt == request.time
             && getAfter(bookingPath(request.resource.data.lastBookingId)).data.dayKey == day
@@ -959,6 +970,7 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys()
                 .hasOnly(['reserved','rewardReserved','lastBookingId','lastSlotStart','slots','updatedAt'])
             && request.resource.data.reserved == resource.data.reserved + 1
+            && (resource.data.reserved % 150 != 0 || paidFor(request.resource.data.reserved))
             && request.resource.data.lastBookingId != resource.data.lastBookingId
             && request.resource.data.updatedAt == request.time
             && getAfter(bookingPath(request.resource.data.lastBookingId)).data.createdAt == request.time
@@ -1354,6 +1366,78 @@ service cloud.firestore {
         && request.resource.data.targetId is string && request.resource.data.targetId.size() > 0
         && request.resource.data.createdAt == request.time;
       allow update, delete: if false;
+    }
+
+    // A facility's credit, in units: one unit opens a queue for a day, up to
+    // 150 tickets. Only the administrator adds units. A booking takes one only
+    // when it opens a queue's day or its next 150 tickets (see days above).
+    match /credits/{fid} {
+      allow get: if signedIn();
+      allow list: if admin();
+      allow delete: if false;
+      allow create: if admin()
+        && request.resource.data.keys().hasOnly(['balance','lastTopup','updatedAt'])
+        && request.resource.data.balance is int && request.resource.data.balance >= 0
+        && request.resource.data.updatedAt == request.time;
+      allow update: if admin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance','lastTopup','updatedAt'])
+        && request.resource.data.balance is int && request.resource.data.balance >= 0
+        && request.resource.data.updatedAt == request.time;
+      allow update: if citizen()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['balance','chargeQueue','chargeDay','chargeNo','updatedAt'])
+        && resource.data.balance >= 1
+        && request.resource.data.balance == resource.data.balance - 1
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.chargeNo is int
+        && (request.resource.data.chargeNo - 1) % 150 == 0
+        && getAfter(capPath(fid,request.resource.data.chargeQueue,request.resource.data.chargeDay)).data.reserved
+          == request.resource.data.chargeNo
+        && getAfter(capPath(fid,request.resource.data.chargeQueue,request.resource.data.chargeDay)).data.updatedAt
+          == request.time;
+    }
+
+    // Prices and where to pay, set by the administrator. Anyone may read them.
+    match /billing/{doc} {
+      allow get: if doc == 'settings';
+      allow list, delete: if false;
+      allow create, update: if admin() && doc == 'settings'
+        && request.resource.data.keys().hasOnly(['unitPrice','currency','packages','methods','whatsapp','phone','updatedAt'])
+        && request.resource.data.unitPrice is number && request.resource.data.unitPrice > 0
+        && request.resource.data.packages is list && request.resource.data.methods is map
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    // A facility asks for credit after paying by transfer. The id is the
+    // payment method and the transaction number, so a transfer is claimed
+    // once. The administrator checks the transfer and approves it together
+    // with the new balance, or rejects it with a reason.
+    match /credit_requests/{rid} {
+      // Helpers used only in this block.
+      function validTopup(r) {
+        let s = get(/databases/$(database)/documents/billing/settings).data;
+        return r.status == 'pending' && r.uid == request.auth.uid && r.createdAt == request.time
+          && r.units is int && r.units in s.packages
+          && r.amount == r.units * s.unitPrice && r.currency == s.currency
+          && r.method in ['palpay','jawwalpay','bank'] && s.methods.get(r.method,'') != ''
+          && r.reference is string && r.reference.matches('^[A-Z0-9-]{4,40}$')
+          && rid == r.method + '_' + r.reference
+          && r.payer is string && r.payer.size() > 0 && r.payer.size() <= 80
+          && r.facilityName == get(/databases/$(database)/documents/facilities/$(r.facilityId)).data.name;
+      }
+      allow get, list: if admin() || facilityOwner(resource.data.facilityId);
+      allow create: if facilityOwner(request.resource.data.facilityId)
+        && request.resource.data.keys().hasOnly(['facilityId','facilityName','units','amount','currency','method','reference','payer','status','uid','createdAt'])
+        && request.resource.data.keys().hasAll(['facilityId','facilityName','units','amount','currency','method','reference','payer','status','uid','createdAt'])
+        && validTopup(request.resource.data);
+      allow update: if admin() && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reason','decidedAt'])
+        && request.resource.data.decidedAt == request.time
+        && ((request.resource.data.status == 'rejected' && request.resource.data.reason is string
+            && request.resource.data.reason.size() > 0 && request.resource.data.reason.size() <= 300)
+          || (request.resource.data.status == 'approved'
+            && getAfter(creditPath(resource.data.facilityId)).data.lastTopup == rid));
+      allow delete: if false;
     }
 
     // Everything else is inaccessible from untrusted clients.

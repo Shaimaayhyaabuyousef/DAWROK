@@ -74,5 +74,11 @@
 	<string>Choose a photo to attach to your report.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Take a photo to attach to your report.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>https</string>
+		<string>tel</string>
+		<string>whatsapp</string>
+	</array>
 </dict>
 </plist>

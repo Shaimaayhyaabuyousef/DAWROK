@@ -14,6 +14,10 @@ IconData _icon(WorkNoticeKind k) => switch (k) {
   WorkNoticeKind.absent => Icons.person_off_outlined,
   WorkNoticeKind.ended => Icons.nightlight_outlined,
   WorkNoticeKind.full => Icons.groups_rounded,
+  WorkNoticeKind.topupApproved => Icons.account_balance_wallet_outlined,
+  WorkNoticeKind.topupRejected => Icons.money_off_csred_outlined,
+  WorkNoticeKind.creditLow => Icons.battery_alert_outlined,
+  WorkNoticeKind.creditEmpty => Icons.block_outlined,
 };
 
 Color _color(WorkNoticeKind k) => switch (k) {
@@ -23,6 +27,9 @@ Color _color(WorkNoticeKind k) => switch (k) {
   WorkNoticeKind.absent ||
   WorkNoticeKind.postponed => fg(const Color(0xFFE48A00)),
   WorkNoticeKind.full => fg(const Color(0xFF7A5AF8)),
+  WorkNoticeKind.topupApproved => fg(const Color(0xFF009B72)),
+  WorkNoticeKind.creditLow => fg(const Color(0xFFE48A00)),
+  WorkNoticeKind.topupRejected || WorkNoticeKind.creditEmpty => fg(const Color(0xFFC62828)),
 };
 
 /// Notifications of a facility (all its services) or of a staff member
@@ -32,9 +39,11 @@ class WorkNotificationsScreen extends StatefulWidget {
     super.key,
     required this.facilityId,
     this.queueId,
+    this.owner = false,
   });
   final String facilityId;
   final String? queueId;
+  final bool owner;
 
   @override
   State<WorkNotificationsScreen> createState() =>
@@ -42,8 +51,8 @@ class WorkNotificationsScreen extends StatefulWidget {
 }
 
 class _WorkNotificationsScreenState extends State<WorkNotificationsScreen> {
-  late final _stream =
-      WorkNotifications.watch(widget.facilityId, queueId: widget.queueId);
+  late final _stream = WorkNotifications.watch(widget.facilityId,
+      queueId: widget.queueId, owner: widget.owner);
 
   /// Unread marks stay as they were when the screen opened.
   DateTime? _seenBefore;
@@ -118,10 +127,12 @@ class WorkNotificationBell extends StatefulWidget {
     required this.facilityId,
     this.queueId,
     this.color,
+    this.owner = false,
   });
   final String facilityId;
   final String? queueId;
   final Color? color;
+  final bool owner;
 
   @override
   State<WorkNotificationBell> createState() => _WorkNotificationBellState();
@@ -130,8 +141,10 @@ class WorkNotificationBell extends StatefulWidget {
 class _WorkNotificationBellState extends State<WorkNotificationBell> {
   late Stream<List<WorkNotice>> _stream = _watch();
 
-  Stream<List<WorkNotice>> _watch() =>
-      WorkNotifications.watch(widget.facilityId, queueId: widget.queueId);
+  Stream<List<WorkNotice>> _watch() => WorkNotifications.watch(
+      widget.facilityId,
+      queueId: widget.queueId,
+      owner: widget.owner);
 
   @override
   void initState() {
@@ -166,6 +179,7 @@ class _WorkNotificationBellState extends State<WorkNotificationBell> {
                 builder: (_) => WorkNotificationsScreen(
                   facilityId: widget.facilityId,
                   queueId: widget.queueId,
+                  owner: widget.owner,
                 ),
               ),
             ),

@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/facility_context.dart';
 import 'package:flutter/services.dart';
 import 'facility_nav.dart';
+import 'facility_credit_screen.dart';
 import 'package:first_project/l10n/app_language.dart';
 
 import 'package:first_project/theme/app_theme.dart';
@@ -278,6 +279,37 @@ class _FacilityProfileScreenState extends State<FacilityProfileScreen> {
                   focusedBorder: UnderlineInputBorder(
                     borderSide: BorderSide(color: bd(Color(0xFF00A6EB))),
                   ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 15),
+            Material(
+              color: bg(Colors.white),
+              borderRadius: BorderRadius.circular(17),
+              child: InkWell(
+                key: const ValueKey('profile-credit'),
+                borderRadius: BorderRadius.circular(17),
+                onTap: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const FacilityCreditScreen())),
+                child: Container(
+                  padding: const EdgeInsetsDirectional.fromSTEB(15, 13, 10, 13),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(17),
+                    border: Border.all(color: bd(Color(0xFFD3ECFC))),
+                  ),
+                  child: Row(children: [
+                    Icon(Icons.account_balance_wallet_outlined, color: fg(Color(0xFF00A6EB)), size: 22),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(tr('Credit & Recharge'),
+                            style: TextStyle(fontWeight: FontWeight.bold, color: fg(Color(0xFF394962)), fontSize: 15)),
+                        Text(tr('Payments and support'), style: TextStyle(color: facilityMuted, fontSize: 12.5)),
+                      ]),
+                    ),
+                    Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right,
+                        color: facilityMuted),
+                  ]),
                 ),
               ),
             ),

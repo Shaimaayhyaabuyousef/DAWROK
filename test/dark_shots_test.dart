@@ -2,6 +2,9 @@ import 'package:first_project/pages/organization_home_screen.dart';
 import 'package:first_project/pages/facility_branches_panel.dart';
 import 'package:first_project/pages/facility_add_branch_screen.dart';
 import 'package:first_project/pages/facility_new_password_screen.dart';
+import 'package:first_project/pages/facility_credit_screen.dart';
+import 'package:first_project/services/credit_service.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:first_project/pages/facility_staff_screen.dart';
 import 'package:first_project/pages/other_branches.dart';
 import 'package:first_project/pages/splash.dart';
@@ -43,6 +46,15 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+const _billing = BillingSettings(
+  unitPrice: 5,
+  currency: 'ILS',
+  packages: [30, 100, 300],
+  methods: {PayMethod.palpay: '0599 000 111', PayMethod.jawwalpay: '0597 000 222', PayMethod.bank: 'PS92 PALS 0000 0400 1234'},
+  whatsapp: '0599000333',
+  phone: '0599000333',
+);
 
 class _Reports implements ReportRepository {
   @override
@@ -254,6 +266,19 @@ void main() {
       save: (_) async => const BranchAdded('200004'),
     ),
     'new_password': () => FacilityNewPasswordScreen(replace: (_, __) async {}),
+    'credit': () => CreditView(
+      balance: 7,
+      activeQueues: 3,
+      settings: _billing,
+      onRecharge: () {},
+      requests: [
+        TopupRequest.from('palpay_PP90812345', {'units': 100, 'amount': 500, 'currency': 'ILS', 'method': 'palpay',
+          'reference': 'PP90812345', 'status': 'pending', 'createdAt': Timestamp.fromDate(DateTime(2026, 12, 15))}),
+        TopupRequest.from('bank_TRX55120', {'units': 30, 'amount': 150, 'currency': 'ILS', 'method': 'bank',
+          'reference': 'TRX55120', 'status': 'approved', 'createdAt': Timestamp.fromDate(DateTime(2026, 12, 9))}),
+      ],
+    ),
+    'topup': () => FacilityTopupScreen(settings: _billing, facilityNumber: '200001', send: (_) async => null),
     'other_branches': () => Scaffold(
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
         OtherBranchesView(orgName: L('بنك فلسطين', 'Bank of Palestine'), branches: [

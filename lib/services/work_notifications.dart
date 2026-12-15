@@ -5,12 +5,17 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'credit_service.dart' show Credit;
 import 'facility_time.dart';
 import 'queue_schedule.dart';
 import 'server_clock.dart';
 
 /// What happened, for the facility or a staff member.
-enum WorkNoticeKind { booked, cancelled, lateCancelled, postponed, absent, ended, full }
+enum WorkNoticeKind {
+  booked, cancelled, lateCancelled, postponed, absent, ended, full,
+  // The facility's credit (owner only).
+  topupApproved, topupRejected, creditLow, creditEmpty,
+}
 
 class WorkNotice {
   final String id;
@@ -25,6 +30,9 @@ class WorkNotice {
   final int? newNumber;
   final String? dayKey;
 
+  /// Free text, such as the reason a recharge was rejected.
+  final String? note;
+
   const WorkNotice({
     required this.id,
     required this.kind,
@@ -33,6 +41,7 @@ class WorkNotice {
     this.number,
     this.newNumber,
     this.dayKey,
+    this.note,
   });
 
   String get title => switch (kind) {
@@ -43,6 +52,10 @@ class WorkNotice {
     WorkNoticeKind.absent => 'Visitor absent',
     WorkNoticeKind.ended => 'Service hours ended',
     WorkNoticeKind.full => 'Queue fully booked',
+    WorkNoticeKind.topupApproved => 'Credit added',
+    WorkNoticeKind.topupRejected => 'Recharge request rejected',
+    WorkNoticeKind.creditLow => 'Credit is running low',
+    WorkNoticeKind.creditEmpty => 'Credit has run out',
   };
 
   String get body => switch (kind) {
@@ -55,6 +68,11 @@ class WorkNotice {
     WorkNoticeKind.absent => 'Ticket $number in $service did not arrive in time',
     WorkNoticeKind.ended => '$number tickets in $service closed without penalty',
     WorkNoticeKind.full => '$service has no places left for ${_day(dayKey)}',
+    WorkNoticeKind.topupApproved => '$number units were added to your credit',
+    WorkNoticeKind.topupRejected => 'Reason: ${note ?? ''}',
+    WorkNoticeKind.creditLow => '$number units left. Recharge before new bookings stop.',
+    WorkNoticeKind.creditEmpty =>
+      'New bookings are paused until you recharge. Booked tickets are served as usual.',
   };
 
   static String _day(String? key) {
@@ -74,7 +92,9 @@ class WorkNotifications {
   static const _window = Duration(days: 3);
   static const _limit = 80;
 
-  static Stream<List<WorkNotice>> watch(String facilityId, {String? queueId}) {
+  /// [owner]: the facility's own account, which also hears about its credit.
+  static Stream<List<WorkNotice>> watch(String facilityId,
+      {String? queueId, bool owner = false}) {
     final db = FirebaseFirestore.instance;
     final queues = db
         .collection('facilities')
@@ -87,6 +107,9 @@ class WorkNotifications {
         .snapshots();
     late StreamController<List<WorkNotice>> out;
     QuerySnapshot<Map<String, dynamic>>? q, b;
+    // Credit is extra: if it cannot be read, the rest still shows.
+    Map<String, dynamic>? credit;
+    var topups = <(String, Map<String, dynamic>)>[];
     final subs = <StreamSubscription<Object?>>[];
     void emit() {
       if (q == null || b == null) return;
@@ -95,6 +118,8 @@ class WorkNotifications {
         bookings: [for (final d in b!.docs) (d.id, d.data())],
         now: ServerClock.estimate,
         queueId: queueId,
+        credit: credit,
+        topups: topups,
       ));
     }
 
@@ -108,6 +133,20 @@ class WorkNotifications {
           b = s;
           emit();
         }, onError: out.addError));
+        if (owner) {
+          subs.add(db.collection('credits').doc(facilityId).snapshots().listen((s) {
+            credit = s.data() ?? const {'balance': 0};
+            emit();
+          }, onError: (_) {}));
+          subs.add(db
+              .collection('credit_requests')
+              .where('facilityId', isEqualTo: facilityId)
+              .snapshots()
+              .listen((s) {
+            topups = [for (final d in s.docs) (d.id, d.data())];
+            emit();
+          }, onError: (_) {}));
+        }
       },
       onCancel: () async {
         for (final s in subs) {
@@ -125,6 +164,8 @@ class WorkNotifications {
     required List<(String, Map<String, dynamic>)> bookings,
     required DateTime now,
     String? queueId,
+    Map<String, dynamic>? credit,
+    List<(String, Map<String, dynamic>)> topups = const [],
   }) {
     final since = now.subtract(_window);
     final out = <WorkNotice>[];
@@ -196,6 +237,34 @@ class WorkNotifications {
       out.add(WorkNotice(id: 'f_$key', kind: WorkNoticeKind.full, at: at,
           service: name(qid), dayKey: key.split('/').last));
     });
+    if (queueId == null) {
+      for (final (id, m) in topups) {
+        final decided = time(m['decidedAt']);
+        if (!recent(decided)) continue;
+        if (m['status'] == 'approved') {
+          out.add(WorkNotice(id: 't_$id', kind: WorkNoticeKind.topupApproved,
+              at: decided!, service: '', number: (m['units'] as num?)?.toInt()));
+        } else if (m['status'] == 'rejected') {
+          out.add(WorkNotice(id: 'r_$id', kind: WorkNoticeKind.topupRejected,
+              at: decided!, service: '', note: m['reason'] as String? ?? ''));
+        }
+      }
+      if (credit != null) {
+        // A state, not an event: shown for as long as it lasts.
+        final balance = (credit['balance'] as num?)?.toInt() ?? 0;
+        final open = queues.values
+            .where((q) => q['isActive'] == true && q['archived'] != true)
+            .length;
+        final at = time(credit['updatedAt']) ?? now;
+        if (balance < 1) {
+          out.add(WorkNotice(id: 'z_credit', kind: WorkNoticeKind.creditEmpty,
+              at: at, service: ''));
+        } else if (balance <= Credit.lowAt(open)) {
+          out.add(WorkNotice(id: 'l_credit_$balance', kind: WorkNoticeKind.creditLow,
+              at: at, service: '', number: balance));
+        }
+      }
+    }
     out.sort((a, b) => b.at.compareTo(a.at));
     return out.length > _limit ? out.sublist(0, _limit) : out;
   }

@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'facility_time.dart';
 import 'server_clock.dart';
 import 'citizen_account_service.dart';
+import 'credit_service.dart' show Credit;
 import 'reliability_policy.dart';
 import 'queue_schedule.dart';
 import 'queue_policy.dart';
@@ -383,6 +384,12 @@ class BookingService {
           attemptedReserved = reserved;
           final occupied =
               reserved - ((daily.data()?['cancelled'] as num?)?.toInt() ?? 0);
+          // Opening the queue's day (or its next 150 tickets) takes one unit
+          // of the facility's credit, in this same transaction.
+          final creditRef = db.collection('credits').doc(facilityId);
+          final charge = Credit.due(reserved);
+          final credit = charge ? await tx.get(creditRef) : null;
+          final units = (credit?.data()?['balance'] as num?)?.toInt() ?? 0;
           if ((await tx.get(queueRef.collection('closures').doc(dayKey)))
               .exists) {
             throw StateError(dayOffset == 0
@@ -428,6 +435,8 @@ class BookingService {
               'guard': guard.data(),
               'account': accountSnap.data(),
               'reward': reward,
+              'creditCharge': charge,
+              'creditBalance': credit?.data()?['balance'],
               'paths': [
                 citizenRef.path,
                 'citizen_identity/${user.uid}',
@@ -437,6 +446,7 @@ class BookingService {
                 queueRef.collection('closures').doc(dayKey).path,
                 guardRef.path,
                 accountRef.path,
+                creditRef.path,
                 if (q['serviceId'] is String && (q['serviceId'] as String).isNotEmpty)
                   facilityRef.collection('services').doc(q['serviceId'] as String).path,
               ],
@@ -527,6 +537,10 @@ class BookingService {
                 'No eligible waiting ticket in this arrival period. No points were charged.',
               );
           }
+          // No credit left: new days stay closed; booked tickets are kept.
+          if (charge && units < 1) {
+            throw StateError('This facility is not taking new bookings right now.');
+          }
           queues[serviceKey] = bookingRef.id;
           slots[slotKey] = bookingRef.id;
           tx.set(guardRef, {
@@ -535,6 +549,15 @@ class BookingService {
             'slots': slots,
             'updatedAt': FieldValue.serverTimestamp(),
           });
+          if (charge) {
+            tx.update(creditRef, {
+              'balance': units - 1,
+              'chargeQueue': queueId,
+              'chargeDay': dayKey,
+              'chargeNo': reserved + 1,
+              'updatedAt': FieldValue.serverTimestamp(),
+            });
+          }
           tx.set(capacityRef, {
             'reserved': reserved + 1,
             'lastSlotStart': Timestamp.fromDate(chosen),

@@ -1,3 +1,4 @@
+import 'facility_credit_screen.dart';
 import '../services/branch_service.dart';
 import 'facility_queue_store.dart';
 import '../services/work_hours.dart';
@@ -214,12 +215,16 @@ class _FacilityHomeScreenState extends State<FacilityHomeScreen> {
                       ),
                     ),
                     if (_facilityId.isNotEmpty)
-                      WorkNotificationBell(facilityId: _facilityId),
+                      WorkNotificationBell(facilityId: _facilityId, owner: true),
                   ],
                 ),
                 const SizedBox(height: 17),
                 _buildStatusCard(),
                 const SizedBox(height: 12),
+                if (_facilityId.isNotEmpty) ...[
+                  FacilityCreditCard(key: ValueKey('credit-$_facilityId'), facilityId: _facilityId),
+                  const SizedBox(height: 12),
+                ],
                 WorkHoursCard(
                   work: _work,
                   loaded: _workLoaded,

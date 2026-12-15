@@ -16,6 +16,8 @@ async function reserve(uid,q,reward='none',{skipDebit=false,debit=100,position,t
  let observed;
  for(let attempt=0;;attempt++){try{
  await db.runTransaction(async tx=>{const a=(await tx.get(acc)).data()??defaults,g=(await tx.get(guard)).data()??{},c=(await tx.get(cap)).data()??{reserved:0};observed=c.reserved;
+ // Opening a queue's day takes one unit of the facility's credit.
+ const credit=db.doc('credits/reliability');if(c.reserved%150===0){const units=(await tx.get(credit)).data()?.balance??0;tx.update(credit,{balance:units-1,chargeQueue:q,chargeDay:day,chargeNo:c.reserved+1,updatedAt:stamp()});}
  tx.set(guard,{uid,queues:{...g.queues,[`reliability|General`]:ticket.id},slots:{...g.slots,[slot]:ticket.id},updatedAt:stamp()});
  tx.set(cap,{reserved:c.reserved+1,lastSlotStart:firebase.firestore.Timestamp.fromDate(time),rewardReserved:(c.rewardReserved??0)+(reward==='extra'?1:0),lastBookingId:ticket.id,updatedAt:stamp()},{merge:true});
  const offers=db.collection('facilities/reliability/queues/'+q+'/priority_offers');
@@ -55,7 +57,7 @@ async function cancelBooking(actor,uid,q,id,{facility=false,paid=false,extra=fal
  await batch.commit();
 }
 try{
- await seed('users/owner',{role:'facility',status:'active',facilityId:'reliability'});await seed('facilities/reliability',{ownerUid:'owner',name:'Test',isActive:true,isOnline:true});
+ await seed('users/owner',{role:'facility',status:'active',facilityId:'reliability'});await seed('credits/reliability',{balance:1000,lastTopup:'seed',updatedAt:firebase.firestore.Timestamp.now()});await seed('facilities/reliability',{ownerUid:'owner',name:'Test',isActive:true,isOnline:true});
  await user('new');await queue('normal');
  await user('turnA');await user('turnB');await user('turnFake');await queue('turns',5);
  await assertFails(reserve('turnFake','turns','none',{position:99}));

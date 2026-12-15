@@ -4,6 +4,7 @@ import 'package:first_project/pages/facility_add_branch_screen.dart';
 import 'package:first_project/pages/facility_new_password_screen.dart';
 import 'package:first_project/pages/facility_credit_screen.dart';
 import 'package:first_project/pages/phone_verify_screen.dart';
+import 'package:first_project/pages/password_form_screen.dart';
 import 'package:first_project/services/sms_verification.dart';
 import 'package:first_project/services/credit_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -285,6 +286,8 @@ void main() {
       check: SimulatedSmsCheck('0599123456', random: Random(4)),
       onVerified: (_) {},
     ),
+    'change_password': () => PasswordFormScreen(
+      title: 'Change password', askCurrent: true, save: (_, __) async {}, done: (_) {}),
     'topup': () => FacilityTopupScreen(settings: _billing, facilityNumber: '200001', send: (_) async => null),
     'other_branches': () => Scaffold(
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [

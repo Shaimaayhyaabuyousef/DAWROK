@@ -1,3 +1,5 @@
+import '../services/password_service.dart';
+import 'password_form_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -40,6 +42,18 @@ class _CitizenSettingsScreenState extends State<CitizenSettingsScreen> {
   void _info() => Navigator.pushNamed(context, 'who_we_are');
 
   void _report() => Navigator.pushNamed(context, 'report');
+
+  void _changePassword() => Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => PasswordFormScreen(
+            title: 'Change password',
+            askCurrent: true,
+            save: (current, next) => PasswordService.change(current: current ?? '', next: next),
+            done: (c) => Navigator.of(c).pop(),
+          ),
+        ),
+      );
 
   Future<void> _logout() async {
     if (_busy || _confirmingLogout) return;
@@ -381,6 +395,11 @@ class _CitizenSettingsScreenState extends State<CitizenSettingsScreen> {
                           title: '${tr('Language')} · ${AppLanguage.isArabic ? 'العربية' : 'English'}',
                           onTap: () => AppLanguage.set(AppLanguage.isArabic ? 'en' : 'ar')),
                         _divider(dark),
+                        if (_signedIn && PasswordService.signedInWithPassword) ...[
+                          _actionRow(dark: dark, icon: Icons.lock_outline_rounded,
+                            title: tr('Change password'), onTap: _changePassword),
+                          _divider(dark),
+                        ],
                         _actionRow(dark: dark, icon: Icons.chat_bubble_outline,
                           title: tr('Report'), onTap: _report),
                         _divider(dark),

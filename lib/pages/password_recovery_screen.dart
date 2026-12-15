@@ -3,17 +3,20 @@ import 'package:flutter/material.dart';
 import 'package:first_project/l10n/app_language.dart';
 import 'package:first_project/theme/app_theme.dart';
 import '../services/credit_service.dart';
+import '../services/password_service.dart';
 import '../services/phone_login.dart';
 import '../services/sms_verification.dart';
 import 'facility_credit_screen.dart' show SupportButtons;
+import 'password_form_screen.dart';
 import 'phone_verify_screen.dart';
 
 Color get _primary => ac(const Color(0xFF2196F3));
 Color get _ink => fg(const Color(0xFF455771));
 Color get _grey => fg(const Color(0xFF8F9299));
 
-/// Forgot password: the mobile number is confirmed by an SMS code, then
-/// DAWROK support sets a new password for the account.
+/// Forgot password: the mobile number is confirmed by an SMS code. With
+/// real SMS the citizen then sets a new password here; until then DAWROK
+/// support sets it from the admin dashboard.
 class PasswordRecoveryScreen extends StatefulWidget {
   const PasswordRecoveryScreen({super.key});
 
@@ -42,9 +45,30 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => PhoneVerifyScreen(
         check: SmsCheck.forPhone(phone),
-        onVerified: (c) => Navigator.of(c).pushReplacement(
-          MaterialPageRoute<void>(builder: (_) => RecoveryContactScreen(phone: phone)),
-        ),
+        onVerified: (c) => SmsConfig.mode == SmsMode.firebase
+            ? _reset(c, phone)
+            : Navigator.of(c).pushReplacement(
+                MaterialPageRoute<void>(builder: (_) => RecoveryContactScreen(phone: phone)),
+              ),
+      ),
+    ));
+  }
+
+  /// Real SMS: the confirmed number signs in, then the new password is set.
+  Future<void> _reset(BuildContext c, String phone) async {
+    try {
+      await PasswordService.signInWithCode(phone);
+    } on StateError catch (e) {
+      if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(tr(e.message))));
+      return;
+    }
+    if (!c.mounted) return;
+    Navigator.of(c).pushReplacement(MaterialPageRoute<void>(
+      builder: (_) => PasswordFormScreen(
+        title: 'New password',
+        save: (_, next) => PasswordService.resetTo(next),
+        doneDetail: 'Sign in with your new password.',
+        done: (x) => Navigator.of(x).pushNamedAndRemoveUntil('login', (_) => false),
       ),
     ));
   }

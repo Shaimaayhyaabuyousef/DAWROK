@@ -69,6 +69,7 @@ function recordActions(k,r) {
   const canDelete = !live || ['categories','subscriptions','notifications'].includes(k);
   const action = (label,fn) => '<button class="outline" onclick="'+fn+'">'+label+'</button>';
   const call = (fn) => fn+"('"+k+"',"+r.id+")";
-  return '<span style="display:inline-flex;gap:6px">'+action(editLabel,call('edit'))+
+  const reset = ['users','staff'].includes(k) ? action(t('Password','كلمة المرور'),call('userPassword')) : '';
+  return '<span style="display:inline-flex;gap:6px">'+action(editLabel,call('edit'))+reset+
     (canDelete?action(t('Delete','حذف'),call('removeRow')):'')+'</span>';
 }

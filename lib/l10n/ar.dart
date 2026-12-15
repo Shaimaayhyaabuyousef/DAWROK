@@ -1103,6 +1103,19 @@ const Map<String, String> arabicStrings = {
   'Your number is confirmed': 'تم تأكيد رقمك',
   'Contact DAWROK support from this number, and they will set a new password for your account.': 'تواصل مع دعم دَوْرُك من هذا الرقم، وستُعيَّن لحسابك كلمة مرور جديدة.',
   'Back to sign in': 'العودة إلى تسجيل الدخول',
+  // Passwords.
+  'Password changed': 'تم تغيير كلمة المرور',
+  'Use 8 characters or more.': 'استخدم 8 خانات أو أكثر.',
+  'Current password': 'كلمة المرور الحالية',
+  'Confirm the new password': 'تأكيد كلمة المرور الجديدة',
+  'Save the password': 'حفظ كلمة المرور',
+  'Enter your current password.': 'أدخل كلمة المرور الحالية.',
+  'Choose a password different from the current one.': 'اختر كلمة مرور مختلفة عن الحالية.',
+  'Confirm your number first.': 'أكّد رقمك أولًا.',
+  'No account uses this mobile number. Contact DAWROK support.': 'لا يوجد حساب بهذا الرقم. تواصل مع دعم دَوْرُك.',
+  'Sign in again, then change the password.': 'سجّل الدخول من جديد ثم غيّر كلمة المرور.',
+  'Change password': 'تغيير كلمة المرور',
+  'Sign in with your new password.': 'سجّل الدخول بكلمة المرور الجديدة.',
 };
 
 /// Strings that contain values. Keys are regular expressions over the

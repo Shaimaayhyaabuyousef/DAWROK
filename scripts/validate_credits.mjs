@@ -32,7 +32,7 @@ async function facility(fid, owner) {
   await seed(`facilities/${fid}/services/general`, { name: 'General', isActive: true });
   for (const q of ['window_1', 'window_2', 'window_3']) {
     await seed(`facilities/${fid}/queues/${q}`, { windowNumber: Number(q.slice(-1)), service: 'General', serviceId: 'general', schemaVersion: 3,
-      capacity: 1000, rewardCapacity: 0, windowCount: 1, startsAtMinutes: 0, endsAtMinutes: 1440, isActive: true, archived: false });
+      capacity: 1000, rewardCapacity: 0, windowCount: 1, waitingMinutes: 10, shift: 'morning', startsAtMinutes: 0, endsAtMinutes: 1440, isActive: true, archived: false });
   }
 }
 

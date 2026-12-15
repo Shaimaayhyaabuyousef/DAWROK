@@ -70,6 +70,12 @@ function recordActions(k,r) {
   const action = (label,fn) => '<button class="outline" onclick="'+fn+'">'+label+'</button>';
   const call = (fn) => fn+"('"+k+"',"+r.id+")";
   const reset = ['users','staff'].includes(k) ? action(t('Password','كلمة المرور'),call('userPassword')) : '';
-  return '<span style="display:inline-flex;gap:6px">'+action(editLabel,call('edit'))+reset+
+  // Records with a history are stopped and resumed, not deleted.
+  const sw = k==='facilities' ? action(r.state==='Active'?t('Stop','إيقاف'):t('Resume','تفعيل'),call('toggleFacility'))
+    : k==='users' ? action(r.state==='Suspended'?t('Resume','تفعيل'):t('Stop','إيقاف'),call('toggleUser'))
+    : k==='staff' ? action(r.state==='Active'?t('Stop','إيقاف'):t('Resume','تفعيل'),call('toggleStaff'))
+    : k==='queues' && r.state!=='Closed' ? action((live?r.raw?.adminStop:r.state==='Stopped by admin')?t('Allow','سماح'):t('Stop','إيقاف'),call('toggleQueue'))
+    : k==='bookings' && r.state==='Scheduled' ? action(t('Cancel','إلغاء'),call('cancelBookingAdmin')) : '';
+  return '<span style="display:inline-flex;gap:6px">'+action(editLabel,call('edit'))+reset+sw+
     (canDelete?action(t('Delete','حذف'),call('removeRow')):'')+'</span>';
 }

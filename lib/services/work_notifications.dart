@@ -12,7 +12,7 @@ import 'server_clock.dart';
 
 /// What happened, for the facility or a staff member.
 enum WorkNoticeKind {
-  booked, cancelled, lateCancelled, postponed, absent, ended, full,
+  booked, cancelled, lateCancelled, postponed, absent, ended, full, adminCancelled,
   // The facility's credit (owner only).
   topupApproved, topupRejected, creditLow, creditEmpty,
 }
@@ -52,6 +52,7 @@ class WorkNotice {
     WorkNoticeKind.absent => 'Visitor absent',
     WorkNoticeKind.ended => 'Service hours ended',
     WorkNoticeKind.full => 'Queue fully booked',
+    WorkNoticeKind.adminCancelled => 'Booking cancelled by DAWROK',
     WorkNoticeKind.topupApproved => 'Credit added',
     WorkNoticeKind.topupRejected => 'Recharge request rejected',
     WorkNoticeKind.creditLow => 'Credit is running low',
@@ -68,6 +69,7 @@ class WorkNotice {
     WorkNoticeKind.absent => 'Ticket $number in $service did not arrive in time',
     WorkNoticeKind.ended => '$number tickets in $service closed without penalty',
     WorkNoticeKind.full => '$service has no places left for ${_day(dayKey)}',
+    WorkNoticeKind.adminCancelled => 'Ticket $number in $service was cancelled by the DAWROK administration',
     WorkNoticeKind.topupApproved => '$number units were added to your credit',
     WorkNoticeKind.topupRejected => 'Reason: ${note ?? ''}',
     WorkNoticeKind.creditLow => '$number units left. Recharge before new bookings stop.',
@@ -214,6 +216,9 @@ class WorkNotifications {
             at: old == null || closed!.isAfter(old.at) ? closed! : old.at,
             qid: qid,
           );
+        } else if (by == 'admin') {
+          out.add(WorkNotice(id: 'x_$id', kind: WorkNoticeKind.adminCancelled,
+              at: closed!, service: service, number: number));
         } else if (by == 'citizen') {
           final slot = time(m['slotStart']);
           final late = slot != null &&

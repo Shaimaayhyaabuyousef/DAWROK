@@ -87,6 +87,17 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
   /// Stops or runs the same queue again: it keeps all its settings, and
   /// each day its numbers start from 1, so it never has to be made again.
   Future<void> _switch(BuildContext context, FacilityQueue queue, bool run) async {
+    if (run && queue.adminStop) {
+      await showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(tr('Stopped by DAWROK')),
+          content: Text(tr('The DAWROK administration stopped this queue. Contact DAWROK support to run it again.')),
+          actions: [TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('OK')))],
+        ),
+      );
+      return;
+    }
     if (!await confirmAction(context,
         title: run ? 'Run this queue?' : 'Stop this queue?',
         message: run
@@ -338,7 +349,7 @@ class _FacilityQueuesScreenState extends State<FacilityQueuesScreen> {
                           children: [
                             CircleAvatar(radius: 3, backgroundColor: active ? bg(Color(0xFF0EBC85)) : bg(Color(0xFFFFAE32))),
                             const SizedBox(width: 7),
-                            Flexible(child: Text(tr(active ? 'Active' : 'Stopped'),
+                            Flexible(child: Text(tr(active ? 'Active' : queue.adminStop ? 'Stopped by DAWROK' : 'Stopped'),
                               style: TextStyle(color: active ? fg(Color(0xFF008A68)) : fg(Color(0xFFFF9917)), fontWeight: FontWeight.w600, fontSize: 11))),
                           ],
                         ),

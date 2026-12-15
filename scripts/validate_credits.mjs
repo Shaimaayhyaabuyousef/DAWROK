@@ -161,6 +161,20 @@ try {
   await seed('citizen_accounts/c20', { points: 40, streak: 2, suspendedAt: null, reviewRequired: false, lastBookingId: 'seed', lastAction: 'seed' });
   await assertSucceeds(book('c20', { fid: 'cf2', offer: true }));
   assert.equal(await balance('cf2'), 4);
+  // ---- a queue the administrator stopped ---------------------------------
+  const q2 = client('owner1').doc('facilities/cf1/queues/window_2');
+  const q3 = client('owner1').doc('facilities/cf1/queues/window_3');
+  await assertSucceeds(q2.update({ isActive: false }));
+  await assertSucceeds(q2.update({ isActive: true }));
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('facilities/cf1/queues/window_3').update({ adminStop: true, isActive: false }));
+  await assertFails(q3.update({ isActive: true }));
+  await assertFails(q3.update({ adminStop: false }));
+  await assertSucceeds(q3.update({ about: 'Paused for review.' }));
+  await citizen('c21');
+  await assertFails(book('c21', { q: 'window_3' }));
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('facilities/cf1/queues/window_3').update({ adminStop: false }));
+  await assertSucceeds(q3.update({ isActive: true }));
+  console.log('PASS admin stop: the facility cannot run a queue the administrator stopped until it is allowed.');
   console.log('PASS recharge: priced packages, one claim per transfer, private to the facility, approved with the balance.');
 } finally {
   await env.cleanup();

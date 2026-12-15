@@ -1116,12 +1116,20 @@ const Map<String, String> arabicStrings = {
   'Sign in again, then change the password.': 'سجّل الدخول من جديد ثم غيّر كلمة المرور.',
   'Change password': 'تغيير كلمة المرور',
   'Sign in with your new password.': 'سجّل الدخول بكلمة المرور الجديدة.',
+  // Administrator actions.
+  'Stopped by DAWROK': 'أوقفته إدارة دَوْرُك',
+  'The DAWROK administration stopped this queue. Contact DAWROK support to run it again.': 'أوقفت إدارة دَوْرُك هذا الطابور. تواصل مع دعم دَوْرُك لإعادة تشغيله.',
+  'DAWROK cancelled your booking': 'ألغت إدارة دَوْرُك حجزك',
+  'No points were deducted, and 100 points were returned.': 'لم تُخصم أي نقاط، وأُعيدت إليك 100 نقطة.',
+  'No points were deducted.': 'لم تُخصم أي نقاط.',
+  'Booking cancelled by DAWROK': 'إلغاء من إدارة دَوْرُك',
 };
 
 /// Strings that contain values. Keys are regular expressions over the
 /// final English text; \$1, \$2 receive the captured (translated) values.
 /// Ticket IDs are wrapped in left-to-right isolates so '#' stays attached.
 const Map<String, String> arabicPatterns = {
+  r'Ticket (\d+) in (.+) was cancelled by the DAWROK administration': 'ألغت إدارة دَوْرُك التذكرة \$1 في \$2',
   r'(\d+) min': '\$1 د',
   r'(\d+) h': '\$1 س',
   r'Ticket (\d+) booked in (.+)': 'حُجزت التذكرة \$1 في \$2',

@@ -866,6 +866,8 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time;
         allow update: if facilityOwner(fid)
           && resource.data.archived == false
+          // A queue the administrator stopped stays stopped until allowed.
+          && (resource.data.get('adminStop',false) != true || request.resource.data.isActive == false)
           && (validQueueService(fid,request.resource.data) || (resource.data.get('schemaVersion',0) != 3
             && request.resource.data.get('schemaVersion',0) == resource.data.get('schemaVersion',0)
             && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['service','serviceId','windowCount'])))

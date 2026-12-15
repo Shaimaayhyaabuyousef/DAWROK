@@ -139,6 +139,18 @@ void main() {
       expect(list.firstWhere((n) => n.kind == WorkNoticeKind.topupRejected).body, 'Reason: No transfer with this number.');
     });
 
+    test('a booking DAWROK cancelled is shown to the facility', () {
+      final list = WorkNotifications.build(queues: queues, now: now, bookings: [
+        ('b1', {'queueId': 'window_1', 'queuePosition': 7, 'status': 'cancelled', 'cancelledBy': 'admin',
+          'closedAt': Timestamp.fromDate(now.subtract(const Duration(hours: 1)))}),
+      ]);
+      expect(list.single.kind, WorkNoticeKind.adminCancelled);
+      expect(list.single.body, 'Ticket 7 in Accounts was cancelled by the DAWROK administration');
+      AppLanguage.locale.value = const Locale('ar');
+      expect(tr(list.single.body), 'ألغت إدارة دَوْرُك التذكرة 7 في Accounts');
+      AppLanguage.locale.value = const Locale('en');
+    });
+
     test('are not shown to staff', () {
       expect(build(credit: {'balance': 0}, queueId: 'window_1'), isEmpty);
     });

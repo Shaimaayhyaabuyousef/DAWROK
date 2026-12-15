@@ -128,6 +128,7 @@ class CitizenNotificationsScreen extends StatelessWidget {
     final title = switch (type) {
       'welcome' => 'Welcome to DAWROK!',
       'service_cancelled' => 'The facility cancelled service today',
+      'admin_cancelled' => 'DAWROK cancelled your booking',
       'cancelled' => 'Booking cancelled',
       'expired' => 'Service hours ended before your turn',
       'late_cancelled' => '2 commitment points deducted',
@@ -138,6 +139,7 @@ class CitizenNotificationsScreen extends StatelessWidget {
     };
     final body = switch (type) {
       'welcome' => 'Your account was created successfully. Explore facilities and book your first turn.',
+      'admin_cancelled' => '${tr('Reason: ${d['message'] ?? ''}')} ${tr(d['delta'] == 100 ? 'No points were deducted, and 100 points were returned.' : 'No points were deducted.')}',
       'service_cancelled' || 'cancelled' => d['delta'] == 100 ? 'Your ticket was cancelled and 100 points were returned.' : 'Your ticket was cancelled without an absence penalty.',
       'booking' =>
         d['delta'] == -100
@@ -160,7 +162,7 @@ class CitizenNotificationsScreen extends StatelessWidget {
         'absent' || 'late_cancelled' => Icons.schedule_rounded,
         'booking' => Icons.confirmation_number_outlined,
         'welcome' => Icons.waving_hand_outlined,
-        'cancelled' || 'service_cancelled' || 'expired' => Icons.event_busy_outlined,
+        'cancelled' || 'service_cancelled' || 'admin_cancelled' || 'expired' => Icons.event_busy_outlined,
         _ => Icons.notifications_none_rounded,
       },
       color: color,

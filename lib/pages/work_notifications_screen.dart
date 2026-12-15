@@ -8,7 +8,7 @@ import 'notification_tile.dart';
 
 IconData _icon(WorkNoticeKind k) => switch (k) {
   WorkNoticeKind.booked => Icons.confirmation_number_outlined,
-  WorkNoticeKind.cancelled => Icons.event_busy_outlined,
+  WorkNoticeKind.cancelled || WorkNoticeKind.adminCancelled => Icons.event_busy_outlined,
   WorkNoticeKind.lateCancelled => Icons.running_with_errors_rounded,
   WorkNoticeKind.postponed => Icons.update_rounded,
   WorkNoticeKind.absent => Icons.person_off_outlined,
@@ -22,7 +22,7 @@ IconData _icon(WorkNoticeKind k) => switch (k) {
 
 Color _color(WorkNoticeKind k) => switch (k) {
   WorkNoticeKind.booked => ac(const Color(0xFF2196F3)),
-  WorkNoticeKind.cancelled || WorkNoticeKind.ended => fg(const Color(0xFF64748B)),
+  WorkNoticeKind.cancelled || WorkNoticeKind.ended || WorkNoticeKind.adminCancelled => fg(const Color(0xFF64748B)),
   WorkNoticeKind.lateCancelled ||
   WorkNoticeKind.absent ||
   WorkNoticeKind.postponed => fg(const Color(0xFFE48A00)),

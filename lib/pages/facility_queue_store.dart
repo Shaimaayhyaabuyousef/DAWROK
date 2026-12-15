@@ -32,6 +32,9 @@ class FacilityQueue {
   final TimeOfDay startsAt;
   final TimeOfDay endsAt;
   final bool isActive;
+
+  /// Stopped by the DAWROK administrator: the facility cannot run it.
+  final bool adminStop;
   final QueuePolicy policy;
 
   /// The branch floor the service is on ('' when the branch has no floors).
@@ -65,6 +68,7 @@ class FacilityQueue {
     required this.startsAt,
     required this.endsAt,
     required this.isActive,
+    this.adminStop = false,
   });
 
   FacilityQueue copyWith({
@@ -98,6 +102,7 @@ class FacilityQueue {
       startsAt: startsAt ?? this.startsAt,
       endsAt: endsAt ?? this.endsAt,
       isActive: isActive ?? this.isActive,
+      adminStop: adminStop,
     );
   }
 }
@@ -293,6 +298,7 @@ class FacilityQueueStore extends ChangeNotifier {
       startsAt: TimeOfDay(hour: start ~/ 60, minute: start % 60),
       endsAt: TimeOfDay(hour: end ~/ 60, minute: end % 60),
       isActive: m['isActive'] == true,
+      adminStop: m['adminStop'] == true,
     );
   }
 

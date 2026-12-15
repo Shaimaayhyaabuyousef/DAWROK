@@ -24,7 +24,7 @@ class SmsConfig {
   static const SmsMode mode = SmsMode.simulated;
 
   static const codeLength = 6;
-  static const lifetime = Duration(minutes: 5);
+  static const lifetime = Duration(minutes: 1);
   static const resendAfter = Duration(seconds: 60);
   static const maxTries = 5;
 }
@@ -114,7 +114,7 @@ class SimulatedSmsCheck implements SmsCheck {
     resendAt = now.add(SmsConfig.resendAfter);
     inbox.value = SmsMessage(
       phone,
-      'DAWROK: your verification code is $code. It expires in 5 minutes. Do not share it.',
+      'DAWROK: your verification code is $code. It expires in 1 minute. Do not share it.',
       code,
       now,
     );

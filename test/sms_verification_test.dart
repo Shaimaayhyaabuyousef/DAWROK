@@ -57,7 +57,9 @@ void main() {
     clock.pass(const Duration(seconds: 61));
     await check.send();
     final second = check.inbox.value!.code;
-    clock.pass(const Duration(minutes: 5, seconds: 1));
+    clock.pass(const Duration(seconds: 59));
+    expect(await _problem(check.verify(second == '000000' ? '111111' : '000000')), 'The code is not correct.');
+    clock.pass(const Duration(seconds: 2));
     expect(await _problem(check.verify(second)), 'The code has expired. Ask for a new one.');
     clock.pass(const Duration(seconds: 1));
     await check.send();
@@ -103,8 +105,8 @@ void main() {
     AppLanguage.locale.value = const Locale('ar');
     expect(tr('Confirm your number'), 'تأكيد رقم الجوال');
     expect(tr('Resend the code in 42 s'), 'إعادة الإرسال بعد 42 ث');
-    expect(tr('DAWROK: your verification code is 482913. It expires in 5 minutes. Do not share it.'),
-        'دَوْرُك: رمز التحقق 482913. صالح لمدة 5 دقائق. لا تشاركه مع أحد.');
+    expect(tr('DAWROK: your verification code is 482913. It expires in 1 minute. Do not share it.'),
+        'دَوْرُك: رمز التحقق 482913. صالح لمدة دقيقة واحدة. لا تشاركه مع أحد.');
     AppLanguage.locale.value = const Locale('en');
   });
 }

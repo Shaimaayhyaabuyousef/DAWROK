@@ -1247,5 +1247,5 @@ const Map<String, String> arabicPatterns = {
   r'About (\d+) days left with (\d+) open queues\. Recharge before new bookings stop\.': 'يكفي نحو \$1 يوم مع \$2 طوابير مفتوحة. اشحن قبل أن تتوقف الحجوزات الجديدة.',
   r'(\d+) units': '\$1 وحدة',
   r'Resend the code in (\d+) s': 'إعادة الإرسال بعد \$1 ث',
-  r'DAWROK: your verification code is (\d+)\. It expires in 5 minutes\. Do not share it\.': 'دَوْرُك: رمز التحقق \$1. صالح لمدة 5 دقائق. لا تشاركه مع أحد.',
+  r'DAWROK: your verification code is (\d+)\. It expires in 1 minute\. Do not share it\.': 'دَوْرُك: رمز التحقق \$1. صالح لمدة دقيقة واحدة. لا تشاركه مع أحد.',
 };

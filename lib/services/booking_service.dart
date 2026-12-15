@@ -358,6 +358,9 @@ class BookingService {
     final trace = <String, Object?>{};
     DocumentReference<Map<String, dynamic>>? attemptedDaily;
     int? attemptedReserved;
+    // The facility's credit as read when this booking had to take a unit.
+    DocumentReference<Map<String, dynamic>>? attemptedCredit;
+    int? attemptedUnits;
     for (var attempt = 0; ; attempt++) {
       try {
         await db.runTransaction((tx) async {
@@ -390,6 +393,8 @@ class BookingService {
           final charge = Credit.due(reserved);
           final credit = charge ? await tx.get(creditRef) : null;
           final units = (credit?.data()?['balance'] as num?)?.toInt() ?? 0;
+          attemptedCredit = charge ? creditRef : null;
+          attemptedUnits = charge ? units : null;
           if ((await tx.get(queueRef.collection('closures').doc(dayKey)))
               .exists) {
             throw StateError(dayOffset == 0
@@ -679,7 +684,15 @@ class BookingService {
         final latest = await attemptedDaily!.get(
           const GetOptions(source: Source.server),
         );
-        if ((latest.data()?['reserved'] as num?)?.toInt() == attemptedReserved)
+        // Another booking may have taken a unit of the same credit meanwhile
+        // (the first ticket of another queue of this facility).
+        var creditRaced = false;
+        if (attemptedCredit != null) {
+          final now = await attemptedCredit!.get(const GetOptions(source: Source.server));
+          creditRaced = (now.data()?['balance'] as num?)?.toInt() != attemptedUnits;
+        }
+        if ((latest.data()?['reserved'] as num?)?.toInt() == attemptedReserved &&
+            !creditRaced)
           rethrow;
       }
     }

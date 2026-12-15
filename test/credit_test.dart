@@ -21,6 +21,9 @@ TopupDraft _draft({int units = 30, PayMethod method = PayMethod.palpay, String r
 
 Widget _app(Widget home) => MaterialApp(home: home);
 
+// The page's list, not the text fields' own scrollables.
+final _page = find.byType(Scrollable).first;
+
 void main() {
   setUp(() => AppLanguage.locale.value = const Locale('en'));
 
@@ -196,7 +199,7 @@ void main() {
         send: (_) async => sent++,
       )));
       expect(find.text('DWK-200001'), findsOneWidget);
-      await tester.scrollUntilVisible(find.byKey(const ValueKey('send-topup')), 200);
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('send-topup')), 200, scrollable: _page);
       await tester.tap(find.byKey(const ValueKey('send-topup')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('topup-error')), findsOneWidget);
@@ -214,12 +217,12 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('method-bank')));
       await tester.pump();
-      await tester.scrollUntilVisible(find.byKey(const ValueKey('topup-reference')), 200);
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('topup-reference')), 200, scrollable: _page);
       await tester.enterText(find.byKey(const ValueKey('topup-reference')), 'trx 5512');
       await tester.pump();
       await tester.enterText(find.byKey(const ValueKey('topup-payer')), 'Gaza Municipality');
       await tester.pump();
-      await tester.scrollUntilVisible(find.byKey(const ValueKey('send-topup')), 200);
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('send-topup')), 200, scrollable: _page);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('send-topup')));
       await tester.pumpAndSettle();
@@ -240,12 +243,12 @@ void main() {
         facilityNumber: '200001',
         send: (_) async => throw StateError('The request was not sent. This transaction number may have been sent before, or the prices changed. Check it and try again.'),
       )));
-      await tester.scrollUntilVisible(find.byKey(const ValueKey('topup-reference')), 200);
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('topup-reference')), 200, scrollable: _page);
       await tester.enterText(find.byKey(const ValueKey('topup-reference')), 'PP1234');
       await tester.pump();
       await tester.enterText(find.byKey(const ValueKey('topup-payer')), 'Sara');
       await tester.pump();
-      await tester.scrollUntilVisible(find.byKey(const ValueKey('send-topup')), 200);
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('send-topup')), 200, scrollable: _page);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('send-topup')));
       await tester.pumpAndSettle();

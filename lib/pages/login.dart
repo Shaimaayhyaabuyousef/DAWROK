@@ -1,5 +1,5 @@
 import '../services/phone_login.dart';
-import 'demo_recovery_screen.dart';
+import 'password_recovery_screen.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -175,7 +175,7 @@ class _LoginState extends State<Login> {
                         : () => Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => const DemoRecoveryScreen(),
+                              builder: (_) => const PasswordRecoveryScreen(),
                             ),
                           ),
                     child: Text(tr('Forgot Password?')),

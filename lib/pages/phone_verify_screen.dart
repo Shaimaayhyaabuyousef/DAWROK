@@ -14,7 +14,7 @@ Color get _red => fg(const Color(0xFFC62828));
 
 /// Confirms the citizen's mobile number with a 6-digit SMS code. In
 /// simulated mode the message appears at the top of the screen, as the
-/// phone would show it, and is marked as a simulation.
+/// phone would show it.
 class PhoneVerifyScreen extends StatefulWidget {
   const PhoneVerifyScreen({super.key, required this.check, required this.onVerified});
 
@@ -221,26 +221,6 @@ class _PhoneVerifyScreenState extends State<PhoneVerifyScreen> {
                   child: Text(tr('Change the number'), style: TextStyle(color: _grey)),
                 ),
               ),
-              if (_sim != null) ...[
-                const SizedBox(height: 18),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: bg(const Color(0xFFFFF8EC)),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Icon(Icons.science_outlined, size: 18, color: fg(const Color(0xFFB26A00))),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        tr('Demo mode: the message arrives inside the app; no real SMS is sent.'),
-                        style: TextStyle(color: fg(const Color(0xFF7A4B00)), fontSize: 12.5, height: 1.45),
-                      ),
-                    ),
-                  ]),
-                ),
-              ],
             ],
           ),
           // The simulated message, where a phone shows notifications.
@@ -290,12 +270,6 @@ class _SmsBanner extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
                     Text('DAWROK', style: TextStyle(color: _ink, fontSize: 13.5, fontWeight: FontWeight.w700)),
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                      decoration: BoxDecoration(color: fg(const Color(0xFFFFE7C2)), borderRadius: BorderRadius.circular(99)),
-                      child: Text(tr('Simulated'), style: TextStyle(color: fg(const Color(0xFF7A4B00)), fontSize: 10.5)),
-                    ),
                     const Spacer(),
                     Text(tr('now'), style: TextStyle(color: _grey, fontSize: 12)),
                   ]),

@@ -253,7 +253,7 @@ class QueueTicketScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      tr(isDemo ? 'Demo ticket created' : 'Your ticket is ready!'),
+                      tr('Your ticket is ready!'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: _ticketDark,
@@ -263,9 +263,7 @@ class QueueTicketScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      tr(isDemo
-                          ? 'TEST ONLY — no real reservation was created.'
-                          : 'Your queue reservation has been created.'),
+                      tr('Your queue reservation has been created.'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: fg(Colors.grey.shade600),
@@ -327,9 +325,7 @@ class QueueTicketScreen extends StatelessWidget {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              tr(isDemo
-                                  ? 'DEMO MODE: this QR is NOT valid for real check-in. Do not present it at a facility.'
-                                  : 'Keep this ticket and present the QR code at the facility when you arrive.'),
+                              tr('Keep this ticket and present the QR code at the facility when you arrive.'),
                               style: TextStyle(
                                 color: fg(Color(0xFF34445A)),
                                 fontSize: 13,

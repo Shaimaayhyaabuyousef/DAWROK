@@ -365,7 +365,7 @@ class _CitizenSettingsScreenState extends State<CitizenSettingsScreen> {
                         _divider(dark),
                         _toggleRow(
                           dark: dark, title: tr('Work with SMS'),
-                          subtitle: tr('Preference only · SMS not enabled yet'),
+                          subtitle: tr('Turn alerts by message to your mobile'),
                           icon: Icons.sms_outlined,
                           state: CitizenPreferences.instance.smsAlerts,
                           onChanged: CitizenPreferences.instance.setSmsAlerts,

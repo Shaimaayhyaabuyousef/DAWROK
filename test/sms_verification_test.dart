@@ -81,7 +81,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('059 912 3456'), findsOneWidget);
     expect(find.byKey(const ValueKey('sms-banner')), findsOneWidget);
-    expect(find.text('Simulated'), findsOneWidget);
     expect(find.byKey(const ValueKey('sms-wait')), findsOneWidget);
 
     final code = check.inbox.value!.code;

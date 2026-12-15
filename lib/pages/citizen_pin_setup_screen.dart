@@ -251,8 +251,8 @@ class _CitizenPinSetupScreenState extends State<CitizenPinSetupScreen> {
               ),
             ),
             const SizedBox(height: 11),
-            Text(tr('Demo PIN is stored on this device only. '
-              'Your Firebase password remains the account credential.'),
+            Text(tr('The PIN is kept on this device only, to open the app quickly. '
+              'Your password stays your way to sign in.'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 11, color: fg(Color(0xFF73859D)))),
           ],

@@ -1,16 +1,21 @@
 import 'package:first_project/services/phone_login.dart';
-import 'package:first_project/pages/demo_recovery_screen.dart';
+import 'package:first_project/pages/password_recovery_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('recovery PIN completes the demo and returns to sign in', (
+  testWidgets('forgot password confirms the number by SMS, then points to support', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    Future<void> settle() async {
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+    }
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(
@@ -18,7 +23,7 @@ void main() {
             body: TextButton(
               onPressed: () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const DemoRecoveryScreen()),
+                MaterialPageRoute(builder: (_) => const PasswordRecoveryScreen()),
               ),
               child: const Text('Signin'),
             ),
@@ -27,19 +32,23 @@ void main() {
       ),
     );
     await tester.tap(find.text('Signin'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '0591234567');
-    await tester.tap(find.text('Send'));
-    await tester.pumpAndSettle();
-    final label = tester.widget<Text>(find.textContaining('Demo PIN:')).data!;
-    for (final digit in label.split(': ').last.split('')) {
-      await tester.tap(find.widgetWithText(OutlinedButton, digit));
-      await tester.pump();
-    }
-    final verify = find.text('Verify demo PIN');
-    await tester.ensureVisible(verify);
-    await tester.tap(verify);
-    await tester.pumpAndSettle();
+    await settle();
+    await tester.tap(find.byKey(const ValueKey('recovery-send')));
+    await settle();
+    expect(find.text('Enter a valid 059 or 056 mobile number.'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('recovery-phone')), '0591234567');
+    await tester.tap(find.byKey(const ValueKey('recovery-send')));
+    await settle();
+    expect(find.text('059 123 4567'), findsOneWidget);
+    final message = tester.widget<Text>(find.textContaining('verification code is')).data!;
+    expect(RegExp(r'[0-9]{6}').hasMatch(message), isTrue);
+    await tester.tap(find.byKey(const ValueKey('sms-banner')));
+    await settle();
+    await tester.tap(find.byKey(const ValueKey('sms-verify')));
+    await settle();
+    expect(find.text('Your number is confirmed'), findsOneWidget);
+    await tester.tap(find.text('Back to sign in'));
+    await settle();
     expect(find.text('Signin'), findsOneWidget);
   });
   test('the same Palestinian mobile has one sign-in identity', () {

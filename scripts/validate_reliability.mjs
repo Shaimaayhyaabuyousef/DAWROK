@@ -12,6 +12,7 @@ async function seed(path,data){await env.withSecurityRulesDisabled(c=>c.firestor
 async function user(uid,points=0){await seed(`users/${uid}`,{role:'citizen',displayName:uid});await seed(`citizen_accounts/${uid}`,{...defaults,points});}
 async function queue(q,capacity=2,rewardCapacity=1){await seed(`facilities/reliability/queues/${q}`,{windowNumber:1,service:'General',capacity,rewardCapacity,startsAtMinutes:0,endsAtMinutes:1440,isActive:true,archived:false});}
 async function reserve(uid,q,reward='none',{skipDebit=false,debit=100,position,target,eligible=false}={}){
+ globalThis.lastStep=`reserve ${uid} ${q} ${reward}${target?' target':''}${eligible?' eligible':''}`;
  const db=client(uid),ticket=db.collection('bookings').doc(),guard=db.doc(`users/${uid}/booking_days/${day}`),cap=db.doc(`facilities/reliability/queues/${q}/days/${day}`),acc=db.doc(`citizen_accounts/${uid}`);
  let observed;
  for(let attempt=0;;attempt++){try{
@@ -30,7 +31,7 @@ async function reserve(uid,q,reward='none',{skipDebit=false,debit=100,position,t
  }catch(e){if(e.code!=='permission-denied'||attempt>=2||(await cap.get({source:'server'})).data()?.reserved===observed)throw e;}}
 }
 async function called(uid,id){await seed(`bookings/${id}`,{citizenId:uid,facilityId:'reliability',queueId:'normal',windowNumber:1,status:'called',calledAt:firebase.firestore.Timestamp.fromMillis(Date.now()-610000),checkedIn:!id.startsWith('miss') && id!=='repeat',postponements:0});}
-async function close(id,outcome='served',actor='owner'){
+async function close(id,outcome='served',actor='owner'){globalThis.lastStep=`close ${id} ${outcome} ${actor}`;
  const db=client(actor),ticket=db.doc(`bookings/${id}`);
  return db.runTransaction(async tx=>{const b=(await tx.get(ticket)).data(),acc=db.doc(`citizen_accounts/${b.citizenId}`),a=(await tx.get(acc)).data()??defaults;
  const lane=b.routingVersion===2?db.doc(`facilities/reliability/queues/${b.queueId}/lanes/${b.windowNumber}`):null; if(lane)await tx.get(lane);
@@ -40,7 +41,7 @@ async function close(id,outcome='served',actor='owner'){
  tx.set(acc.collection('point_transactions').doc(`result_${id}`),{bookingId:id,points:absent?-5:5,reason:outcome,createdAt:stamp()});
  tx.set(acc.collection('events').doc(`result_${id}`),{type:outcome,bookingId:id,delta:absent?-5:5,read:false,createdAt:stamp()});});
 }
-async function cancelBooking(actor,uid,q,id,{facility=false,paid=false,extra=false,calledWindow}={}) {
+async function cancelBooking(actor,uid,q,id,{facility=false,paid=false,extra=false,calledWindow}={}) {globalThis.lastStep=`cancel ${actor} ${id}`;
  const db=client(actor), batch=db.batch(), acc=db.doc('citizen_accounts/'+uid);
  const cap=db.doc('facilities/reliability/queues/'+q+'/days/'+day);
  batch.update(db.doc('bookings/'+id),{status:'cancelled',cancelledBy:facility?'facility':'citizen',closedAt:stamp()});
@@ -109,4 +110,4 @@ try{
  await seed('users/fresh',{role:'citizen'});await called('fresh','firstResult');await assertSucceeds(close('firstResult'));assert.equal((await client('fresh').doc('citizen_accounts/fresh').get()).data().points,5);
  console.log('PASS booking lifecycle: server recovery lookup, grace period, eligible priority swap, cancellation, monotonic numbering, closure and one-time refund.');
  console.log('PASS: welcome, scoring once, fraud denial, suspension, review/report, reward debit, concurrent last place, employee scoring.');
-}finally{await env.cleanup();}
+}catch(e){console.error('FAILED at:',globalThis.lastStep,'\n',e.message?.slice(0,400));throw e}finally{await env.cleanup();}

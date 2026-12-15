@@ -39,7 +39,7 @@ async function facility(fid, owner) {
 // Mirrors BookingService.reserve: reads first, then the guard, the charge
 // when due, the day's counter, the ticket and the account event.
 // charge: 'auto' (as the app), true (force a charge) or false (skip it).
-async function book(uid, { fid = 'cf1', q = 'window_1', charge = 'auto', chargeNo, creditFid } = {}) {
+async function book(uid, { fid = 'cf1', q = 'window_1', charge = 'auto', chargeNo, creditFid, offer = false } = {}) {
   const db = client(uid), ticket = db.collection('bookings').doc();
   const guard = db.doc(`users/${uid}/booking_days/${day}`);
   const cap = db.doc(`facilities/${fid}/queues/${q}/days/${day}`);
@@ -58,7 +58,9 @@ async function book(uid, { fid = 'cf1', q = 'window_1', charge = 'auto', chargeN
     tx.set(ticket, { citizenId: uid, citizenName: uid, facilityId: fid, facilityName: 'Facility ' + fid, queueId: q,
       windowNumber: 0, windowCount: 1, routingVersion: 2, arrivalMinutes: 15, endsAtMinutes: 1440, service: 'General', serviceId: 'general',
       queuePosition: c.reserved + 1, dayKey: day, slot, slotStart: ts, status: 'waiting', checkedIn: false, postponements: 0,
-      createdAt: stamp(), reward: 'none' });
+      createdAt: stamp(), reward: 'none', ...(offer ? { offersPriority: true } : {}) });
+    // A citizen with a streak offers the place to a priority buyer, as in the app.
+    if (offer) tx.set(db.doc(`facilities/${fid}/queues/${q}/priority_offers/${ticket.id}`), { slotStart: ts, position: c.reserved + 1 });
     tx.set(db.doc(`citizen_accounts/${uid}/events/book_${ticket.id}`), { type: 'booking', bookingId: ticket.id, delta: 0, read: false, createdAt: stamp() });
   });
   return ticket.id;
@@ -151,6 +153,14 @@ try {
   // With credit again, a new day opens.
   await assertSucceeds(book('c6', { q: 'window_3' }));
   assert.equal(await balance('cf1'), 29);
+  // The heaviest booking the app makes (a citizen with an account and a
+  // streak, a service queue, the day's first ticket) stays within the
+  // rules' limit on document reads.
+  await seed('credits/cf2', { balance: 5, lastTopup: 'seed', updatedAt: ts });
+  await citizen('c20');
+  await seed('citizen_accounts/c20', { points: 40, streak: 2, suspendedAt: null, reviewRequired: false, lastBookingId: 'seed', lastAction: 'seed' });
+  await assertSucceeds(book('c20', { fid: 'cf2', offer: true }));
+  assert.equal(await balance('cf2'), 4);
   console.log('PASS recharge: priced packages, one claim per transfer, private to the facility, approved with the balance.');
 } finally {
   await env.cleanup();

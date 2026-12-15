@@ -267,9 +267,12 @@ class _SmsBanner extends StatelessWidget {
   Widget build(BuildContext context) => Material(
         key: const ValueKey('sms-banner'),
         color: bg(const Color(0xFFF7F8FA)),
-        elevation: 8,
-        shadowColor: const Color(0x33000000),
-        borderRadius: BorderRadius.circular(18),
+        elevation: 3,
+        shadowColor: const Color(0x22000000),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: bd(const Color(0xFFE3E8EE))),
+        ),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
           onTap: onTap,

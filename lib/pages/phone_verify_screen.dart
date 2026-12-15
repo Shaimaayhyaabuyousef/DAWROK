@@ -244,14 +244,17 @@ class _SmsBanner extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: const [BoxShadow(color: Color(0x1A0D2B4A), blurRadius: 18, offset: Offset(0, 6))],
+        ),
+        child: Material(
         key: const ValueKey('sms-banner'),
         color: bg(const Color(0xFFF7F8FA)),
-        elevation: 3,
-        shadowColor: const Color(0x22000000),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: bd(const Color(0xFFE3E8EE))),
+          side: BorderSide(color: bd(const Color(0xFFE6EBF0))),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
@@ -282,5 +285,6 @@ class _SmsBanner extends StatelessWidget {
             ]),
           ),
         ),
+      ),
       );
 }

@@ -1,4 +1,5 @@
 import 'phone_login.dart';
+import 'sms_verification.dart' show PhoneProof;
 import 'national_id.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -49,6 +50,17 @@ class CitizenSignupService {
       // One Firestore batch means the profile, self-reported ID and demo
       // progress cannot be half-written. The matching rules use getAfter().
       try {
+        // With real SMS, the code checked on the phone step is linked to the
+        // account here, so the number shows on it in Firebase. Simulated
+        // SMS keeps nothing to link.
+        final proof = PhoneProof.take(phone);
+        if (proof != null) {
+          try {
+            await user.linkWithCredential(proof);
+          } on FirebaseAuthException catch (e) {
+            throw FormatException(PhoneProof.problem(e));
+          }
+        }
         // One ID number belongs to one account. Reading a claim owned by
         // another account is denied, which means the number is taken.
         final claimRef = _db.collection('national_id_claims').doc(nationalId);

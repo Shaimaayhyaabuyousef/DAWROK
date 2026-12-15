@@ -3,6 +3,8 @@ import 'package:first_project/pages/facility_branches_panel.dart';
 import 'package:first_project/pages/facility_add_branch_screen.dart';
 import 'package:first_project/pages/facility_new_password_screen.dart';
 import 'package:first_project/pages/facility_credit_screen.dart';
+import 'package:first_project/pages/phone_verify_screen.dart';
+import 'package:first_project/services/sms_verification.dart';
 import 'package:first_project/services/credit_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:first_project/pages/facility_staff_screen.dart';
@@ -18,6 +20,7 @@ import 'package:first_project/services/facility_groups.dart';
 import 'package:first_project/services/queue_floors.dart';
 import 'package:first_project/services/work_hours.dart';
 import 'dart:async';
+import 'dart:math' show Random;
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -277,6 +280,10 @@ void main() {
         TopupRequest.from('bank_TRX55120', {'units': 30, 'amount': 150, 'currency': 'ILS', 'method': 'bank',
           'reference': 'TRX55120', 'status': 'approved', 'createdAt': Timestamp.fromDate(DateTime(2026, 12, 9))}),
       ],
+    ),
+    'phone_verify': () => PhoneVerifyScreen(
+      check: SimulatedSmsCheck('0599123456', random: Random(4)),
+      onVerified: (_) {},
     ),
     'topup': () => FacilityTopupScreen(settings: _billing, facilityNumber: '200001', send: (_) async => null),
     'other_branches': () => Scaffold(

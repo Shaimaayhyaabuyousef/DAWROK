@@ -9,6 +9,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../models/citizen_registration_draft.dart';
 import '../services/local_card_check.dart';
 import 'citizen_id_verification_screen.dart';
+import 'phone_verify_screen.dart';
+import '../services/sms_verification.dart';
 import 'package:first_project/l10n/app_language.dart';
 
 import 'package:first_project/theme/app_theme.dart';
@@ -19,6 +21,7 @@ Color get _grey => fg(Color(0xFF8F9299));
 Color get _ink => fg(Color(0xFF455771));
 
 /// Step 1/3: UI + validation only. No Firebase account is created here.
+/// The mobile number is then confirmed by an SMS code (PhoneVerifyScreen).
 /// The layout is based on the 393-point Figma reference, with scrolling
 /// instead of shrinking the design on short mobile/browser viewports.
 class CitizenSignUpScreen extends StatefulWidget {
@@ -99,9 +102,17 @@ class _CitizenSignUpScreenState extends State<CitizenSignUpScreen> {
       password: password,
     );
 
+    // The number is confirmed by an SMS code before the ID card step.
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => CitizenIdVerificationScreen(draft: draft),
+        builder: (_) => PhoneVerifyScreen(
+          check: SmsCheck.forPhone(phone),
+          onVerified: (c) => Navigator.of(c).pushReplacement(
+            MaterialPageRoute<void>(
+              builder: (_) => CitizenIdVerificationScreen(draft: draft),
+            ),
+          ),
+        ),
       ),
     );
   }

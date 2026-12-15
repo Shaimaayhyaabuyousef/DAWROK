@@ -1,4 +1,5 @@
-/// Canonical login number. Ownership is not verified by SMS in this app.
+/// Canonical login number. At sign-up the number is confirmed by an SMS code
+/// (simulated until real SMS is turned on, see sms_verification.dart).
 String? localMobile(String? input) {
   final digits = (input ?? '')
       .replaceAllMapped(RegExp('[٠-٩۰-۹]'), (m) {

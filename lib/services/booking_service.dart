@@ -172,6 +172,8 @@ class BookingService {
   /// Retries after a conflict at the queue's counter, and how long to wait:
   /// a random moment that grows with each try (0.2–1.2 s, then up to 4.2 s).
   static const maxConflictRetries = 8;
+  /// After this long the citizen sees the error and can try again.
+  static const conflictBudget = Duration(seconds: 20);
   static Duration conflictWait(int tries, Random random) => Duration(
         milliseconds: 200 + random.nextInt(1000 * (tries < 4 ? tries : 4)),
       );
@@ -376,6 +378,7 @@ class BookingService {
     // other booking first. None of them was saved, so each waits a random
     // moment and tries again: the rush becomes a stream.
     var conflicts = 0;
+    final started = DateTime.now();
     for (;;) {
       try {
         await db.runTransaction((tx) async {
@@ -678,7 +681,8 @@ class BookingService {
         });
         return receipt;
       } on FirebaseException catch (error) {
-        if (error.code == 'aborted' && conflicts < maxConflictRetries) {
+        final waiting = DateTime.now().difference(started);
+        if (error.code == 'aborted' && conflicts < maxConflictRetries && waiting < conflictBudget) {
           conflicts++;
           await Future<void>.delayed(conflictWait(conflicts, _random));
           continue;
@@ -698,6 +702,7 @@ class BookingService {
         // Retry only a proven counter race, never an arbitrary permission error.
         if (error.code != 'permission-denied' ||
             conflicts >= maxConflictRetries ||
+            waiting >= conflictBudget ||
             attemptedDaily == null ||
             attemptedReserved == null)
           rethrow;

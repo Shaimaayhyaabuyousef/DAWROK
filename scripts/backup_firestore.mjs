@@ -36,24 +36,34 @@ const file = path.join(folder, `dawrok-${stamp}.jsonl`);
 const out = createWriteStream(file);
 let docs = 0;
 async function dump(collection) {
-  // Pages of 300, so a large collection never sits in memory at once.
-  let last = null;
-  for (;;) {
-    let q = collection.orderBy('__name__').limit(300);
-    if (last) q = q.startAfter(last);
-    const page = await q.get();
-    for (const d of page.docs) {
-      out.write(JSON.stringify({ path: d.ref.path, data: encode(d.data()) }) + '\n');
-      docs++;
+  // listDocuments also returns documents that exist only as the parent of a
+  // subcollection; they are read 300 at a time.
+  const refs = await collection.listDocuments();
+  for (let i = 0; i < refs.length; i += 300) {
+    const chunk = refs.slice(i, i + 300);
+    const snaps = await db.getAll(...chunk);
+    for (const d of snaps) {
+      if (d.exists) {
+        out.write(JSON.stringify({ path: d.ref.path, data: encode(d.data()) }) + '\n');
+        docs++;
+      }
       for (const sub of await d.ref.listCollections()) await dump(sub);
     }
-    if (page.size < 300) break;
-    last = page.docs.at(-1);
   }
 }
+// Every document read counts against the free plan's 50,000 reads a day,
+// which the app needs too. Count first (a count costs 1 read per 1000).
+const top = await db.listCollections();
+let estimate = 0;
+for (const c of top) estimate += (await c.count().get()).data().count;
+const LIMIT = Number(process.env.DAWROK_BACKUP_READ_LIMIT || 30000);
+if (!process.env.FIRESTORE_EMULATOR_HOST && estimate > LIMIT && !process.argv.includes('--force')) {
+  out.destroy(); rmSync(file, { force: true });
+  throw new Error(`About ${estimate}+ documents: a backup would use most of the day's 50,000 free reads and stop the app. ` +
+    'Move to Google\'s managed daily backups (Blaze plan), or run with --force at night.');
+}
 const t0 = Date.now();
-for (const c of await db.listCollections()) await dump(c);
-// Subcollections under documents that no longer exist are kept too.
+for (const c of top) await dump(c);
 await new Promise(r => out.end(r));
 console.log(`backup: ${docs} documents in ${((Date.now() - t0) / 1000).toFixed(0)} s -> ${file} (${(statSync(file).size / 1e6).toFixed(1)} MB)`);
 

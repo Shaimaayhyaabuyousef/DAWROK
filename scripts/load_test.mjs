@@ -6,6 +6,8 @@
 //      bookings at 8:00).
 //   B. Spread: 1000 book across 10 facilities, 100 each.
 //   C. Browse: 1000 open the facility list and the first 20 cards' services.
+//   D. Steady: 1000 book one queue, arriving evenly over two minutes, to
+//      measure how many bookings a second one queue takes.
 //
 // The emulator runs on one machine and is slower than Firestore, so the
 // absolute times are not production times. What it shows is where requests
@@ -29,14 +31,14 @@ const time = new Date(ms), ts = firebase.firestore.Timestamp.fromDate(time);
 const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Gaza' }).format(time).replaceAll('-', '');
 const slotOf = t => t.toISOString().slice(11, 16).replace(':', '');
 // B books half an hour later: a citizen holds one ticket per arrival time.
-const later = new Date(ms + 1800000);
+const later = new Date(ms + 1800000), steadyAt = new Date(ms + 900000);
 
 async function facility(fid) {
   await seed(`users/owner_${fid}`, { role: 'facility', status: 'active', facilityId: fid });
   await seed(`facilities/${fid}`, { ownerUid: `owner_${fid}`, name: 'Facility ' + fid, facilityNumber: fid, isActive: true, isOnline: true });
   await seed(`facilities/${fid}/services/general`, { name: 'General', isActive: true });
   await seed(`facilities/${fid}/queues/window_1`, { windowNumber: 1, service: 'General', serviceId: 'general', schemaVersion: 3,
-    capacity: 5000, rewardCapacity: 0, windowCount: 1, waitingMinutes: 10, shift: 'morning', startsAtMinutes: 0, endsAtMinutes: 1440, isActive: true, archived: false });
+    capacity: 100000, rewardCapacity: 0, windowCount: 1, waitingMinutes: 10, shift: 'morning', startsAtMinutes: 0, endsAtMinutes: 1440, isActive: true, archived: false });
   await seed(`credits/${fid}`, { balance: 1000, lastTopup: 'seed', updatedAt: ts });
 }
 
@@ -68,11 +70,13 @@ async function book(db, uid, fid, at = time) {
 }
 
 const pct = (xs, p) => xs.length ? xs.slice().sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * p))] : 0;
-async function phase(name, users, work, limitMs = 240000) {
+async function phase(name, users, work, limitMs = 240000, delay = () => 0) {
   const t0 = Date.now(), lat = [], errors = {}, retries = [];
   let ok = 0;
   const deadline = new Promise(r => setTimeout(() => r('deadline'), limitMs));
   const runs = users.map(async (u, i) => {
+    const wait = delay(i);
+    if (wait) await new Promise(r => setTimeout(r, wait));
     const s = Date.now();
     try {
       const tries = await work(u, i);
@@ -93,7 +97,7 @@ async function phase(name, users, work, limitMs = 240000) {
   return { ok, secs, errors, unfinished };
 }
 
-const facilities = Array.from({ length: 10 }, (_, i) => `lf${i}`);
+const facilities = Array.from({ length: 11 }, (_, i) => `lf${i}`);
 for (const f of facilities) await facility(f);
 const ids = Array.from({ length: USERS }, (_, i) => 'u' + i);
 // Citizens and their sign-ins are made before the clock starts.
@@ -109,6 +113,8 @@ console.log(`load test: ${USERS} virtual citizens, Firestore emulator with the r
 
 const rush = await phase(`A. Rush: ${USERS} citizens book the same queue at once`, ids, u => book(db[u], u, 'lf0'));
 const spread = await phase(`B. Spread: ${USERS} citizens over 10 facilities`, ids, (u, i) => book(db[u], u, facilities[1 + (i % 9)], later));
+const steady = await phase(`D. Steady: ${USERS} citizens book one queue over 120 s`, ids,
+  u => book(db[u], u, 'lf10', steadyAt), 300000, i => (i * 120000) / USERS);
 const browse = await phase(`C. Browse: ${USERS} citizens open the facility list`, ids, async u => {
   const list = await db[u].collection('facilities').where('isActive', '==', true).get();
   await Promise.all(list.docs.slice(0, 20).map(f => f.ref.collection('queues').where('isActive', '==', true).where('archived', '==', false).get()));
@@ -118,6 +124,6 @@ const browse = await phase(`C. Browse: ${USERS} citizens open the facility list`
 let counted;
 await env.withSecurityRulesDisabled(async c => { counted = (await c.firestore().doc(`facilities/lf0/queues/window_1/days/${day}`).get()).data()?.reserved; });
 console.log(`\nqueue lf0 day counter: ${counted} tickets (rush finished ${rush.ok}); no ticket numbers lost or doubled: ${counted === rush.ok}`);
-console.log(`SUMMARY rush=${rush.ok}/${USERS} spread=${spread.ok}/${USERS} browse=${browse.ok}/${USERS}`);
+console.log(`SUMMARY rush=${rush.ok}/${USERS} spread=${spread.ok}/${USERS} steady=${steady.ok}/${USERS} browse=${browse.ok}/${USERS}`);
 await env.cleanup();
 process.exit(0);

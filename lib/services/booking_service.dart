@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'booking_hours.dart';
 import 'dart:async';
 
@@ -169,16 +168,6 @@ class SlotPlan {
 
 /// Assigns an arrival window and a unique daily turn in one transaction.
 class BookingService {
-  /// Retries after a conflict at the queue's counter, and how long to wait:
-  /// a random moment that grows with each try (0.2–1.2 s, then up to 4.2 s).
-  static const maxConflictRetries = 8;
-  /// After this long the citizen sees the error and can try again.
-  static const conflictBudget = Duration(seconds: 20);
-  static Duration conflictWait(int tries, Random random) => Duration(
-        milliseconds: 200 + random.nextInt(1000 * (tries < 4 ? tries : 4)),
-      );
-  static final _random = Random();
-
   BookingService._();
   static final instance = BookingService._();
   final FirebaseFirestore db = FirebaseFirestore.instance;
@@ -373,13 +362,7 @@ class BookingService {
     // The facility's credit as read when this booking had to take a unit.
     DocumentReference<Map<String, dynamic>>? attemptedCredit;
     int? attemptedUnits;
-    // Bookings that met at the queue's counter at the same moment (a rush
-    // when booking opens), refused as a conflict or by the rules seeing the
-    // other booking first. None of them was saved, so each waits a random
-    // moment and tries again: the rush becomes a stream.
-    var conflicts = 0;
-    final started = DateTime.now();
-    for (;;) {
+    for (var attempt = 0; ; attempt++) {
       try {
         await db.runTransaction((tx) async {
           // All reads precede writes; concurrent reservations retry atomically.
@@ -681,12 +664,6 @@ class BookingService {
         });
         return receipt;
       } on FirebaseException catch (error) {
-        final waiting = DateTime.now().difference(started);
-        if (error.code == 'aborted' && conflicts < maxConflictRetries && waiting < conflictBudget) {
-          conflicts++;
-          await Future<void>.delayed(conflictWait(conflicts, _random));
-          continue;
-        }
         if ([
           'unavailable',
           'deadline-exceeded',
@@ -701,8 +678,7 @@ class BookingService {
         // Rules may observe a competing commit before the SDK's conflict check.
         // Retry only a proven counter race, never an arbitrary permission error.
         if (error.code != 'permission-denied' ||
-            conflicts >= maxConflictRetries ||
-            waiting >= conflictBudget ||
+            attempt >= 2 ||
             attemptedDaily == null ||
             attemptedReserved == null)
           rethrow;
@@ -719,9 +695,6 @@ class BookingService {
         if ((latest.data()?['reserved'] as num?)?.toInt() == attemptedReserved &&
             !creditRaced)
           rethrow;
-        // A proven race: wait like any other conflict, then try again.
-        conflicts++;
-        await Future<void>.delayed(conflictWait(conflicts, _random));
       }
     }
   }

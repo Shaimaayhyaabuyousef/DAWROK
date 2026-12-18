@@ -45,17 +45,24 @@ async function facility(fid) {
 
 // Mirrors BookingService.reserve.
 // retries: the app's wait-and-retry after a conflict (BookingService.conflictWait).
+// A refusal is retried, as the app does, only when it is a proven race: the
+// queue's counter moved since this attempt read it.
 async function book(db, uid, fid, at = time, retries = 0) {
   for (let n = 0; ; n++) {
+    const seen = {};
     try {
-      return await bookOnce(db, uid, fid, at);
+      return await bookOnce(db, uid, fid, at, seen);
     } catch (e) {
-      if (e.code !== 'aborted' || n >= retries) throw e;
+      if (n >= retries || !['aborted', 'permission-denied'].includes(e.code)) throw e;
+      if (e.code === 'permission-denied') {
+        const now = (await db.doc(`facilities/${fid}/queues/window_1/days/${day}`).get({ source: 'server' })).data()?.reserved ?? 0;
+        if (now === seen.reserved) throw e;
+      }
       await new Promise(r => setTimeout(r, 200 + Math.random() * 1000 * Math.min(n + 1, 4)));
     }
   }
 }
-async function bookOnce(db, uid, fid, at) {
+async function bookOnce(db, uid, fid, at, seen = {}) {
   const ts = firebase.firestore.Timestamp.fromDate(at), slot = slotOf(at);
   const q = 'window_1', ticket = db.collection('bookings').doc();
   const guard = db.doc(`users/${uid}/booking_days/${day}`);
@@ -65,6 +72,7 @@ async function bookOnce(db, uid, fid, at) {
   await db.runTransaction(async tx => {
     tries++;
     const c = (await tx.get(cap)).data() ?? { reserved: 0 };
+    seen.reserved = c.reserved;
     const due = c.reserved % 150 === 0;
     const have = due ? await tx.get(credit) : null;
     const g = (await tx.get(guard)).data() ?? {};
@@ -124,10 +132,10 @@ const db = Object.fromEntries(ids.map(u => [u, env.authenticatedContext(u).fires
 console.log(`load test: ${USERS} virtual citizens, Firestore emulator with the real rules`);
 
 const rush = await phase(`A. Rush: ${USERS} citizens book the same queue at once`, ids, u => book(db[u], u, 'lf0'));
-const rushRetry = await phase(`A2. Rush with the app's wait-and-retry (8 tries)`, ids, u => book(db[u], u, 'lf11', retryAt, 8), 300000);
-const spread = await phase(`B. Spread: ${USERS} citizens over 10 facilities`, ids, (u, i) => book(db[u], u, facilities[1 + (i % 9)], later));
+const rushRetry = await phase(`A2. The same rush with the app's wait-and-retry (8 tries)`, ids, u => book(db[u], u, 'lf11', retryAt, 8), 300000);
+const spread = await phase(`B. Spread: ${USERS} citizens over 9 facilities at once, with retry`, ids, (u, i) => book(db[u], u, facilities[1 + (i % 9)], later, 8), 300000);
 const steady = await phase(`D. Steady: ${USERS} citizens book one queue over 120 s`, ids,
-  u => book(db[u], u, 'lf10', steadyAt), 300000, i => (i * 120000) / USERS);
+  u => book(db[u], u, 'lf10', steadyAt, 8), 300000, i => (i * 120000) / USERS);
 const browse = await phase(`C. Browse: ${USERS} citizens open the facility list`, ids, async u => {
   const list = await db[u].collection('facilities').where('isActive', '==', true).get();
   await Promise.all(list.docs.slice(0, 20).map(f => f.ref.collection('queues').where('isActive', '==', true).where('archived', '==', false).get()));

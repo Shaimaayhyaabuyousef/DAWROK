@@ -372,10 +372,11 @@ class BookingService {
     DocumentReference<Map<String, dynamic>>? attemptedCredit;
     int? attemptedUnits;
     // Bookings that met at the queue's counter at the same moment (a rush
-    // when booking opens). Firestore committed none of them, so each waits a
-    // random moment and tries again: the rush becomes a stream.
+    // when booking opens), refused as a conflict or by the rules seeing the
+    // other booking first. None of them was saved, so each waits a random
+    // moment and tries again: the rush becomes a stream.
     var conflicts = 0;
-    for (var attempt = 0; ; attempt++) {
+    for (;;) {
       try {
         await db.runTransaction((tx) async {
           // All reads precede writes; concurrent reservations retry atomically.
@@ -680,7 +681,6 @@ class BookingService {
         if (error.code == 'aborted' && conflicts < maxConflictRetries) {
           conflicts++;
           await Future<void>.delayed(conflictWait(conflicts, _random));
-          attempt--;
           continue;
         }
         if ([
@@ -697,7 +697,7 @@ class BookingService {
         // Rules may observe a competing commit before the SDK's conflict check.
         // Retry only a proven counter race, never an arbitrary permission error.
         if (error.code != 'permission-denied' ||
-            attempt >= 2 ||
+            conflicts >= maxConflictRetries ||
             attemptedDaily == null ||
             attemptedReserved == null)
           rethrow;
@@ -714,6 +714,9 @@ class BookingService {
         if ((latest.data()?['reserved'] as num?)?.toInt() == attemptedReserved &&
             !creditRaced)
           rethrow;
+        // A proven race: wait like any other conflict, then try again.
+        conflicts++;
+        await Future<void>.delayed(conflictWait(conflicts, _random));
       }
     }
   }

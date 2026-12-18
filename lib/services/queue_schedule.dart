@@ -18,6 +18,10 @@ class QueueSchedule {
     return noon.subtract(FacilityTime.wall(noon).difference(noon));
   }
 
+  /// Key of the facility day [days] days before [now]'s day. Screens that
+  /// work on current tickets read from this day on; older tickets are history.
+  static String since(DateTime now, int days) => dayKey(dayFrom(now, -days));
+
   /// Weekday (Monday = 1) of the facility day containing [time].
   static int weekday(DateTime time) => FacilityTime.wall(time).weekday;
 

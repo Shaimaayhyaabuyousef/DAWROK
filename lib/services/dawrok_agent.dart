@@ -3,6 +3,8 @@ import 'work_hours.dart';
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'read_cache.dart';
+import 'error_reporting.dart';
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 
@@ -188,8 +190,12 @@ class GeminiBrain implements AgentBrain {
             .sendMessage(message)
             .timeout(const Duration(seconds: 45));
         break;
-      } catch (e) {
-        if (!modelUnavailable(e) || _index >= agentModels.length - 1) rethrow;
+      } catch (e, stack) {
+        if (!modelUnavailable(e) || _index >= agentModels.length - 1) {
+          // Every model is down, or an error no model change fixes.
+          ErrorReporting.record(e, stack, reason: 'assistant: ${agentModels[_index]}');
+          rethrow;
+        }
         // Keep the conversation and ask the next model.
         final history = chat.history.toList();
         debugPrint('DAWROK assistant: ${agentModels[_index]} unavailable ($e); trying ${agentModels[_index + 1]}');
@@ -229,28 +235,49 @@ class DawrokAgentTools implements AgentTools {
   /// cannot point at a service it was not shown.
   final Map<String, ({String facility, String service})> _known = {};
 
-  @override
-  Future<Map<String, Object?>> searchFacilities(String? query) async {
+  /// The facilities and their bookable services. Every question searches
+  /// the same list, so it is read once a minute, not once per question; the
+  /// queues of the open facilities are read together, not one after another.
+  /// Places left are not part of it: checkAvailability reads them live.
+  Future<
+      (
+        QuerySnapshot<Map<String, dynamic>>,
+        List<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+      )> _catalog() async {
     final facilities = await _db
         .collection('facilities')
         .where('isActive', isEqualTo: true)
         .limit(40)
         .get();
+    final queues = await Future.wait([
+      for (final f in facilities.docs)
+        f.data()['isOnline'] == true
+            ? f.reference
+                .collection('queues')
+                .where('isActive', isEqualTo: true)
+                .where('archived', isEqualTo: false)
+                .get()
+                .then((r) => r.docs)
+            : Future.value(const <QueryDocumentSnapshot<Map<String, dynamic>>>[]),
+    ]);
+    return (facilities, queues);
+  }
+
+  @override
+  Future<Map<String, Object?>> searchFacilities(String? query) async {
+    final (facilities, queuesOf) = await ReadCache.get(
+      'agent_catalog',
+      const Duration(seconds: 60),
+      _catalog,
+    );
     final want = query == null ? '' : normalizeArabic(query);
     final all = <Map<String, Object?>>[];
     final matching = <Map<String, Object?>>[];
-    for (final f in facilities.docs) {
+    for (final (i, f) in facilities.docs.indexed) {
       final data = f.data();
       final name = (data['name'] as String? ?? '').trim();
       final open = data['isOnline'] == true;
-      final queues = open
-          ? (await f.reference
-                  .collection('queues')
-                  .where('isActive', isEqualTo: true)
-                  .where('archived', isEqualTo: false)
-                  .get())
-              .docs
-          : const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+      final queues = queuesOf[i];
       final services = <Map<String, Object?>>[];
       final orgName = (data['orgName'] as String? ?? '').trim();
       final branch = (data['branchName'] as String? ?? '').trim();

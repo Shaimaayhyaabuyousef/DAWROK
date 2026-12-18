@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'queue_operations_service.dart';
 import 'queue_audit_service.dart';
+import 'queue_schedule.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -55,6 +56,7 @@ class EmployeeWorkService {
   Stream<QuerySnapshot<Map<String, dynamic>>> tickets(String fid) => _db
       .collection('bookings')
       .where('facilityId', isEqualTo: fid)
+      .where('dayKey', isGreaterThanOrEqualTo: QueueSchedule.since(DateTime.now(), 1))
       .snapshots();
 
   Future<Map<String, dynamic>> checkIn(

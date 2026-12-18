@@ -4,6 +4,7 @@ import 'citizen_facility_scanner.dart';
 
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../services/read_cache.dart';
 
 import 'center_details_screen.dart';
 import 'package:first_project/l10n/app_language.dart';
@@ -24,6 +25,10 @@ class FacilitiesScreen extends StatefulWidget {
 class _FacilitiesScreenState extends State<FacilitiesScreen> {
   String? _categoryId;
   String _search = '';
+  // Cards shown; each card listens to its facility's queues, so the list
+  // grows 20 at a time instead of opening a listener per facility.
+  static const _page = 20;
+  int _shown = _page;
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +54,10 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
                 ],
                 TextField(
                   onChanged: (v) =>
-                      setState(() => _search = v.trim().toLowerCase()),
+                      setState(() {
+                        _search = v.trim().toLowerCase();
+                        _shown = _page;
+                      }),
                   decoration: InputDecoration(
                     prefixIcon: const Icon(Icons.search, color: Colors.blue),
                     suffixIcon: IconButton(
@@ -67,11 +75,17 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                  stream: FirebaseFirestore.instance
-                      .collection('facility_categories')
-                      .where('isActive', isEqualTo: true)
-                      .snapshots(),
+                // Categories change only when the administrator edits them:
+                // read once every 10 minutes, not kept open.
+                FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  future: ReadCache.get(
+                    'facility_categories',
+                    const Duration(minutes: 10),
+                    () => FirebaseFirestore.instance
+                        .collection('facility_categories')
+                        .where('isActive', isEqualTo: true)
+                        .get(),
+                  ),
                   builder: (context, snapshot) {
                     final categories = snapshot.data?.docs ?? [];
                     return SingleChildScrollView(
@@ -79,7 +93,10 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
                       child: Row(
                         children: [
                           GestureDetector(
-                            onTap: () => setState(() => _categoryId = null),
+                            onTap: () => setState(() {
+                              _categoryId = null;
+                              _shown = _page;
+                            }),
                             child: _filterChip(
                               Icons.business,
                               'All Facilities',
@@ -90,7 +107,10 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
                             const SizedBox(width: 10),
                             GestureDetector(
                               onTap: () =>
-                                  setState(() => _categoryId = category.id),
+                                  setState(() {
+                                    _categoryId = category.id;
+                                    _shown = _page;
+                                  }),
                               child: _filterChip(
                                 Icons.business_outlined,
                                 category.data()['name'] as String? ??
@@ -164,13 +184,18 @@ class _FacilitiesScreenState extends State<FacilitiesScreen> {
                     }
                     return Column(
                       children: [
-                        for (final entry in filtered) ...[
+                        for (final entry in filtered.take(_shown)) ...[
                           entry.isGroup
                               ? _organizationCard(context, entry)
                               : _liveFacilityCard(context, docs[entry.id]!,
                                   branchView: widget.orgId != null),
                           const SizedBox(height: 15),
                         ],
+                        if (filtered.length > _shown)
+                          TextButton(
+                            onPressed: () => setState(() => _shown += _page),
+                            child: Text(tr('Show more')),
+                          ),
                       ],
                     );
                   },

@@ -55,6 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
             stream: FirebaseFirestore.instance
                 .collection('bookings')
                 .where('citizenId', isEqualTo: user.uid)
+                .where('status', whereIn: ['waiting', 'called'])
                 .snapshots(),
             builder: (context, bookings) =>
                 StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(

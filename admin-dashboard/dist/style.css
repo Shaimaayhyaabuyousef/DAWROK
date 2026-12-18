@@ -229,4 +229,6 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 
 .brand .logo > svg {
   display: none;
-}
+}.pill{display:inline-block;min-width:56px;text-align:center;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.pill.ok{background:#e3f6f1;color:#0b7d6b}.pill.bad{background:#fdecec;color:#b42318}
+.section code{display:block;margin-top:6px;padding:8px 10px;border-radius:8px;background:#f3f6f8;font-size:12px;word-break:break-all}

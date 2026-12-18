@@ -202,7 +202,8 @@ class FacilityQueueStore extends ChangeNotifier {
         notifyListeners();
       }, onError: (Object _) {});
       _bookingsSub = _db.collection('bookings')
-          .where('facilityId', isEqualTo: id).snapshots().listen((snap) {
+          .where('facilityId', isEqualTo: id)
+          .where('status', whereIn: ['waiting', 'called']).snapshots().listen((snap) {
         // Tickets left when service hours end close without points lost.
         final now = ServerClock.estimate;
         final ended = snap.docs.where((d) =>
@@ -367,8 +368,9 @@ class FacilityQueueStore extends ChangeNotifier {
     final ref = _ref(n);
     final before = await ref.get();
     if ((before.data()?['windowCount'] ?? 1) != draft.windowCount) {
-      final tickets = await _db.collection('bookings').where('facilityId', isEqualTo: _facilityId).get();
-      if (tickets.docs.any((d) => d.data()['queueId'] == ref.id && d.data()['status'] == 'called')) {
+      final tickets = await _db.collection('bookings').where('facilityId', isEqualTo: _facilityId)
+          .where('queueId', isEqualTo: ref.id).where('status', isEqualTo: 'called').limit(1).get();
+      if (tickets.docs.isNotEmpty) {
         throw StateError('Finish called tickets before changing the number of windows.');
       }
     }
@@ -491,8 +493,9 @@ class FacilityQueueStore extends ChangeNotifier {
   Future<void> setActive(int n, bool active) => _ref(n).update({'isActive': active});
   /// Archive instead of deleting ticket history.
   Future<void> delete(int n) async {
-    final tickets = await _db.collection('bookings').where('facilityId', isEqualTo: _facilityId).get();
-    if (tickets.docs.any((d) => d.data()['queueId'] == _ref(n).id && ['waiting','called'].contains(d.data()['status']))) throw StateError('Finish existing tickets before archiving this queue.');
+    final tickets = await _db.collection('bookings').where('facilityId', isEqualTo: _facilityId)
+        .where('queueId', isEqualTo: _ref(n).id).where('status', whereIn: ['waiting', 'called']).limit(1).get();
+    if (tickets.docs.isNotEmpty) throw StateError('Finish existing tickets before archiving this queue.');
     await _ref(n).update({'archived': true, 'isActive': false});
     await QueueAssignmentService.instance.rebalance(_facilityId!);
   }

@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import '../services/facility_context.dart';
+import '../services/queue_schedule.dart';
 
 enum FacilityVisitStatus { waiting, called, served, absent, cancelled }
 
@@ -53,8 +54,10 @@ class FacilityScanStore extends ChangeNotifier {
   Future<void> _listen() async {
     try {
       final id = await FacilityContext.instance.requireFacilityId();
+      // Tickets from yesterday on; older ones are history.
       _bookingsSub = _db.collection('bookings')
           .where('facilityId', isEqualTo: id)
+          .where('dayKey', isGreaterThanOrEqualTo: QueueSchedule.since(DateTime.now(), 1))
           .snapshots().listen((snap) {
       final cancelled = cancelledTicketIds(snap.docs);
         _visits

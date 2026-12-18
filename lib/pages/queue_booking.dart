@@ -124,6 +124,7 @@ class QueueBookingStore extends ChangeNotifier {
         _sub = FirebaseFirestore.instance
             .collection('bookings')
             .where('citizenId', isEqualTo: u.uid)
+            .where('status', whereIn: ['waiting', 'called'])
             .snapshots()
             .listen(
               (snap) {

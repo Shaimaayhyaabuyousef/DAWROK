@@ -190,6 +190,7 @@ class BookingService {
         in db
             .collection('bookings')
             .where('citizenId', isEqualTo: uid)
+            .where('status', whereIn: ['waiting', 'called'])
             .snapshots(includeMetadataChanges: true)) {
       if (snapshot.metadata.isFromCache || snapshot.metadata.hasPendingWrites)
         continue;

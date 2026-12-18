@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
 import 'server_clock.dart';
+import 'queue_schedule.dart';
 import 'booking_order.dart';
 import 'queue_audit_service.dart';
 import 'citizen_account_service.dart';
@@ -102,9 +103,13 @@ class QueueOperationsService {
     await _openNow(fid);
     // Refetch after a conflict: another window may have taken the candidate.
     for (var attempt = 0; attempt < 4; attempt++) {
+      // This queue's tickets from yesterday on: enough to order today's
+      // waiting tickets and their swaps, without reading the whole history.
       final snap = await db
           .collection('bookings')
           .where('facilityId', isEqualTo: fid)
+          .where('queueId', isEqualTo: qid)
+          .where('dayKey', isGreaterThanOrEqualTo: QueueSchedule.since(ServerClock.estimate, 1))
           .get();
       final cancelled = cancelledTicketIds(snap.docs);
       final mine = {
@@ -242,10 +247,11 @@ class QueueOperationsService {
     final rows = await db
         .collection('bookings')
         .where('facilityId', isEqualTo: fid)
+        .where('queueId', isEqualTo: qid)
+        .where('dayKey', isEqualTo: current?['dayKey'] ?? '')
         .get(const GetOptions(source: Source.server));
     for (final d in rows.docs) {
       final m = d.data();
-      if (m['queueId'] != qid || m['dayKey'] != current?['dayKey']) continue;
       for (final k in ['queuePosition', 'postponedTo']) {
         final v = (m[k] as num?)?.toInt() ?? 0;
         if (v > last) last = v;

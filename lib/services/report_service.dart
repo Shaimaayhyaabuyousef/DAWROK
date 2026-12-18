@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'read_cache.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 enum ReportKind { app, facility }
@@ -77,10 +78,11 @@ class FirebaseReportRepository implements ReportRepository {
 
   @override
   Future<List<ReportFacility>> facilities() async {
-    final result = await db
-        .collection('facilities')
-        .where('isActive', isEqualTo: true)
-        .get();
+    final result = await ReadCache.get(
+      'report_facilities',
+      const Duration(minutes: 10),
+      () => db.collection('facilities').where('isActive', isEqualTo: true).get(),
+    );
     final list = result.docs
         .map((d) => ReportFacility(d.id, d.data()['name'] as String? ?? ''))
         .toList();

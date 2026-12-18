@@ -8,8 +8,11 @@ import 'notification_tile.dart';
 import 'package:first_project/l10n/app_language.dart';
 
 import 'package:first_project/theme/app_theme.dart';
-class CitizenNotificationsScreen extends StatelessWidget {
+class CitizenNotificationsScreen extends StatefulWidget {
   const CitizenNotificationsScreen({super.key});
+
+  @override
+  State<CitizenNotificationsScreen> createState() => _NotificationsState();
 
   static Future<void> _open(
     BuildContext context,
@@ -56,15 +59,36 @@ class CitizenNotificationsScreen extends StatelessWidget {
     if (any) await batch.commit();
   }
 
+  Widget _tile(
+    BuildContext context,
+    QueryDocumentSnapshot<Map<String, dynamic>> event,
+  ) => _NotificationsState._tileOf(context, event);
+}
+
+class _NotificationsState extends State<CitizenNotificationsScreen> {
+  // The newest 20 updates; "Show more" reads 20 more.
+  static const _page = 20;
+  int _limit = _page;
+  final _uid = FirebaseAuth.instance.currentUser?.uid;
+  late Stream<QuerySnapshot<Map<String, dynamic>>>? _stream = _query();
+
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _query() => _uid == null
+      ? null
+      : CitizenAccountService.instance
+          .events(_uid)
+          .orderBy('createdAt', descending: true)
+          .limit(_limit)
+          .snapshots();
+
+  void _more() => setState(() {
+        _limit += _page;
+        _stream = _query();
+      });
+
   @override
   Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    final stream = uid == null
-        ? null
-        : CitizenAccountService.instance
-            .events(uid)
-            .orderBy('createdAt', descending: true)
-            .snapshots();
+    final uid = _uid;
+    final stream = _stream;
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: stream,
       builder: (context, snapshot) {
@@ -79,7 +103,7 @@ class CitizenNotificationsScreen extends StatelessWidget {
             actions: [
               if (unread > 0)
                 TextButton(
-                  onPressed: () => _readAll(docs),
+                  onPressed: () => CitizenNotificationsScreen._readAll(docs),
                   child: Text(tr('Mark all as read')),
                 ),
             ],
@@ -99,11 +123,20 @@ class CitizenNotificationsScreen extends StatelessWidget {
                         ? const NotificationsEmpty()
                         : ListView(
                             padding: const EdgeInsets.only(bottom: 24),
-                            children: sectionedNotifications(
-                              docs,
-                              (e) => (e.data()['createdAt'] as Timestamp?)?.toDate(),
-                              (event) => _tile(context, event),
-                            ),
+                            children: [
+                              ...sectionedNotifications(
+                                docs,
+                                (e) => (e.data()['createdAt'] as Timestamp?)?.toDate(),
+                                (event) => widget._tile(context, event),
+                              ),
+                              if (docs.length >= _limit)
+                                Center(
+                                  child: TextButton(
+                                    onPressed: _more,
+                                    child: Text(tr('Show more')),
+                                  ),
+                                ),
+                            ],
                           ),
                   ),
                 ),
@@ -112,7 +145,7 @@ class CitizenNotificationsScreen extends StatelessWidget {
     );
   }
 
-  Widget _tile(
+  static Widget _tileOf(
     BuildContext context,
     QueryDocumentSnapshot<Map<String, dynamic>> event,
   ) {
@@ -170,7 +203,7 @@ class CitizenNotificationsScreen extends StatelessWidget {
       body: body,
       at: (d['createdAt'] as Timestamp?)?.toDate(),
       unread: d['read'] != true,
-      onTap: () => _open(context, event),
+      onTap: () => CitizenNotificationsScreen._open(context, event),
     );
   }
 }

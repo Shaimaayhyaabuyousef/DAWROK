@@ -103,9 +103,12 @@ class WorkNotifications {
         .doc(facilityId)
         .collection('queues')
         .snapshots();
+    // Notices cover the last three days; a day more covers tickets closed late.
     final bookings = db
         .collection('bookings')
         .where('facilityId', isEqualTo: facilityId)
+        .where('dayKey', isGreaterThanOrEqualTo:
+            QueueSchedule.since(ServerClock.estimate, _window.inDays + 1))
         .snapshots();
     late StreamController<List<WorkNotice>> out;
     QuerySnapshot<Map<String, dynamic>>? q, b;

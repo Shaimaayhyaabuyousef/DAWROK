@@ -41,6 +41,8 @@ class BookingCancellation {
     final rows = await db
         .collection('bookings')
         .where('facilityId', isEqualTo: fid)
+        .where('queueId', isEqualTo: queueId)
+        .where('status', whereIn: ['waiting', 'called'])
         .get(const GetOptions(source: Source.server));
     for (final row in rows.docs) {
       final b = row.data();
@@ -107,6 +109,7 @@ class BookingCancellation {
     final tickets = await db
         .collection('bookings')
         .where('citizenId', isEqualTo: uid)
+        .where('status', whereIn: ['waiting', 'called'])
         .get(const GetOptions(source: Source.server));
     for (final row in tickets.docs) {
       final b = row.data();

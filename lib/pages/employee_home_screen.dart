@@ -242,9 +242,12 @@ class _EmployeeHomeScreenState extends State<EmployeeHomeScreen> {
                 [];
             final q = available.firstOrNull;
             return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              // Only this window's queue, from yesterday on.
               stream: FirebaseFirestore.instance
                   .collection('bookings')
                   .where('facilityId', isEqualTo: fid)
+                  .where('queueId', isEqualTo: q?.id ?? '')
+                  .where('dayKey', isGreaterThanOrEqualTo: QueueSchedule.since(DateTime.now(), 1))
                   .snapshots(),
               builder: (context, bookings) {
                 if (bookings.hasError)

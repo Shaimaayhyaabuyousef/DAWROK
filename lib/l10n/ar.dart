@@ -1123,6 +1123,7 @@ const Map<String, String> arabicStrings = {
   'No points were deducted, and 100 points were returned.': 'لم تُخصم أي نقاط، وأُعيدت إليك 100 نقطة.',
   'No points were deducted.': 'لم تُخصم أي نقاط.',
   'Booking cancelled by DAWROK': 'إلغاء من إدارة دَوْرُك',
+  'Show more': 'عرض المزيد',
 };
 
 /// Strings that contain values. Keys are regular expressions over the

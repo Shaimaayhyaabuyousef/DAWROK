@@ -4,6 +4,7 @@
 //
 //   A. Rush: all 1000 book the same queue at the same moment (a bank opens
 //      bookings at 8:00).
+//   A2. The same rush with the app's wait-and-retry after a conflict.
 //   B. Spread: 1000 book across 10 facilities, 100 each.
 //   C. Browse: 1000 open the facility list and the first 20 cards' services.
 //   D. Steady: 1000 book one queue, arriving evenly over two minutes, to
@@ -31,7 +32,7 @@ const time = new Date(ms), ts = firebase.firestore.Timestamp.fromDate(time);
 const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Gaza' }).format(time).replaceAll('-', '');
 const slotOf = t => t.toISOString().slice(11, 16).replace(':', '');
 // B books half an hour later: a citizen holds one ticket per arrival time.
-const later = new Date(ms + 1800000), steadyAt = new Date(ms + 900000);
+const later = new Date(ms + 1800000), steadyAt = new Date(ms + 900000), retryAt = new Date(ms + 2700000);
 
 async function facility(fid) {
   await seed(`users/owner_${fid}`, { role: 'facility', status: 'active', facilityId: fid });
@@ -43,7 +44,18 @@ async function facility(fid) {
 }
 
 // Mirrors BookingService.reserve.
-async function book(db, uid, fid, at = time) {
+// retries: the app's wait-and-retry after a conflict (BookingService.conflictWait).
+async function book(db, uid, fid, at = time, retries = 0) {
+  for (let n = 0; ; n++) {
+    try {
+      return await bookOnce(db, uid, fid, at);
+    } catch (e) {
+      if (e.code !== 'aborted' || n >= retries) throw e;
+      await new Promise(r => setTimeout(r, 200 + Math.random() * 1000 * Math.min(n + 1, 4)));
+    }
+  }
+}
+async function bookOnce(db, uid, fid, at) {
   const ts = firebase.firestore.Timestamp.fromDate(at), slot = slotOf(at);
   const q = 'window_1', ticket = db.collection('bookings').doc();
   const guard = db.doc(`users/${uid}/booking_days/${day}`);
@@ -97,7 +109,7 @@ async function phase(name, users, work, limitMs = 240000, delay = () => 0) {
   return { ok, secs, errors, unfinished };
 }
 
-const facilities = Array.from({ length: 11 }, (_, i) => `lf${i}`);
+const facilities = Array.from({ length: 12 }, (_, i) => `lf${i}`);
 for (const f of facilities) await facility(f);
 const ids = Array.from({ length: USERS }, (_, i) => 'u' + i);
 // Citizens and their sign-ins are made before the clock starts.
@@ -112,6 +124,7 @@ const db = Object.fromEntries(ids.map(u => [u, env.authenticatedContext(u).fires
 console.log(`load test: ${USERS} virtual citizens, Firestore emulator with the real rules`);
 
 const rush = await phase(`A. Rush: ${USERS} citizens book the same queue at once`, ids, u => book(db[u], u, 'lf0'));
+const rushRetry = await phase(`A2. Rush with the app's wait-and-retry (8 tries)`, ids, u => book(db[u], u, 'lf11', retryAt, 8), 300000);
 const spread = await phase(`B. Spread: ${USERS} citizens over 10 facilities`, ids, (u, i) => book(db[u], u, facilities[1 + (i % 9)], later));
 const steady = await phase(`D. Steady: ${USERS} citizens book one queue over 120 s`, ids,
   u => book(db[u], u, 'lf10', steadyAt), 300000, i => (i * 120000) / USERS);
@@ -124,6 +137,6 @@ const browse = await phase(`C. Browse: ${USERS} citizens open the facility list`
 let counted;
 await env.withSecurityRulesDisabled(async c => { counted = (await c.firestore().doc(`facilities/lf0/queues/window_1/days/${day}`).get()).data()?.reserved; });
 console.log(`\nqueue lf0 day counter: ${counted} tickets (rush finished ${rush.ok}); no ticket numbers lost or doubled: ${counted === rush.ok}`);
-console.log(`SUMMARY rush=${rush.ok}/${USERS} spread=${spread.ok}/${USERS} steady=${steady.ok}/${USERS} browse=${browse.ok}/${USERS}`);
+console.log(`SUMMARY rush=${rush.ok}/${USERS} rushRetry=${rushRetry.ok}/${USERS} spread=${spread.ok}/${USERS} steady=${steady.ok}/${USERS} browse=${browse.ok}/${USERS}`);
 await env.cleanup();
 process.exit(0);

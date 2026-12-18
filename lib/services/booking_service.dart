@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'booking_hours.dart';
 import 'dart:async';
 
@@ -168,6 +169,14 @@ class SlotPlan {
 
 /// Assigns an arrival window and a unique daily turn in one transaction.
 class BookingService {
+  /// Retries after a conflict at the queue's counter, and how long to wait:
+  /// a random moment that grows with each try (0.2–1.2 s, then up to 4.2 s).
+  static const maxConflictRetries = 8;
+  static Duration conflictWait(int tries, Random random) => Duration(
+        milliseconds: 200 + random.nextInt(1000 * (tries < 4 ? tries : 4)),
+      );
+  static final _random = Random();
+
   BookingService._();
   static final instance = BookingService._();
   final FirebaseFirestore db = FirebaseFirestore.instance;
@@ -362,6 +371,10 @@ class BookingService {
     // The facility's credit as read when this booking had to take a unit.
     DocumentReference<Map<String, dynamic>>? attemptedCredit;
     int? attemptedUnits;
+    // Bookings that met at the queue's counter at the same moment (a rush
+    // when booking opens). Firestore committed none of them, so each waits a
+    // random moment and tries again: the rush becomes a stream.
+    var conflicts = 0;
     for (var attempt = 0; ; attempt++) {
       try {
         await db.runTransaction((tx) async {
@@ -664,6 +677,12 @@ class BookingService {
         });
         return receipt;
       } on FirebaseException catch (error) {
+        if (error.code == 'aborted' && conflicts < maxConflictRetries) {
+          conflicts++;
+          await Future<void>.delayed(conflictWait(conflicts, _random));
+          attempt--;
+          continue;
+        }
         if ([
           'unavailable',
           'deadline-exceeded',
